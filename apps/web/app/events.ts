@@ -1,5 +1,3 @@
-import "server-only";
-
 export type EventItem = {
   id: string; title: string; city: string; venue: string; description: string;
   startsAt: string; timezone: string; program: string[]; speakers: string[];
@@ -16,9 +14,10 @@ export async function catalog(): Promise<EventItem[] | null> {
   return response?.ok ? response.json() : null;
 }
 
-export async function detail(id: string): Promise<EventItem | null | "missing"> {
+export async function detail(id: string): Promise<EventItem | null | "missing" | "gone"> {
   const response = await read(`/${encodeURIComponent(id)}`);
   if (response?.status === 404) return "missing";
+  if (response?.status === 410) return "gone";
   return response?.ok ? response.json() : null;
 }
 

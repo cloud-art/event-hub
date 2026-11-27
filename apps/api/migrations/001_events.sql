@@ -3,3 +3,4 @@ CREATE TABLE IF NOT EXISTS events (
     published boolean NOT NULL,
     content jsonb NOT NULL
 );
+ALTER TABLE events ADD COLUMN IF NOT EXISTS withdrawn boolean NOT NULL DEFAULT false;

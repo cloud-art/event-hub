@@ -28,4 +28,14 @@ try {
 } catch (UnexpectedValueException) {
     assert($projection->find('print-studio')['title'] === 'Новое название');
 }
-echo "Импорт, обновление, отклонение неверной партии и публичность проверены.\n";
+$batch['print-studio']['published'] = false;
+$projection->import($batch);
+$projection->import($batch);
+assert($projection->find('print-studio') === 'gone');
+assert($projection->find('draft-session') === null);
+assert($projection->find('unknown') === null);
+assert(!in_array('print-studio', array_column($projection->published(), 'id'), true));
+$batch['print-studio']['published'] = true;
+$projection->import($batch);
+assert($projection->find('print-studio')['title'] === 'Новое название');
+echo "Импорт, обновление, отклонение неверной партии, снятие и повторная публикация проверены.\n";

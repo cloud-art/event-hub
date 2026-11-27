@@ -21,7 +21,8 @@ final class EventProjection
         $this->db->beginTransaction();
         try {
             $upsert = $this->db->prepare('INSERT INTO events (id, published, content) VALUES (?, ?, ?)
-                ON CONFLICT (id) DO UPDATE SET published = excluded.published, content = excluded.content');
+                ON CONFLICT (id) DO UPDATE SET published = excluded.published, content = excluded.content,
+                    withdrawn = NOT excluded.published AND (events.published OR events.withdrawn)');
             foreach ($events as $event) {
                 $published = $event['published'];
                 unset($event['published']);
@@ -40,9 +41,10 @@ final class EventProjection
         return array_map(fn ($v) => json_decode($v, true, flags: JSON_THROW_ON_ERROR), $rows->fetchAll(\PDO::FETCH_COLUMN));
     }
 
-    public function find(string $id): ?array
+    public function find(string $id): array|string|null
     {
-        $query = $this->db->prepare('SELECT content FROM events WHERE published AND id = ?');
+        $query = $this->db->prepare("SELECT CASE WHEN published THEN content ELSE '\"gone\"'::jsonb END
+            FROM events WHERE (published OR withdrawn) AND id = ?");
         $query->execute([$id]);
         $value = $query->fetchColumn();
         return $value === false ? null : json_decode($value, true, flags: JSON_THROW_ON_ERROR);

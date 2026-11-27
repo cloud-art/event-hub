@@ -15,6 +15,9 @@ final class EventController
     public function detail(string $id): JsonResponse
     {
         $event = (new EventProjection())->find($id);
+        if ($event === 'gone') {
+            return new JsonResponse(['error' => 'gone'], 410, ['Cache-Control' => 'no-store']);
+        }
         return $event === null ? new JsonResponse(['error' => 'not_found'], 404) : new JsonResponse($event);
     }
 }

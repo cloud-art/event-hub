@@ -4,5 +4,6 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY app app
+COPY pages pages
 COPY postcss.config.mjs tsconfig.json ./
 CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0"]
