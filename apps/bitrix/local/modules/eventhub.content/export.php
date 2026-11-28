@@ -52,6 +52,10 @@ try {
             'venue' => $names['venues'][$values['VENUE'][0] ?? ''] ?? null,
             'program' => $values['PROGRAM'] ?? [],
             'hallCapacity' => $capacity === null ? null : (int) $capacity,
+            'format' => match ($values['EVENT_FORMAT'][0] ?? null) {
+                'очный' => 'onsite', 'онлайн' => 'online', 'гибридный' => 'hybrid', null => null,
+                default => throw new RuntimeException('Неизвестный формат мероприятия.'),
+            },
             'speakers' => array_map(fn ($id) => $names['speakers'][$id] ?? null, $values['SPEAKERS'] ?? []),
         ];
     }

@@ -33,8 +33,11 @@ final class EventBatch
             if (isset($row->hallCapacity) && (!is_int($row->hallCapacity) || $row->hallCapacity < 0)) {
                 throw new \UnexpectedValueException('Некорректная вместимость зала.');
             }
+            if (isset($row->format) && !in_array($row->format, ['onsite', 'online', 'hybrid'], true)) {
+                throw new \UnexpectedValueException('Некорректный формат мероприятия.');
+            }
             $events[$row->id] = array_intersect_key((array) $row, array_flip([
-                'id', 'title', 'city', 'venue', 'description', 'startsAt', 'timezone', 'program', 'speakers', 'published', 'hallCapacity',
+                'id', 'title', 'city', 'venue', 'description', 'startsAt', 'timezone', 'program', 'speakers', 'published', 'hallCapacity', 'format',
             ]));
         }
         return $events;

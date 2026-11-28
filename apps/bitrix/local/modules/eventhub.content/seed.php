@@ -37,6 +37,7 @@ foreach (['venues' => 'Площадки', 'speakers' => 'Спикеры', 'event
 foreach ([
     'CITY' => ['Город'], 'STARTS_AT' => ['Начало с часовым смещением'],
     'HALL_CAPACITY' => ['Вместимость зала', 'PROPERTY_TYPE' => 'N'],
+    'EVENT_FORMAT' => ['Формат: очный, онлайн или гибридный'],
     'TIMEZONE' => ['Часовой пояс'], 'PROGRAM' => ['Программа', 'MULTIPLE' => 'Y'],
     'VENUE' => ['Площадка', 'PROPERTY_TYPE' => 'E', 'LINK_IBLOCK_ID' => $blocks['venues']],
     'SPEAKERS' => ['Спикеры', 'PROPERTY_TYPE' => 'E', 'MULTIPLE' => 'Y', 'LINK_IBLOCK_ID' => $blocks['speakers']],
@@ -67,11 +68,16 @@ function ensureElement(int $block, string $id, string $name, array $fields = [])
 
 $venues = ['Мастерская на набережной' => 'print-workshop', 'Читальный зал' => 'reading-room', 'Мастерская' => 'workshop'];
 $speakers = ['Анна Белова' => 'anna-belova', 'Олег Лапин' => 'oleg-lapin'];
+$participation = [
+    'print-studio' => ['EVENT_FORMAT' => 'гибридный', 'HALL_CAPACITY' => 1],
+    'city-archive' => ['EVENT_FORMAT' => 'очный'],
+    'draft-session' => ['EVENT_FORMAT' => 'онлайн'],
+];
 foreach (json_decode(file_get_contents('/dist/events.json'), true, flags: JSON_THROW_ON_ERROR) as $event) {
     $venue = $event['venue'];
     ensureElement($blocks['events'], $event['id'], $event['title'], [
         'ACTIVE' => $event['published'] ? 'Y' : 'N', 'DETAIL_TEXT' => $event['description'],
-        'PROPERTY_VALUES' => [
+        'PROPERTY_VALUES' => ($participation[$event['id']] ?? []) + [
             'CITY' => $event['city'], 'STARTS_AT' => $event['startsAt'], 'TIMEZONE' => $event['timezone'],
             'PROGRAM' => $event['program'], 'VENUE' => ensureElement($blocks['venues'], $venues[$venue], $venue),
             'SPEAKERS' => array_map(fn ($name) => ensureElement($blocks['speakers'], $speakers[$name], $name), $event['speakers']),

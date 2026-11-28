@@ -22,6 +22,14 @@ export async function detail(id: string): Promise<EventItem | null | "missing" |
   return response?.ok ? response.json() : null;
 }
 
+export async function availability(id: string) {
+  const response = await read(`/${encodeURIComponent(id)}/availability`);
+  if (!response?.ok) return { status: response?.status ?? 503, remaining: null };
+  const data = await response.json().catch(() => null);
+  const value = data?.remaining;
+  return { status: 200, remaining: typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null };
+}
+
 export function startTime(event: EventItem) {
   return new Intl.DateTimeFormat("ru-RU", {
     timeZone: event.timezone, dateStyle: "long", timeStyle: "short",

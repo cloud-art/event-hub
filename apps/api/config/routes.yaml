@@ -6,3 +6,7 @@ event:
     path: /api/v1/events/{id}
     controller: App\EventController::detail
     methods: [GET]
+event_availability:
+    path: /api/v1/events/{id}/availability
+    controller: App\EventController::availability
+    methods: [GET]

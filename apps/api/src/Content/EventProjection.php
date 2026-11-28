@@ -14,6 +14,7 @@ final class EventProjection
     public function migrate(): void
     {
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/001_events.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/002_seats.sql'));
     }
 
     public function import(array $events): void
