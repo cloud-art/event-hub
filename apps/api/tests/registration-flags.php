@@ -88,6 +88,8 @@ try {
     $post = fn ($path, $body, $headers = []) => $kernel->handle(Request::create('/api/v1/'.$path, 'POST',
         server: ['CONTENT_TYPE' => 'application/json'] + $headers, content: json_encode($body)));
     assert($post('accounts', $creds)->getStatusCode() === 202);
+    assert($api->post('sessions/token', ['json' => $creds])->getStatusCode() === 401);
+    assert($db->query('SELECT count(*) FROM account_sessions')->fetchColumn() === 0);
     assert($post('accounts/confirm-email', ['token' => $db->query('SELECT pending_token FROM accounts')->fetchColumn()])->getStatusCode() === 204);
     $pair = json_decode($post('sessions/token', $creds)->getContent(), true, flags: JSON_THROW_ON_ERROR);
     $auth = ['HTTP_AUTHORIZATION' => 'Bearer '.$pair['access_token']];
@@ -108,6 +110,13 @@ try {
     $account = $db->query('SELECT * FROM accounts')->fetch();
     $toggle('public', true);
     $sync('public', true);
+    // Изолированная фикстура: сессия действительна, но сам адрес больше не подтверждён.
+    $db->prepare('UPDATE accounts SET verified_at=NULL WHERE id=?')->execute([$account['id']]);
+    $unverified = $register('unverified', 'colleague@example.invalid', true);
+    assert($unverified->getStatusCode() === 401);
+    assert(json_decode((string) $unverified->getBody(), true)['error'] === 'authentication_required');
+    assert($state() === [0, 0, 0, 0, 2]);
+    $db->prepare('UPDATE accounts SET verified_at=? WHERE id=?')->execute([$account['verified_at'], $account['id']]);
     $success = $register('colleague', 'colleague@example.invalid', true);
     assert($success->getStatusCode() === 200);
     $result = json_decode((string) $success->getBody(), true, flags: JSON_THROW_ON_ERROR);
