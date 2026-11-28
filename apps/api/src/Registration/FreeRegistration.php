@@ -34,22 +34,30 @@ final class FreeRegistration
             $lock = $this->db->prepare('SELECT id FROM events WHERE id = ? FOR UPDATE');
             $lock->execute([$event]);
             if ($lock->fetchColumn() === false) throw new \DomainException('not_found');
-            $prior = $this->db->prepare('SELECT id, request_hash FROM registration_groups WHERE event_id = ? AND booker_id = ? AND command_key = ?');
-            $prior->execute([$event, $booker, $key]);
+            $prior = $this->db->prepare('SELECT id, request_hash, NULL AS reason FROM registration_groups WHERE event_id = ? AND booker_id = ? AND command_key = ?
+                UNION ALL SELECT NULL, request_hash, reason FROM registration_refusals WHERE event_id = ? AND booker_id = ? AND command_key = ?');
+            $prior->execute([$event, $booker, $key, $event, $booker, $key]);
             if ($saved = $prior->fetch()) {
                 if ($saved['request_hash'] !== $hash) throw new \DomainException('key_conflict');
+                if ($saved['reason'] !== null) throw new \DomainException($saved['reason']);
                 $this->db->commit();
                 return $saved['id'];
             }
             // Время проверяется после получения блокировки, даже если пришлось ждать импорта.
             $open = $this->db->prepare('SELECT free_registration_open(published, content, statement_timestamp()) FROM events WHERE id = ?');
             $open->execute([$event]);
-            if (!$open->fetchColumn()) throw new \DomainException('registration_closed');
-            $group = $this->db->prepare('INSERT INTO registration_groups(event_id, booker_id, command_key, request_hash) VALUES (?, ?, ?, ?) RETURNING id');
-            $group->execute([$event, $booker, $key, $hash]);
-            $id = $group->fetchColumn();
-            $result = (new SeatInventory($this->db))->allocateInTransaction($event, $id, $modes, false);
-            if ($result !== 'allocated') throw new \DomainException($result);
+            $id = $this->db->query('SELECT gen_random_uuid()')->fetchColumn();
+            $this->db->exec('SAVEPOINT allocation');
+            $result = $open->fetchColumn() ? (new SeatInventory($this->db))->allocateInTransaction($event, $id, $modes, false) : 'registration_closed';
+            if ($result !== 'allocated') {
+                $this->db->exec('ROLLBACK TO SAVEPOINT allocation');
+                $this->db->prepare('INSERT INTO registration_refusals(event_id, booker_id, command_key, request_hash, reason) VALUES (?, ?, ?, ?, ?)')
+                    ->execute([$event, $booker, $key, $hash, $result]);
+                $this->db->commit();
+                throw new \DomainException($result);
+            }
+            $group = $this->db->prepare('INSERT INTO registration_groups(id, event_id, booker_id, command_key, request_hash) VALUES (?, ?, ?, ?, ?)');
+            $group->execute([$id, $event, $booker, $key, $hash]);
             $insert = $this->db->prepare('WITH participant AS (
                 INSERT INTO registrations(group_id, name, email, mode) VALUES (?, ?, ?, ?) RETURNING id
             ) INSERT INTO registration_confirmations(registration_id) SELECT id FROM participant');
@@ -57,7 +65,7 @@ final class FreeRegistration
             $this->db->commit();
             return $id;
         } catch (\Throwable $error) {
-            $this->db->rollBack();
+            if ($this->db->inTransaction()) $this->db->rollBack();
             throw $error;
         }
     }

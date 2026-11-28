@@ -10,3 +10,7 @@ event_availability:
     path: /api/v1/events/{id}/availability
     controller: App\EventController::availability
     methods: [GET]
+event_registration:
+    path: /api/v1/events/{id}/registrations
+    controller: App\Registration\RegistrationController::create
+    methods: [POST]

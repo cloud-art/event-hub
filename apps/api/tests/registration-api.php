@@ -1,0 +1,98 @@
+<?php
+
+use App\Content\EventBatch;
+use App\Content\EventProjection;
+use App\Kernel;
+use Symfony\Component\HttpFoundation\Request;
+
+require dirname(__DIR__).'/vendor/autoload.php';
+if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нужен -d zend.assertions=1');
+
+function sendRegistration(?string $booker, string $key, string $email, string $mode = 'hall', bool $allowed = true): array
+{
+    $kernel = new Kernel('registration_test', false);
+    $request = Request::create('/api/v1/events/print-studio/registrations', 'POST', server: [
+        'HTTP_IDEMPOTENCY_KEY' => $key, 'CONTENT_TYPE' => 'application/json',
+    ], content: json_encode(['participants' => [['email' => $email, 'name' => 'Участник', 'mode' => $mode]]]));
+    if ($booker !== null) {
+        $request->attributes->set('verified_booker_id', $booker);
+        $request->attributes->set('registration_allowed', $allowed);
+    }
+    $response = $kernel->handle($request);
+    $kernel->terminate($request, $response);
+    return [$response->getStatusCode(), json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR)];
+}
+
+if (($argv[1] ?? '') === 'worker') {
+    echo json_encode(sendRegistration(...array_slice($argv, 2)));
+    exit;
+}
+$db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
+$schema = 'reg_api_'.bin2hex(random_bytes(6));
+$db->exec("CREATE SCHEMA $schema");
+try {
+    $db->exec("SET search_path TO $schema");
+    putenv("PGOPTIONS=-c search_path=$schema -c statement_timeout=8000");
+    putenv("PGAPPNAME=$schema");
+    $projection = new EventProjection($db);
+    $projection->migrate();
+    $batch = EventBatch::parse(file_get_contents('http://export:8090/events'));
+    $event = &$batch['print-studio'];
+    $event['registrationOpensAt'] = '2000-01-01T00:00:00+03:00';
+    $event['startsAt'] = '2100-01-01T00:00:00+03:00';
+    $event['price'] = '0';
+    $event['hallCapacity'] = 1;
+    $projection->import($batch);
+    assert(sendRegistration(null, 'key', 'a@example.invalid')[0] === 401);
+    assert(sendRegistration('a', 'key', 'a@example.invalid', allowed: false)[0] === 403);
+    assert(sendRegistration('a', '', 'a@example.invalid')[0] === 400);
+    assert(sendRegistration('a', 'invalid', 'bad-email')[0] === 422);
+
+    foreach (['hall', 'online'] as $mode) {
+        $db->beginTransaction();
+        $db->query("SELECT id FROM events WHERE id='print-studio' FOR UPDATE");
+        $workers = [];
+        foreach (['a', 'b'] as $booker) {
+            $email = ($mode === 'hall' ? $booker : 'same').'@example.invalid';
+            $p = proc_open([PHP_BINARY, '-d', 'zend.assertions=1', __FILE__, 'worker', $booker, $mode, $email, $mode],
+                [1 => ['pipe', 'w']], $pipes);
+            $workers[$booker] = [$p, $pipes[1], $email];
+        }
+        $deadline = microtime(true) + 5;
+        do {
+            $db->query('SELECT pg_stat_clear_snapshot()');
+            $waiting = $db->query("SELECT count(*) FROM pg_stat_activity WHERE application_name='$schema' AND wait_event_type='Lock'")->fetchColumn();
+            if ($waiting === 2) break;
+            usleep(10000);
+        } while (microtime(true) < $deadline);
+        $db->commit();
+        assert($waiting === 2);
+        $statuses = [];
+        foreach ($workers as $booker => [$p, $pipe, $email]) {
+            $reply = json_decode(stream_get_contents($pipe), true, flags: JSON_THROW_ON_ERROR);
+            fclose($pipe);
+            assert(proc_close($p) === 0);
+            $statuses[] = $reply[0];
+            if ($reply[0] === 409) assert($reply[1]['error'] === ($mode === 'hall' ? 'insufficient' : 'duplicate'));
+            assert(sendRegistration($booker, $mode, $email, $mode) === $reply);
+        }
+        sort($statuses);
+        assert($statuses === [200, 409]);
+    }
+    $lost = ['owner', 'lost', 'lost@example.invalid', 'online'];
+    $p = proc_open([PHP_BINARY, '-d', 'zend.assertions=1', __FILE__, 'worker', ...$lost], [1 => ['file', '/dev/null', 'w']], $pipes);
+    assert(proc_close($p) === 0);
+    $event['startsAt'] = '2001-01-01T00:00:00+03:00';
+    $projection->import($batch);
+    $group = $db->query("SELECT id FROM registration_groups WHERE command_key='lost'")->fetchColumn();
+    assert(is_string($group) && sendRegistration(...$lost) === [200, ['groupId' => $group, 'status' => 'confirmed']]);
+    assert(sendRegistration('owner', 'lost', 'changed@example.invalid', 'online') === [409, ['error' => 'key_conflict']]);
+    assert(sendRegistration('owner', 'new', 'changed@example.invalid', 'online') === [409, ['error' => 'registration_closed']]);
+    foreach (['registration_groups', 'registrations', 'seat_allocations', 'registration_confirmations'] as $table) {
+        assert($db->query("SELECT count(*) FROM $table")->fetchColumn() === 3);
+    }
+    echo "Команда API, конкуренция двух заказчиков и повтор после потери ответа проверены.\n";
+} finally {
+    if ($db->inTransaction()) $db->rollBack();
+    $db->exec("DROP SCHEMA $schema CASCADE");
+}
