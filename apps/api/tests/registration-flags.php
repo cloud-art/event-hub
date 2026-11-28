@@ -2,6 +2,8 @@
 
 // Только отдельный пустой стенд: тест создаёт флаги в проекте default.
 use App\Kernel;
+use App\Content\EventBatch;
+use App\Content\EventProjection;
 use App\Registration\RegistrationFlags;
 use GuzzleHttp\Client;
 use Symfony\Component\HttpFoundation\Request;
@@ -11,10 +13,36 @@ if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нуже
 $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
 $schema = 'flags_'.bin2hex(random_bytes(6));
 $db->exec("CREATE SCHEMA $schema");
+$server = null;
 try {
     putenv("PGOPTIONS=-c search_path=$schema");
     $db->exec("SET search_path TO $schema");
-    foreach (['007_accounts','008_sessions','009_registration_flags','010_registration_attempts'] as $name) $db->exec(file_get_contents("migrations/$name.sql"));
+    $projection = new EventProjection($db);
+    $projection->migrate();
+    // Изолированный пример входного пакета Битрикса, обработанный штатным импортом.
+    $projection->import(EventBatch::parse(json_encode([[
+        'id' => 'example', 'published' => true, 'title' => 'Встреча', 'city' => 'Москва', 'venue' => 'Зал',
+        'description' => 'Проверка допуска', 'timezone' => 'Europe/Moscow', 'program' => [], 'speakers' => [],
+        'startsAt' => '2100-01-01T12:00:00+03:00', 'registrationOpensAt' => '2000-01-01T12:00:00+03:00',
+        'price' => '0', 'format' => 'onsite', 'hallCapacity' => 2,
+    ]], JSON_THROW_ON_ERROR)));
+    $server = proc_open([PHP_BINARY, '-S', '127.0.0.1:8091', '-t', 'public', 'public/index.php'], [], $pipes);
+    $api = new Client(['base_uri' => 'http://127.0.0.1:8091/api/v1/', 'timeout' => 5, 'http_errors' => false]);
+    $deadline = microtime(true) + 5;
+    do {
+        try {
+            if ($api->get('events/example')->getStatusCode() === 200) break;
+        } catch (\GuzzleHttp\Exception\ConnectException) {}
+        usleep(50000);
+    } while (microtime(true) < $deadline);
+    $state = static function () use ($db, $api) {
+        $availability = $api->get('events/example/availability');
+        assert($availability->getStatusCode() === 200);
+        return [...$db->query('SELECT (SELECT count(*) FROM registration_groups), (SELECT count(*) FROM registrations),
+            (SELECT count(*) FROM seat_allocations), (SELECT count(*) FROM registration_confirmations)')->fetch(PDO::FETCH_NUM),
+            json_decode((string) $availability->getBody(), true, flags: JSON_THROW_ON_ERROR)['remaining']];
+    };
+    assert($state() === [0, 0, 0, 0, 2]);
     $flags = new RegistrationFlags($db);
     $url = 'http://unleash:4242/api/client/features';
     $sync = static function (string $flag, bool $enabled) use ($flags, $url, $db) {
@@ -64,13 +92,31 @@ try {
     $pair = json_decode($post('sessions/token', $creds)->getContent(), true, flags: JSON_THROW_ON_ERROR);
     $auth = ['HTTP_AUTHORIZATION' => 'Bearer '.$pair['access_token']];
     $path = 'events/example/registrations';
-    assert($post($path, ['registration_allowed' => true])->getStatusCode() === 401);
-    assert($post($path, [], $auth)->getStatusCode() === 403);
+    $register = static function (string $key, string $email, bool $session, array $extra = []) use ($api, $path, $pair) {
+        $headers = ['Idempotency-Key' => $key, 'X-Verified-Booker-Id' => '999', 'X-Registration-Allowed' => 'true',
+            'Cookie' => 'registration_allowed=true'];
+        if ($session) $headers['Authorization'] = 'Bearer '.$pair['access_token'];
+        return $api->post($path, ['headers' => $headers, 'json' => ['participants' => [
+            ['email' => $email, 'name' => 'Коллега', 'mode' => 'hall'],
+        ]] + $extra]);
+    };
+    $spoofed = ['registration_allowed' => true, 'verified_booker_id' => '999'];
+    assert($register('guest', 'guest@example.invalid', false, $spoofed)->getStatusCode() === 401);
+    assert($state() === [0, 0, 0, 0, 2]);
+    assert($register('denied', 'denied@example.invalid', true, $spoofed)->getStatusCode() === 403);
+    assert($state() === [0, 0, 0, 0, 2]);
     $account = $db->query('SELECT * FROM accounts')->fetch();
     $toggle('public', true);
     $sync('public', true);
-    // Без ключа команды допущенный запрос доходит до обычной валидации, но не создаёт запись.
-    assert($post($path, [], $auth)->getStatusCode() === 400);
+    $success = $register('colleague', 'colleague@example.invalid', true);
+    assert($success->getStatusCode() === 200);
+    $result = json_decode((string) $success->getBody(), true, flags: JSON_THROW_ON_ERROR);
+    assert($result['status'] === 'confirmed' && $state() === [1, 1, 1, 1, 1]);
+    $saved = $db->query('SELECT g.id,g.booker_id,r.email,c.sent_at FROM registration_groups g
+        JOIN registrations r ON r.group_id=g.id JOIN registration_confirmations c ON c.registration_id=r.id')->fetch(PDO::FETCH_ASSOC);
+    assert($saved === ['id' => $result['groupId'], 'booker_id' => (string) $account['id'],
+        'email' => 'colleague@example.invalid', 'sent_at' => null]);
+    assert($db->query('SELECT email FROM accounts')->fetchAll(PDO::FETCH_COLUMN) === [$creds['email']]);
     putenv('ACCOUNT_WEB_ORIGIN=https://web.example.invalid');
     $origin = ['HTTP_ORIGIN' => 'https://web.example.invalid'];
     $login = $post('sessions/browser', $creds, $origin);
@@ -87,12 +133,18 @@ try {
     $limited = $browser($origin, 'POST');
     assert($limited->getStatusCode() === 429 && json_decode($limited->getContent(), true)['error'] === 'rate_limited');
     assert((int) $limited->headers->get('Retry-After') >= 1 && (int) $limited->headers->get('Retry-After') <= 60);
+    assert($register('limited', 'another@example.invalid', true)->getStatusCode() === 429);
+    assert($state() === [1, 1, 1, 1, 1]);
     assert($account === $db->query('SELECT * FROM accounts')->fetch());
     $toggle('public', false);
     $toggle('staff', false);
     $sync('staff', false);
     assert($post($path, [], $auth)->getStatusCode() === 403 && !$flags->allowed('1', 'user@staff.invalid'));
-    echo "Режимы Unleash, точный домен, сессия, неизменность аккаунта и сбой обновления проверены.\n";
+    echo "Режимы Unleash, запись коллеги по HTTP и отсутствие побочных эффектов при 401, 403 и 429 проверены.\n";
 } finally {
+    if (is_resource($server)) {
+        proc_terminate($server);
+        proc_close($server);
+    }
     $db->exec("DROP SCHEMA $schema CASCADE");
 }
