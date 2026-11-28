@@ -3,13 +3,13 @@ import { useEffect, useState } from "react";
 import type { GetServerSidePropsContext, InferGetServerSidePropsType } from "next";
 import { availability, detail, startTime } from "../../app/events";
 
-export async function getServerSideProps({ params, res }: GetServerSidePropsContext<{ id: string }>) {
+export async function getServerSideProps({ params, res, resolvedUrl }: GetServerSidePropsContext<{ id: string }>) {
   const event = await detail(params!.id);
   res.setHeader("Cache-Control", "private, no-store");
   res.statusCode = event === "gone" ? 410 : event === "missing" ? 404 : event === null ? 503 : 200;
   const time = event && typeof event === "object" ? startTime(event) : null;
   const remaining = event && typeof event === "object" ? (await availability(event.id)).remaining : null;
-  return { props: { event, time, remaining } };
+  return { props: { event, time, remaining, resolvedUrl } };
 }
 
 function HallAvailability({ id, initial }: { id: string; initial: number | null }) {
@@ -41,7 +41,14 @@ function HallAvailability({ id, initial }: { id: string; initial: number | null 
   return remaining === null ? null : <p aria-live="polite">Зал: {remaining === 0 ? "Нет свободных мест" : `свободных мест: ${remaining}`}</p>;
 }
 
-export default function EventPage({ event, time, remaining }: InferGetServerSidePropsType<typeof getServerSideProps>) {
+export default function EventPage({ event, time, remaining, resolvedUrl }: InferGetServerSidePropsType<typeof getServerSideProps>) {
+  const [returnTo, setReturnTo] = useState(resolvedUrl);
+  useEffect(() => {
+    const update = () => setReturnTo(location.pathname + location.search + location.hash);
+    update();
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, [resolvedUrl]);
   if (event === "gone" || event === "missing") return <main>
     <h1>{event === "gone" ? "Страница удалена" : "Мероприятие не найдено"}</h1>
     <Link href="/">Все мероприятия</Link>
@@ -54,6 +61,7 @@ export default function EventPage({ event, time, remaining }: InferGetServerSide
     <p>{event.city} · {event.venue}</p>
     {event.hallCapacity != null && <p>Вместимость зала: {event.hallCapacity}</p>}
     <HallAvailability key={event.id} id={event.id} initial={remaining} />
+    <Link href={{ pathname: "/login", query: { returnTo } }}>Войти</Link>
     <h2>Программа</h2><ol>{event.program.map((item, i) => <li key={i}>{item}</li>)}</ol>
     <h2>Спикеры</h2><ul>{event.speakers.map((name, i) => <li key={i}>{name}</li>)}</ul>
   </main>;

@@ -22,6 +22,7 @@ services:
     build: apps/web
     environment:
       API_BASE_URL: http://api:8080
+      ACCOUNT_API_ORIGIN: ${ACCOUNT_API_ORIGIN:-}
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"
   source:
