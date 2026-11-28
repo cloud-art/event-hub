@@ -23,6 +23,15 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  confirmations:
+    profiles: [mail]
+    build: apps/api
+    environment: *database
+    networks: [default, doubles]
+    command: ["php", "bin/confirmations.php"]
+    restart: unless-stopped
+    depends_on:
+      init: {condition: service_completed_successfully}
   db:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U eventhub -d eventhub"]
@@ -32,6 +41,9 @@ services:
   source:
     profiles: [mock]
 networks:
+  doubles:
+    name: eventhub-doubles
+    external: true
   content:
     name: ${BITRIX_CONTENT_NETWORK:-eventhub-content}
     external: true
