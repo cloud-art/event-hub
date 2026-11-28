@@ -1,6 +1,7 @@
 export type EventItem = {
   id: string; title: string; city: string; venue: string; description: string;
   startsAt: string; timezone: string; program: string[]; speakers: string[];
+  hallCapacity?: number | null;
 };
 
 async function read(path: string) {

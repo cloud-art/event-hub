@@ -21,6 +21,7 @@ export default function EventPage({ event, time }: InferGetServerSidePropsType<t
     <h1>{event.title}</h1><p>{event.description}</p>
     <p><time dateTime={event.startsAt}>{time}</time> ({event.timezone})</p>
     <p>{event.city} · {event.venue}</p>
+    {event.hallCapacity != null && <p>Вместимость зала: {event.hallCapacity}</p>}
     <h2>Программа</h2><ol>{event.program.map((item, i) => <li key={i}>{item}</li>)}</ol>
     <h2>Спикеры</h2><ul>{event.speakers.map((name, i) => <li key={i}>{name}</li>)}</ul>
   </main>;

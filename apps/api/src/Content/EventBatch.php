@@ -30,8 +30,11 @@ final class EventBatch
                 || !in_array($row->timezone, \DateTimeZone::listIdentifiers(), true)) {
                 throw new \UnexpectedValueException('Некорректная дата или часовой пояс.');
             }
+            if (isset($row->hallCapacity) && (!is_int($row->hallCapacity) || $row->hallCapacity < 0)) {
+                throw new \UnexpectedValueException('Некорректная вместимость зала.');
+            }
             $events[$row->id] = array_intersect_key((array) $row, array_flip([
-                'id', 'title', 'city', 'venue', 'description', 'startsAt', 'timezone', 'program', 'speakers', 'published',
+                'id', 'title', 'city', 'venue', 'description', 'startsAt', 'timezone', 'program', 'speakers', 'published', 'hallCapacity',
             ]));
         }
         return $events;

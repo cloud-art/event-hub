@@ -2,3 +2,4 @@
 !Dockerfile
 !wizard.cjs
 !serve.sh
+!export-router.php

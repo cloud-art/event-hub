@@ -30,6 +30,15 @@ services:
       interval: 3s
       timeout: 3s
       retries: 35
+  export:
+    build: {context: ., target: cms}
+    command: ["php83", "-S", "0.0.0.0:8090", "/opt/export-router.php"]
+    volumes:
+      - www:/www
+      - ./local/modules/eventhub.content:/www/local/modules/eventhub.content:ro
+    networks: [default, content]
+    depends_on:
+      cms: {condition: service_healthy}
   wizard:
     build: {context: ., target: wizard}
     profiles: [setup]
@@ -39,3 +48,7 @@ services:
 volumes:
   db:
   www:
+networks:
+  content:
+    name: ${BITRIX_CONTENT_NETWORK:-eventhub-content}
+    internal: true

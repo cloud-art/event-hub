@@ -18,7 +18,8 @@ check:
 down:
 	$(COMPOSE) down
 
-BX := $(COMPOSE) -p eventhub-bitrix --env-file apps/bitrix/.local/settings.env -f apps/bitrix/compose.yaml
+BITRIX_PROJECT ?= eventhub-bitrix
+BX := $(COMPOSE) -p $(BITRIX_PROJECT) --env-file apps/bitrix/.local/settings.env -f apps/bitrix/compose.yaml
 .PHONY: bitrix-up bitrix-check bitrix-down
 bitrix-up:
 	@sh apps/bitrix/bootstrap.sh
@@ -26,6 +27,7 @@ bitrix-up:
 	$(BX) up -d --wait --wait-timeout 180 db cms
 	$(BX) run --rm --no-deps wizard install
 	$(MAKE) bitrix-seed
+	$(BX) up -d --build export
 
 .PHONY: bitrix-seed
 bitrix-seed:
@@ -38,13 +40,13 @@ bitrix-export:
 bitrix-check:
 	$(BX) run --rm --no-deps wizard check
 
-BX_CATALOG := API_PORT=$${BITRIX_API_PORT:-8180} WEB_PORT=$${BITRIX_WEB_PORT:-3180} $(COMPOSE) -p eventhub-bitrix-catalog -f compose.yaml -f compose.bitrix-catalog.yaml
-.PHONY: bitrix-import
+BX_CATALOG := API_PORT=$${BITRIX_API_PORT:-8180} WEB_PORT=$${BITRIX_WEB_PORT:-3180} $(COMPOSE) -p $(BITRIX_PROJECT)-catalog -f compose.yaml -f compose.bitrix-catalog.yaml
+.PHONY: bitrix-catalog-up bitrix-import
+bitrix-catalog-up:
+	$(BX_CATALOG) up -d --build sync api web
+
 bitrix-import:
-	@set -eu; batch=$$(mktemp); trap 'rm -f "$$batch"' EXIT; \
-		timeout 30 $(MAKE) -s --no-print-directory bitrix-export > "$$batch"; \
-		$(BX_CATALOG) up -d --build --wait --wait-timeout 90 db api; \
-		$(BX_CATALOG) exec -T api php bin/prepare.php < "$$batch"
+	$(BX_CATALOG) exec -T sync sh bin/sync.sh once
 
 bitrix-down:
 	$(BX_CATALOG) down

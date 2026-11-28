@@ -36,6 +36,7 @@ foreach (['venues' => 'Площадки', 'speakers' => 'Спикеры', 'event
 
 foreach ([
     'CITY' => ['Город'], 'STARTS_AT' => ['Начало с часовым смещением'],
+    'HALL_CAPACITY' => ['Вместимость зала', 'PROPERTY_TYPE' => 'N'],
     'TIMEZONE' => ['Часовой пояс'], 'PROGRAM' => ['Программа', 'MULTIPLE' => 'Y'],
     'VENUE' => ['Площадка', 'PROPERTY_TYPE' => 'E', 'LINK_IBLOCK_ID' => $blocks['venues']],
     'SPEAKERS' => ['Спикеры', 'PROPERTY_TYPE' => 'E', 'MULTIPLE' => 'Y', 'LINK_IBLOCK_ID' => $blocks['speakers']],

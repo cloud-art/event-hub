@@ -1,4 +1,22 @@
 services:
+  init:
+    build: apps/api
+    environment: &database
+      DB_DSN: pgsql:host=db;dbname=eventhub
+      DB_USER: eventhub
+      DB_PASSWORD: eventhub-local
+      CONTENT_SOURCE: bitrix
+    command: ["php", "-r", "require 'vendor/autoload.php'; (new App\\Content\\EventProjection())->migrate();"]
+    depends_on:
+      db: {condition: service_healthy}
+  sync:
+    build: apps/api
+    environment: *database
+    networks: [default, content]
+    command: ["sh", "bin/sync.sh"]
+    restart: unless-stopped
+    depends_on:
+      init: {condition: service_completed_successfully}
   api:
     environment:
       CONTENT_SOURCE: bitrix
@@ -13,3 +31,7 @@ services:
       retries: 30
   source:
     profiles: [mock]
+networks:
+  content:
+    name: ${BITRIX_CONTENT_NETWORK:-eventhub-content}
+    external: true

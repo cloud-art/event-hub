@@ -41,12 +41,17 @@ try {
                 $values[$prop['CODE']][] = $prop['VALUE'];
             }
         }
+        $capacity = $values['HALL_CAPACITY'][0] ?? null;
+        if ($capacity !== null && filter_var($capacity, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) === false) {
+            throw new RuntimeException('Некорректная вместимость зала.');
+        }
         $events[] = [
             'id' => $row['XML_ID'], 'published' => $row['ACTIVE'] === 'Y', 'title' => $row['NAME'],
             'city' => $values['CITY'][0] ?? null, 'startsAt' => $values['STARTS_AT'][0] ?? null,
             'timezone' => $values['TIMEZONE'][0] ?? null, 'description' => $row['DETAIL_TEXT'],
             'venue' => $names['venues'][$values['VENUE'][0] ?? ''] ?? null,
             'program' => $values['PROGRAM'] ?? [],
+            'hallCapacity' => $capacity === null ? null : (int) $capacity,
             'speakers' => array_map(fn ($id) => $names['speakers'][$id] ?? null, $values['SPEAKERS'] ?? []),
         ];
     }
