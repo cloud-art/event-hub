@@ -17,7 +17,7 @@ final class RegistrationController
         $headers = ['Cache-Control' => 'private, no-store', 'Vary' => 'Origin'];
         if ($sameSite) $headers += ['Access-Control-Allow-Origin' => $origin, 'Access-Control-Allow-Credentials' => 'true'];
         if ($request->isMethod('OPTIONS')) {
-            return new JsonResponse(null, $sameSite ? 204 : 403, $headers + ['Access-Control-Allow-Methods' => 'POST',
+            return new JsonResponse(null, $sameSite ? 204 : 403, $headers + ['Access-Control-Allow-Methods' => 'GET, POST',
                 'Access-Control-Allow-Headers' => 'Content-Type, Idempotency-Key, Authorization']);
         }
         $auth = $request->headers->get('Authorization');
@@ -44,6 +44,14 @@ final class RegistrationController
             $request->attributes->set('verified_booker_id', $booker);
             $allowed = getenv('CONTENT_SOURCE') === 'bitrix' && (new RegistrationFlags($db))->allowed($booker, $account['email']);
             $request->attributes->set('registration_allowed', $allowed);
+            if ($request->isMethodSafe()) {
+                if (!$allowed) return new JsonResponse(['available' => false], 403, $headers);
+                $terms = $db->prepare("SELECT content->>'format' FROM events WHERE id=?
+                    AND free_registration_open(published, content, statement_timestamp())");
+                $terms->execute([$id]);
+                $format = $terms->fetchColumn();
+                return new JsonResponse(['available' => in_array($format, ['onsite','online','hybrid'], true), 'format' => $format ?: null], 200, $headers);
+            }
             if ($allowed && ($wait = (new RegistrationRateLimit($db))->consume($booker)) > 0) {
                 return new JsonResponse(['error' => 'rate_limited'], 429, $headers + [
                     'Retry-After' => (string) $wait, 'Access-Control-Expose-Headers' => 'Retry-After',

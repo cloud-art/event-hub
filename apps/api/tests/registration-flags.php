@@ -110,6 +110,11 @@ try {
     $account = $db->query('SELECT * FROM accounts')->fetch();
     $toggle('public', true);
     $sync('public', true);
+    $accessUrl = 'events/example/registration-access';
+    assert($api->get($accessUrl)->getStatusCode() === 401);
+    $access = $api->get($accessUrl, ['headers' => ['Authorization' => 'Bearer '.$pair['access_token']]]);
+    assert($access->getStatusCode() === 200 && json_decode((string) $access->getBody(), true) === ['available' => true, 'format' => 'onsite']);
+    assert($db->query('SELECT count(*) FROM registration_attempts')->fetchColumn() === 0);
     // Изолированная фикстура: сессия действительна, но сам адрес больше не подтверждён.
     $db->prepare('UPDATE accounts SET verified_at=NULL WHERE id=?')->execute([$account['id']]);
     $unverified = $register('unverified', 'colleague@example.invalid', true);

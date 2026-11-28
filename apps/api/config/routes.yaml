@@ -14,6 +14,10 @@ event_registration:
     path: /api/v1/events/{id}/registrations
     controller: App\Registration\RegistrationController::authenticated
     methods: [POST, OPTIONS]
+event_registration_access:
+    path: /api/v1/events/{id}/registration-access
+    controller: App\Registration\RegistrationController::authenticated
+    methods: [GET, OPTIONS]
 account_create:
     path: /api/v1/accounts
     controller: App\Account\AccountController::create

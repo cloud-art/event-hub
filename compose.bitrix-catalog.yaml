@@ -1,4 +1,7 @@
 services:
+  web:
+    environment:
+      CONTENT_SOURCE: bitrix
   init:
     build: apps/api
     environment: &database
