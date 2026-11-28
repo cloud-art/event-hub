@@ -26,3 +26,27 @@ account_link:
     path: /confirm-email
     controller: App\Account\AccountController::page
     methods: [GET]
+session_login:
+    path: /api/v1/sessions/{client}
+    controller: App\Account\SessionController::handle
+    requirements: {client: 'browser|token'}
+    defaults: {operation: login}
+    methods: [POST]
+session_logout:
+    path: /api/v1/sessions/{client}
+    controller: App\Account\SessionController::handle
+    requirements: {client: 'browser|token'}
+    defaults: {operation: logout}
+    methods: [DELETE]
+session_refresh:
+    path: /api/v1/sessions/{client}/refresh
+    controller: App\Account\SessionController::handle
+    requirements: {client: 'browser|token'}
+    defaults: {operation: refresh}
+    methods: [POST]
+browser_preflight:
+    path: /api/v1/sessions/browser{suffix}
+    controller: App\Account\SessionController::handle
+    requirements: {suffix: '/refresh|'}
+    defaults: {client: browser, operation: preflight, suffix: ''}
+    methods: [OPTIONS]

@@ -11,6 +11,7 @@ services:
     build: apps/api
     environment:
       APP_ENV: local
+      ACCOUNT_WEB_ORIGIN: ${ACCOUNT_WEB_ORIGIN:-}
       CONTENT_SOURCE: mock
       DB_DSN: pgsql:host=db;dbname=eventhub
       DB_USER: eventhub

@@ -1,0 +1,73 @@
+<?php
+
+use App\Kernel;
+use Symfony\Component\HttpFoundation\Request;
+
+require dirname(__DIR__).'/vendor/autoload.php';
+if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нужен -d zend.assertions=1');
+$db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
+$schema = 'sessions_test_'.bin2hex(random_bytes(6));
+$db->exec("CREATE SCHEMA $schema");
+try {
+    $db->exec("SET search_path TO $schema");
+    putenv("PGOPTIONS=-c search_path=$schema");
+    putenv('ACCOUNT_WEB_ORIGIN=https://web.example.invalid');
+    $kernel = new Kernel('test', false);
+    $call = static function ($path, $method = 'POST', $body = [], $cookies = [], $headers = []) use ($kernel) {
+        return $kernel->handle(Request::create('/api/v1/'.$path, $method, cookies: $cookies,
+            server: $headers + ['CONTENT_TYPE' => 'application/json', 'HTTPS' => 'on'], content: json_encode($body)));
+    };
+    foreach (['007_accounts','008_sessions'] as $migration) $db->exec(file_get_contents(__DIR__."/../migrations/$migration.sql"));
+    $credentials = ['email' => ' User@EXAMPLE.INVALID ', 'password' => 'тестовый пароль'];
+    assert($call('accounts', body: $credentials)->getStatusCode() === 202);
+    assert($call('sessions/token', body: $credentials)->getStatusCode() === 401);
+    assert($call('accounts/confirm-email', body: ['token' => $db->query('SELECT pending_token FROM accounts')->fetchColumn()])->getStatusCode() === 204);
+    assert($call('sessions/token', body: ['password' => 'неверный'] + $credentials)->getStatusCode() === 401);
+    $origin = ['HTTP_ORIGIN' => 'https://web.example.invalid'];
+    $browser = 'sessions/browser';
+    foreach ([$browser, "$browser/refresh"] as $path) {
+        $options = $call($path, 'OPTIONS', headers: $origin);
+        assert($options->getStatusCode() === 204 && $options->headers->get('Access-Control-Allow-Origin') === $origin['HTTP_ORIGIN']);
+    }
+    foreach ([[], ['HTTP_ORIGIN' => 'https://other.example.invalid']] as $bad) {
+        assert($call($browser, body: $credentials, headers: $bad)->getStatusCode() === 403);
+    }
+    $response = $call($browser, body: $credentials, headers: $origin);
+    assert($response->getStatusCode() === 204 && $response->getContent() === '');
+    $cookie = $response->headers->getCookies()[0];
+    assert($cookie->getName() === '__Host-eventhub' && $cookie->isSecure() && $cookie->isHttpOnly()
+        && $cookie->getSameSite() === 'lax' && $cookie->getDomain() === null && $cookie->getPath() === '/');
+    $jar = [$cookie->getName() => $cookie->getValue()];
+    assert($call("$browser/refresh", cookies: $jar)->getStatusCode() === 403);
+    assert($call($browser, 'DELETE', cookies: $jar)->getStatusCode() === 403);
+    $renewed = $call("$browser/refresh", cookies: $jar, headers: $origin)->headers->getCookies()[0];
+    assert($cookie->getValue() !== $renewed->getValue() && $cookie->getExpiresTime() === $renewed->getExpiresTime());
+    $jar[$cookie->getName()] = $renewed->getValue();
+    $logout = $call($browser, 'DELETE', cookies: $jar, headers: $origin);
+    assert($logout->getStatusCode() === 204 && $logout->headers->getCookies()[0]->isCleared());
+    assert($call("$browser/refresh", cookies: $jar, headers: $origin)->getStatusCode() === 401);
+
+    $path = 'sessions/token';
+    $login = fn () => json_decode($call($path, body: $credentials)->getContent(), true);
+    $refresh = fn ($pair) => $call("$path/refresh", body: ['refresh_token' => $pair['refresh_token']]);
+    $exit = fn ($pair) => $call($path, 'DELETE', headers: ['HTTP_AUTHORIZATION' => 'Bearer '.$pair['access_token']]);
+    $first = $login();
+    assert($first['expires_in'] === 900);
+    $db->exec("UPDATE account_sessions SET access_until=now()");
+    assert($exit($first)->getStatusCode() === 401);
+    $second = json_decode($refresh($first)->getContent(), true);
+    assert($first['access_token'] !== $second['access_token'] && $first['refresh_token'] !== $second['refresh_token']);
+    assert($refresh($first)->getStatusCode() === 401 && $refresh($second)->getStatusCode() === 401);
+    assert($exit($second)->getStatusCode() === 401);
+    $active = $login();
+    assert($exit($active)->getStatusCode() === 204 && $refresh($active)->getStatusCode() === 401);
+    $pair = $login();
+    $db->exec("UPDATE account_sessions SET expires_at=now()+interval '30 seconds'");
+    $pair = json_decode($refresh($pair)->getContent(), true);
+    assert($pair['expires_in'] > 0 && $pair['expires_in'] <= 30);
+    $db->exec('UPDATE account_sessions SET expires_at=clock_timestamp()');
+    assert($refresh($pair)->getStatusCode() === 401 && $exit($pair)->getStatusCode() === 401);
+    echo "Оба клиента: вход, срок, обновление, отзыв и защита Origin проверены.\n";
+} finally {
+    $db->exec("DROP SCHEMA $schema CASCADE");
+}
