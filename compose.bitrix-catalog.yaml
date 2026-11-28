@@ -23,6 +23,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  account-mail:
+    profiles: [account-mail]
+    build: apps/api
+    environment:
+      <<: *database
+      ACCOUNT_API_ORIGIN: ${ACCOUNT_API_ORIGIN:-}
+    networks: [default, doubles]
+    command: ["php", "bin/account-mail.php"]
+    restart: on-failure:3
+    depends_on:
+      init: {condition: service_completed_successfully}
   confirmations:
     profiles: [mail]
     build: apps/api

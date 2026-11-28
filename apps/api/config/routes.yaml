@@ -14,3 +14,15 @@ event_registration:
     path: /api/v1/events/{id}/registrations
     controller: App\Registration\RegistrationController::create
     methods: [POST]
+account_create:
+    path: /api/v1/accounts
+    controller: App\Account\AccountController::create
+    methods: [POST]
+account_confirm:
+    path: /api/v1/accounts/confirm-email
+    controller: App\Account\AccountController::confirm
+    methods: [POST]
+account_link:
+    path: /confirm-email
+    controller: App\Account\AccountController::page
+    methods: [GET]
