@@ -14,7 +14,7 @@ $db->exec("CREATE SCHEMA $schema");
 try {
     putenv("PGOPTIONS=-c search_path=$schema");
     $db->exec("SET search_path TO $schema");
-    foreach (['007_accounts','008_sessions','009_registration_flags'] as $name) $db->exec(file_get_contents("migrations/$name.sql"));
+    foreach (['007_accounts','008_sessions','009_registration_flags','010_registration_attempts'] as $name) $db->exec(file_get_contents("migrations/$name.sql"));
     $flags = new RegistrationFlags($db);
     $url = 'http://unleash:4242/api/client/features';
     $sync = static function (string $flag, bool $enabled) use ($flags, $url, $db) {
@@ -82,6 +82,11 @@ try {
     assert($browser([], 'POST')->getStatusCode() === 403);
     $reply = $browser($origin, 'POST');
     assert($reply->getStatusCode() === 400 && $reply->headers->get('Access-Control-Allow-Origin') === $origin['HTTP_ORIGIN']);
+    // Две сессии одного аккаунта делят окно; OPTIONS и предыдущие отказы допуска его не расходуют.
+    for ($attempt = 3; $attempt <= 5; ++$attempt) assert($post($path, [], $auth)->getStatusCode() === 400);
+    $limited = $browser($origin, 'POST');
+    assert($limited->getStatusCode() === 429 && json_decode($limited->getContent(), true)['error'] === 'rate_limited');
+    assert((int) $limited->headers->get('Retry-After') >= 1 && (int) $limited->headers->get('Retry-After') <= 60);
     assert($account === $db->query('SELECT * FROM accounts')->fetch());
     $toggle('public', false);
     $toggle('staff', false);

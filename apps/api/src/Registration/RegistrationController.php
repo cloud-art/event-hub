@@ -42,7 +42,13 @@ final class RegistrationController
         if ($account = $query->fetch(\PDO::FETCH_ASSOC)) {
             $booker = (string) $account['id'];
             $request->attributes->set('verified_booker_id', $booker);
-            $request->attributes->set('registration_allowed', (new RegistrationFlags($db))->allowed($booker, $account['email']));
+            $allowed = getenv('CONTENT_SOURCE') === 'bitrix' && (new RegistrationFlags($db))->allowed($booker, $account['email']);
+            $request->attributes->set('registration_allowed', $allowed);
+            if ($allowed && ($wait = (new RegistrationRateLimit($db))->consume($booker)) > 0) {
+                return new JsonResponse(['error' => 'rate_limited'], 429, $headers + [
+                    'Retry-After' => (string) $wait, 'Access-Control-Expose-Headers' => 'Retry-After',
+                ]);
+            }
         }
         $response = $this->create($request, $id);
         $response->headers->add($headers);
