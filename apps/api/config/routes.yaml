@@ -12,8 +12,8 @@ event_availability:
     methods: [GET]
 event_registration:
     path: /api/v1/events/{id}/registrations
-    controller: App\Registration\RegistrationController::create
-    methods: [POST]
+    controller: App\Registration\RegistrationController::authenticated
+    methods: [POST, OPTIONS]
 account_create:
     path: /api/v1/accounts
     controller: App\Account\AccountController::create

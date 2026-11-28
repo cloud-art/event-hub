@@ -2,7 +2,7 @@
 
 use App\Content\EventBatch;
 use App\Content\EventProjection;
-use App\Kernel;
+use App\Registration\RegistrationController;
 use Symfony\Component\HttpFoundation\Request;
 
 require dirname(__DIR__).'/vendor/autoload.php';
@@ -10,7 +10,6 @@ if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нуже
 
 function sendRegistration(?string $booker, string $key, string $email, string $mode = 'hall', bool $allowed = true): array
 {
-    $kernel = new Kernel('registration_test', false);
     $request = Request::create('/api/v1/events/print-studio/registrations', 'POST', server: [
         'HTTP_IDEMPOTENCY_KEY' => $key, 'CONTENT_TYPE' => 'application/json',
     ], content: json_encode(['participants' => [['email' => $email, 'name' => 'Участник', 'mode' => $mode]]]));
@@ -18,8 +17,7 @@ function sendRegistration(?string $booker, string $key, string $email, string $m
         $request->attributes->set('verified_booker_id', $booker);
         $request->attributes->set('registration_allowed', $allowed);
     }
-    $response = $kernel->handle($request);
-    $kernel->terminate($request, $response);
+    $response = (new RegistrationController())->create($request, 'print-studio');
     return [$response->getStatusCode(), json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR)];
 }
 

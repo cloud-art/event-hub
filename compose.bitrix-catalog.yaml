@@ -20,9 +20,49 @@ services:
   api:
     environment:
       CONTENT_SOURCE: bitrix
+      REGISTRATION_EMPLOYEE_DOMAINS: ${REGISTRATION_EMPLOYEE_DOMAINS:-}
     depends_on:
       db:
         condition: service_healthy
+  flag-db:
+    profiles: [flags]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: unleash
+      POSTGRES_USER: unleash
+      POSTGRES_PASSWORD: ${UNLEASH_DB_PASSWORD:-}
+    volumes: [flag-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U unleash -d unleash"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  unleash:
+    profiles: [flags]
+    image: unleashorg/unleash-server:6.10.1
+    ports: ["127.0.0.1:${UNLEASH_PORT:-4242}:4242"]
+    environment:
+      DATABASE_HOST: flag-db
+      DATABASE_NAME: unleash
+      DATABASE_USERNAME: unleash
+      DATABASE_PASSWORD: ${UNLEASH_DB_PASSWORD:-}
+      DATABASE_SSL: "false"
+      INIT_CLIENT_API_TOKENS: ${UNLEASH_CLIENT_TOKEN:-}
+      UNLEASH_DEFAULT_ADMIN_USERNAME: admin
+      UNLEASH_DEFAULT_ADMIN_PASSWORD: ${UNLEASH_ADMIN_PASSWORD:-}
+    command: ["sh", "-ec", "test -n \"$${UNLEASH_DEFAULT_ADMIN_PASSWORD}\" && test -n \"$${INIT_CLIENT_API_TOKENS}\" && exec node index.js"]
+    depends_on:
+      flag-db: {condition: service_healthy}
+  flag-sync:
+    profiles: [flags]
+    build: apps/api
+    environment:
+      <<: *database
+      UNLEASH_CLIENT_TOKEN: ${UNLEASH_CLIENT_TOKEN:-}
+    command: ["php", "bin/registration-flags.php"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      unleash: {condition: service_started}
   account-mail:
     profiles: [account-mail]
     build: apps/api
@@ -58,3 +98,5 @@ networks:
   content:
     name: ${BITRIX_CONTENT_NETWORK:-eventhub-content}
     external: true
+volumes:
+  flag-data:
