@@ -38,6 +38,9 @@ foreach ([
     'CITY' => ['Город'], 'STARTS_AT' => ['Начало с часовым смещением'],
     'HALL_CAPACITY' => ['Вместимость зала', 'PROPERTY_TYPE' => 'N'],
     'EVENT_FORMAT' => ['Формат: очный, онлайн или гибридный'],
+    'PRICE' => ['Цена (0 для бесплатного участия)', 'PROPERTY_TYPE' => 'N'],
+    'REGISTRATION_OPENS' => ['Открытие записи в часовом поясе мероприятия (ГГГГ-ММ-ДД ЧЧ:ММ)'],
+    'STREAM_URL' => ['Закрытая ссылка на трансляцию'],
     'TIMEZONE' => ['Часовой пояс'], 'PROGRAM' => ['Программа', 'MULTIPLE' => 'Y'],
     'VENUE' => ['Площадка', 'PROPERTY_TYPE' => 'E', 'LINK_IBLOCK_ID' => $blocks['venues']],
     'SPEAKERS' => ['Спикеры', 'PROPERTY_TYPE' => 'E', 'MULTIPLE' => 'Y', 'LINK_IBLOCK_ID' => $blocks['speakers']],
@@ -69,7 +72,7 @@ function ensureElement(int $block, string $id, string $name, array $fields = [])
 $venues = ['Мастерская на набережной' => 'print-workshop', 'Читальный зал' => 'reading-room', 'Мастерская' => 'workshop'];
 $speakers = ['Анна Белова' => 'anna-belova', 'Олег Лапин' => 'oleg-lapin'];
 $participation = [
-    'print-studio' => ['EVENT_FORMAT' => 'гибридный', 'HALL_CAPACITY' => 1],
+    'print-studio' => ['EVENT_FORMAT' => 'гибридный', 'HALL_CAPACITY' => 1, 'PRICE' => '0', 'REGISTRATION_OPENS' => '2027-03-01 09:00'],
     'city-archive' => ['EVENT_FORMAT' => 'очный'],
     'draft-session' => ['EVENT_FORMAT' => 'онлайн'],
 ];

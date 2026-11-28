@@ -36,8 +36,22 @@ final class EventBatch
             if (isset($row->format) && !in_array($row->format, ['onsite', 'online', 'hybrid'], true)) {
                 throw new \UnexpectedValueException('Некорректный формат мероприятия.');
             }
+            if (isset($row->price) && (!is_string($row->price) || !preg_match('/^[0-9]+(?:\.[0-9]+)?$/D', $row->price))) {
+                throw new \UnexpectedValueException('Некорректная цена мероприятия.');
+            }
+            if (isset($row->registrationOpensAt)) {
+                $opens = is_string($row->registrationOpensAt) ? \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $row->registrationOpensAt) : false;
+                if (!$opens || $opens->setTimezone(new \DateTimeZone($row->timezone))->format(\DateTimeInterface::ATOM) !== $row->registrationOpensAt) {
+                    throw new \UnexpectedValueException('Некорректное время открытия записи.');
+                }
+            }
+            if (isset($row->streamUrl) && (!is_string($row->streamUrl) || !filter_var($row->streamUrl, FILTER_VALIDATE_URL)
+                || !in_array(parse_url($row->streamUrl, PHP_URL_SCHEME), ['https', 'http'], true))) {
+                throw new \UnexpectedValueException('Некорректная ссылка на трансляцию.');
+            }
             $events[$row->id] = array_intersect_key((array) $row, array_flip([
                 'id', 'title', 'city', 'venue', 'description', 'startsAt', 'timezone', 'program', 'speakers', 'published', 'hallCapacity', 'format',
+                'price', 'registrationOpensAt', 'streamUrl',
             ]));
         }
         return $events;

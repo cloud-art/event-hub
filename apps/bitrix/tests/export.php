@@ -35,6 +35,13 @@ try {
     $expected = $before;
     $expected['print-studio']['title'] = $title;
     $expected['print-studio']['published'] = false;
+    CIBlockElement::SetPropertyValuesEx($row['ID'], $block['ID'], [
+        'PRICE' => '0', 'REGISTRATION_OPENS' => '2027-03-01 09:00',
+        'STREAM_URL' => 'https://stream.example.invalid/private-test',
+    ]);
+    $expected['print-studio']['price'] = '0';
+    $expected['print-studio']['registrationOpensAt'] = '2027-03-01T09:00:00+03:00';
+    $expected['print-studio']['streamUrl'] = 'https://stream.example.invalid/private-test';
     if (readExport() !== $expected) {
         throw new RuntimeException('После правки изменился ID, состав партии или постороннее поле.');
     }

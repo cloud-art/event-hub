@@ -15,19 +15,21 @@ final class EventProjection
     {
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/001_events.sql'));
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/002_seats.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/003_registration_terms.sql'));
     }
 
     public function import(array $events): void
     {
         $this->db->beginTransaction();
         try {
-            $upsert = $this->db->prepare('INSERT INTO events (id, published, content) VALUES (?, ?, ?)
-                ON CONFLICT (id) DO UPDATE SET published = excluded.published, content = excluded.content,
+            $upsert = $this->db->prepare('INSERT INTO events (id, published, content, stream_url) VALUES (?, ?, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET published = excluded.published, content = excluded.content, stream_url = excluded.stream_url,
                     withdrawn = NOT excluded.published AND (events.published OR events.withdrawn)');
             foreach ($events as $event) {
                 $published = $event['published'];
-                unset($event['published']);
-                $upsert->execute([$event['id'], $published ? 'true' : 'false', json_encode($event, JSON_THROW_ON_ERROR)]);
+                $stream = $event['streamUrl'] ?? null;
+                unset($event['published'], $event['streamUrl']);
+                $upsert->execute([$event['id'], $published ? 'true' : 'false', json_encode($event, JSON_THROW_ON_ERROR), $stream]);
             }
             $this->db->commit();
         } catch (\Throwable $error) {

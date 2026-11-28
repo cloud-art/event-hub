@@ -45,6 +45,14 @@ try {
         if ($capacity !== null && filter_var($capacity, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) === false) {
             throw new RuntimeException('Некорректная вместимость зала.');
         }
+        $opens = $values['REGISTRATION_OPENS'][0] ?? null;
+        if ($opens !== null) {
+            $local = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $opens, new DateTimeZone($values['TIMEZONE'][0] ?? ''));
+            if (!$local || $local->format('Y-m-d H:i') !== $opens) {
+                throw new RuntimeException('Некорректное время открытия записи.');
+            }
+            $opens = $local->format(DateTimeInterface::ATOM);
+        }
         $events[] = [
             'id' => $row['XML_ID'], 'published' => $row['ACTIVE'] === 'Y', 'title' => $row['NAME'],
             'city' => $values['CITY'][0] ?? null, 'startsAt' => $values['STARTS_AT'][0] ?? null,
@@ -52,6 +60,9 @@ try {
             'venue' => $names['venues'][$values['VENUE'][0] ?? ''] ?? null,
             'program' => $values['PROGRAM'] ?? [],
             'hallCapacity' => $capacity === null ? null : (int) $capacity,
+            'price' => isset($values['PRICE']) ? (string) $values['PRICE'][0] : null,
+            'registrationOpensAt' => $opens,
+            'streamUrl' => $values['STREAM_URL'][0] ?? null,
             'format' => match ($values['EVENT_FORMAT'][0] ?? null) {
                 'очный' => 'onsite', 'онлайн' => 'online', 'гибридный' => 'hybrid', null => null,
                 default => throw new RuntimeException('Неизвестный формат мероприятия.'),
