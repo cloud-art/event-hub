@@ -1,0 +1,145 @@
+openapi: 3.0.3
+info:
+  title: EventHub. Аккаунт и сессия
+  version: 0.1.0
+  description: >
+    Планируемый контракт. Запросы с учётными данными и ответы с токенами
+    передаются только по HTTPS; ответы с данными сессии не кешируются.
+servers:
+  - url: /api/v1
+paths:
+  /accounts:
+    post:
+      operationId: createAccount
+      summary: Создать аккаунт и направить ссылку подтверждения
+      requestBody: { $ref: '#/components/requestBodies/Credentials' }
+      responses:
+        '202': { description: 'Запрос принят. Для существующего адреса ответ тот же; пароль не заменяется.' }
+        '400': { $ref: '#/components/responses/Invalid' }
+  /accounts/confirm-email:
+    post:
+      operationId: confirmEmail
+      summary: Однократно подтвердить адрес без создания сессии
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, minLength: 1 }
+      responses:
+        '204': { description: Адрес подтверждён. }
+        '400': { description: 'Неверная, просроченная или использованная ссылка.' }
+  /sessions/browser:
+    post:
+      operationId: loginBrowser
+      summary: Войти на сайте
+      description: >
+        Все изменяющие операции браузерной сессии требуют точного разрешённого
+        Origin, в том числе вход; отсутствующий Origin отклоняется.
+        Сайт самостоятельно восстанавливает проверенный внутренний адрес.
+      parameters: [{ $ref: '#/components/parameters/Origin' }]
+      requestBody: { $ref: '#/components/requestBodies/Credentials' }
+      responses:
+        '204': { $ref: '#/components/responses/BrowserSession' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOrigin' }
+    delete:
+      operationId: logoutBrowser
+      summary: Отозвать сессию и удалить cookie
+      security: [{ browser: [] }]
+      parameters: [{ $ref: '#/components/parameters/Origin' }]
+      responses:
+        '204':
+          description: Cookie удалена, прежняя сессия и её обновление недействительны.
+          headers:
+            Set-Cookie: { schema: { type: string }, description: 'Та же cookie с Max-Age=0.' }
+        '403': { $ref: '#/components/responses/ForbiddenOrigin' }
+  /sessions/browser/refresh:
+    post:
+      operationId: refreshBrowser
+      summary: Обновить браузерную сессию без продления исходных суток
+      security: [{ browser: [] }]
+      parameters: [{ $ref: '#/components/parameters/Origin' }]
+      responses:
+        '204': { $ref: '#/components/responses/BrowserSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOrigin' }
+  /sessions/token:
+    post:
+      operationId: loginTokenClient
+      summary: Получить токены независимого клиента без cookie
+      requestBody: { $ref: '#/components/requestBodies/Credentials' }
+      responses:
+        '200': { $ref: '#/components/responses/Tokens' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      operationId: logoutTokenClient
+      summary: Отозвать оба токена текущей сессии
+      security: [{ access: [] }]
+      responses:
+        '204': { description: Сессия отозвана. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /sessions/token/refresh:
+    post:
+      operationId: refreshTokenClient
+      summary: Обменять действующий токен обновления на новую пару
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: { type: string, minLength: 1 }
+      responses:
+        '200': { $ref: '#/components/responses/Tokens' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { description: 'Обновление невозможно; повтор использованного токена отзывает сессию.' }
+components:
+  securitySchemes:
+    browser: { type: apiKey, in: cookie, name: __Host-eventhub }
+    access: { type: http, scheme: bearer }
+  parameters:
+    Origin:
+      name: Origin
+      in: header
+      required: true
+      schema: { type: string }
+  requestBodies:
+    Credentials:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email, password]
+            properties:
+              email: { type: string, format: email }
+              password: { type: string, format: password, minLength: 1 }
+  responses:
+    Invalid: { description: Неверный формат запроса. }
+    Unauthorized: { description: 'Неверные учётные данные либо сессия отсутствует, истекла или отозвана.' }
+    ForbiddenOrigin: { description: Источник запроса отсутствует или не разрешён. }
+    BrowserSession:
+      description: Установлена новая cookie; токены в теле не возвращаются.
+      headers:
+        Set-Cookie:
+          schema: { type: string }
+          description: '__Host-eventhub; Secure; HttpOnly; SameSite=Lax; Path=/; без Domain. Срок не выходит за исходные сутки.'
+    Tokens:
+      description: Новая пара; обновление не продлевает исходные сутки.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [access_token, refresh_token, expires_in]
+            properties:
+              access_token: { type: string, description: Передаётся как Bearer в заголовке Authorization. }
+              refresh_token: { type: string }
+              expires_in: { type: integer, minimum: 1, maximum: 900, description: Оставшееся время действия токена доступа в секундах. }
