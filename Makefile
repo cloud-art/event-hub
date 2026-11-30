@@ -59,3 +59,7 @@ bitrix-mail-up:
 bitrix-down:
 	$(BX_CATALOG) --profile mail down
 	$(BX) down
+
+.PHONY: login-up login-down login-browser login-check
+login-up login-down login-browser login-check:
+	@sh infra/login/stand.sh $@

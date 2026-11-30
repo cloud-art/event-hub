@@ -1,0 +1,43 @@
+services:
+  mailpit:
+    extends: {file: product-test/docker-compose.yml, service: mailpit}
+    ports: !reset []
+    networks: [doubles]
+  smtp:
+    extends: {file: product-test/docker-compose.yml, service: toxiproxy}
+    ports: !reset []
+    networks: !override [doubles]
+    volumes: !override
+      - ./product-test/toxiproxy/toxiproxy.json:/config/toxiproxy.json:ro
+  proxy:
+    image: nginx:alpine
+    depends_on: [api, web]
+    volumes:
+      - ./infra/login/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./.local-login/tls:/run/tls:ro
+    networks:
+      default: {}
+      browser: {aliases: [web.eventhub.test, api.eventhub.test]}
+  browser:
+    profiles: [tools]
+    build: ./infra/login/browser
+    volumes:
+      - ./.local-login/tls/ca.crt:/run/local-ca.crt:ro
+    networks: [browser]
+    shm_size: 256m
+  prepare:
+    profiles: [tools]
+    build: apps/api
+    environment:
+      DB_DSN: pgsql:host=db;dbname=eventhub
+      DB_PASSWORD: eventhub-local
+    volumes:
+      - ./.local-login:/state
+      - ./infra/login/prepare.php:/opt/prepare.php:ro
+    networks: [default, doubles, browser]
+    command: ["php", "/opt/prepare.php"]
+networks:
+  doubles: !override {internal: true}
+  browser: {internal: true}
+volumes:
+  mailpit-data:
