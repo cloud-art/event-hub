@@ -2,6 +2,7 @@
 
 namespace App\Registration;
 
+use App\Account\VerifiedSession;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -11,56 +12,26 @@ final class RegistrationController
     {
         $request->attributes->remove('verified_booker_id');
         $request->attributes->remove('registration_allowed');
-        $origin = getenv('ACCOUNT_WEB_ORIGIN');
-        $sameSite = $origin && preg_match('~^https://[a-zA-Z0-9.-]+(:[0-9]+)?$~D', $origin)
-            && $request->headers->all('origin') === [$origin];
-        $headers = ['Cache-Control' => 'private, no-store', 'Vary' => 'Origin'];
-        if ($sameSite) $headers += ['Access-Control-Allow-Origin' => $origin, 'Access-Control-Allow-Credentials' => 'true'];
-        if ($request->isMethod('OPTIONS')) {
-            return new JsonResponse(null, $sameSite ? 204 : 403, $headers + ['Access-Control-Allow-Methods' => 'GET, POST',
-                'Access-Control-Allow-Headers' => 'Content-Type, Idempotency-Key, Authorization']);
-        }
-        $auth = $request->headers->get('Authorization');
-        $cookie = $request->cookies->get('__Host-eventhub');
-        if ($auth !== null) {
-            if (!preg_match('/^Bearer ([a-f0-9]{64})$/iD', $auth, $m)) return new JsonResponse(['error' => 'authentication_required'], 401, $headers);
-            $secret = $m[1];
-            $condition = "s.client='token' AND s.access_hash=? AND s.access_until > clock_timestamp()";
-        } elseif (is_string($cookie) && preg_match('/^[a-f0-9]{64}$/D', $cookie)) {
-            if (!$sameSite) {
-                return new JsonResponse(['error' => 'forbidden_origin'], 403, $headers);
-            }
-            $secret = $cookie;
-            $condition = "s.client='browser' AND s.refresh_hash=?";
-        } else {
-            return new JsonResponse(['error' => 'authentication_required'], 401, $headers);
-        }
-        $db = new \PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
-        $query = $db->prepare("SELECT a.id,a.email FROM account_sessions s JOIN accounts a ON a.id=s.account_id
-            WHERE $condition AND s.expires_at > clock_timestamp() AND a.verified_at IS NOT NULL");
-        $query->execute([hash('sha256', $secret)]);
-        if ($account = $query->fetch(\PDO::FETCH_ASSOC)) {
+        return VerifiedSession::handle($request, 'GET, POST', 'Content-Type, Idempotency-Key, Authorization', function ($db, $account) use ($request, $id) {
             $booker = (string) $account['id'];
             $request->attributes->set('verified_booker_id', $booker);
             $allowed = getenv('CONTENT_SOURCE') === 'bitrix' && (new RegistrationFlags($db))->allowed($booker, $account['email']);
             $request->attributes->set('registration_allowed', $allowed);
             if ($request->isMethodSafe()) {
-                if (!$allowed) return new JsonResponse(['available' => false], 403, $headers);
+                if (!$allowed) return new JsonResponse(['available' => false], 403);
                 $terms = $db->prepare("SELECT content->>'format' FROM events WHERE id=?
                     AND free_registration_open(published, content, statement_timestamp())");
                 $terms->execute([$id]);
                 $format = $terms->fetchColumn();
-                return new JsonResponse(['available' => in_array($format, ['onsite','online','hybrid'], true), 'format' => $format ?: null], 200, $headers);
+                return new JsonResponse(['available' => in_array($format, ['onsite','online','hybrid'], true), 'format' => $format ?: null]);
             }
             if ($allowed && ($wait = (new RegistrationRateLimit($db))->consume($booker)) > 0) {
-                return new JsonResponse(['error' => 'rate_limited'], 429, $headers + [
+                return new JsonResponse(['error' => 'rate_limited'], 429, [
                     'Retry-After' => (string) $wait, 'Access-Control-Expose-Headers' => 'Retry-After',
                 ]);
             }
-        }
-        $response = $this->create($request, $id);
-        $response->headers->add($headers);
-        return $response;
+            return $this->create($request, $id);
+        });
     }
 
     public function create(Request $request, string $id): JsonResponse

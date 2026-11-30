@@ -22,6 +22,14 @@ account_create:
     path: /api/v1/accounts
     controller: App\Account\AccountController::create
     methods: [POST]
+account_events:
+    path: /api/v1/me/events
+    controller: App\Account\AccountEventsController::read
+    methods: [GET, OPTIONS]
+account_event:
+    path: /api/v1/me/events/{id}
+    controller: App\Account\AccountEventsController::read
+    methods: [GET, OPTIONS]
 account_confirm:
     path: /api/v1/accounts/confirm-email
     controller: App\Account\AccountController::confirm

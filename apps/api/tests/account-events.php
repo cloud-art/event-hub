@@ -1,0 +1,99 @@
+<?php
+
+use App\Content\EventBatch;
+use App\Content\EventProjection;
+use App\Kernel;
+use App\Registration\FreeRegistration;
+use Symfony\Component\HttpFoundation\Request;
+
+require dirname(__DIR__).'/vendor/autoload.php';
+if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нужен -d zend.assertions=1');
+$db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
+$schema = 'account_events_'.bin2hex(random_bytes(6));
+$db->exec("CREATE SCHEMA $schema");
+try {
+    $db->exec("SET search_path TO $schema");
+    putenv("PGOPTIONS=-c search_path=$schema");
+    putenv('ACCOUNT_WEB_ORIGIN=https://web.example.invalid');
+    $projection = new EventProjection($db);
+    $projection->migrate();
+    $batch = EventBatch::parse(json_encode([[
+        'id' => 'lesson', 'published' => true, 'title' => 'Встреча', 'city' => 'Москва', 'venue' => 'Зал',
+        'description' => 'Обсуждение', 'timezone' => 'Europe/Moscow', 'program' => [], 'speakers' => [],
+        'startsAt' => '2100-01-01T12:00:00+03:00', 'registrationOpensAt' => '2000-01-01T12:00:00+03:00',
+        'price' => '0', 'format' => 'online', 'streamUrl' => 'https://example.invalid/secret',
+    ]], JSON_THROW_ON_ERROR));
+    $projection->import($batch);
+    $kernel = new Kernel('test', false);
+    $origin = ['HTTP_ORIGIN' => getenv('ACCOUNT_WEB_ORIGIN')];
+    $call = static fn ($path, $method = 'GET', $headers = [], $jar = [], $body = []) =>
+        $kernel->handle(Request::create('/api/v1/'.$path, $method, cookies: $jar,
+            server: $headers + ['CONTENT_TYPE' => 'application/json'], content: json_encode($body)));
+    $create = function ($email) use ($call, $db) {
+        $creds = ['email' => $email, 'password' => 'тестовый пароль'];
+        assert($call('accounts', 'POST', body: $creds)->getStatusCode() === 202);
+        $token = $db->prepare('SELECT pending_token FROM accounts WHERE email=?');
+        $token->execute([$email]);
+        assert($call('accounts/confirm-email', 'POST', body: ['token' => $token->fetchColumn()])->getStatusCode() === 204);
+        return $creds;
+    };
+    $bearer = function ($creds) use ($call) {
+        $reply = $call('sessions/token', 'POST', body: $creds);
+        assert($reply->getStatusCode() === 200);
+        return ['HTTP_AUTHORIZATION' => 'Bearer '.json_decode($reply->getContent(), true)['access_token']];
+    };
+    $list = 'me/events';
+    $detail = "$list/lesson";
+    $read = function ($path, $headers, $status = 200, $jar = []) use ($call) {
+        $reply = $call($path, headers: $headers, jar: $jar);
+        assert($reply->getStatusCode() === $status);
+        assert($reply->headers->hasCacheControlDirective('private') && $reply->headers->hasCacheControlDirective('no-store'));
+        return json_decode($reply->getContent(), true, flags: JSON_THROW_ON_ERROR);
+    };
+    $owner = $bearer($create('owner@example.invalid'));
+    $access = 'events/lesson/registration-access';
+    assert($read($access, [], 401) === ['error' => 'authentication_required']);
+    assert($read($access, $owner, 403) === ['available' => false]);
+    $ownerId = (string) $db->query('SELECT id FROM accounts')->fetchColumn();
+    $register = new FreeRegistration($db);
+    $register->register('lesson', $ownerId, 'first', [
+        ['name' => 'Коллега', 'email' => 'Colleague@EXAMPLE.INVALID', 'mode' => 'online'],
+        ['name' => 'Другой', 'email' => 'another@example.invalid', 'mode' => 'online'],
+    ]);
+    $account = $create('Colleague@example.invalid');
+    $cookie = $call('sessions/browser', 'POST', $origin, body: $account)->headers->getCookies()[0];
+    $jar = [$cookie->getName() => $cookie->getValue()];
+    $stranger = $bearer($create('colleague@example.invalid'));
+    assert($read($list, $stranger) === ['events' => []]);
+    assert($read($detail, $stranger, 404) === $read("$list/missing", $stranger, 404));
+    $read($list, [], 401);
+    $read($detail, [], 403, $jar);
+    $preflight = $call($list, 'OPTIONS', $origin);
+    assert($preflight->getStatusCode() === 204 && $preflight->headers->get('Access-Control-Allow-Origin') === $origin['HTTP_ORIGIN']);
+    foreach ([true, false] as $published) {
+        $batch['lesson']['published'] = $published;
+        $projection->import($batch);
+        $summary = $read($list, $origin, jar: $jar)['events'];
+        assert(count($summary) === 1 && $summary[0]['id'] === 'lesson' && !isset($summary[0]['streamUrl']));
+        $personal = $read($detail, $origin, jar: $jar);
+        assert($personal['streamUrl'] === $batch['lesson']['streamUrl'] && $personal['isParticipant'] && !$personal['isBooker']);
+        $expected = ['id','title','startsAt','timezone','city','format','venue','description','program','speakers',
+            'isBooker','isParticipant','streamUrl'];
+        assert(!array_diff_key($personal, array_flip($expected)) && count($personal) === count($expected));
+        $booked = $read($detail, $owner);
+        assert(!isset($booked['streamUrl']) && !$booked['isParticipant'] && $booked['isBooker']);
+    }
+    $batch['lesson']['published'] = true;
+    $projection->import($batch);
+    $register->register('lesson', $ownerId, 'self', [['name' => 'Заказчик', 'email' => 'owner@example.invalid', 'mode' => 'online']]);
+    $both = $read($list, $owner)['events'];
+    assert(count($both) === 1 && $both[0]['isParticipant'] && $both[0]['isBooker']);
+    // Существующая сессия не даёт доступ без актуального подтверждения адреса.
+    $db->exec("UPDATE accounts SET verified_at=NULL WHERE email='Colleague@example.invalid'");
+    $read($detail, $origin, 401, $jar);
+    assert($call('sessions/token', 'DELETE', $owner)->getStatusCode() === 204);
+    $read($detail, $owner, 401);
+    echo "Личный список, детали и разграничение доступа проверены.\n";
+} finally {
+    $db->exec("DROP SCHEMA $schema CASCADE");
+}
