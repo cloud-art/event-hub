@@ -8,15 +8,15 @@ use Symfony\Component\HttpFoundation\Request;
 require dirname(__DIR__).'/vendor/autoload.php';
 if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нужен -d zend.assertions=1');
 
-function sendRegistration(?string $booker, string $key, string $email, string $mode = 'hall', bool $allowed = true): array
+function sendRegistration(?string $booker, string $key, string $email, string $mode = 'hall', ?bool $allowed = true): array
 {
     $request = Request::create('/api/v1/events/print-studio/registrations', 'POST', server: [
         'HTTP_IDEMPOTENCY_KEY' => $key, 'CONTENT_TYPE' => 'application/json',
     ], content: json_encode(['participants' => [['email' => $email, 'name' => 'Участник', 'mode' => $mode]]]));
     if ($booker !== null) {
         $request->attributes->set('verified_booker_id', $booker);
-        $request->attributes->set('registration_allowed', $allowed);
     }
+    if ($allowed !== null) $request->attributes->set('registration_allowed', $allowed);
     $response = (new RegistrationController())->create($request, 'print-studio');
     return [$response->getStatusCode(), json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR)];
 }
@@ -36,13 +36,20 @@ try {
     $projection->migrate();
     $batch = EventBatch::parse(file_get_contents('http://export:8090/events'));
     $event = &$batch['print-studio'];
+    $event['published'] = true;
     $event['registrationOpensAt'] = '2000-01-01T00:00:00+03:00';
     $event['startsAt'] = '2100-01-01T00:00:00+03:00';
     $event['price'] = '0';
     $event['hallCapacity'] = 1;
+    $event['format'] = 'hybrid';
     $projection->import($batch);
-    assert(sendRegistration(null, 'key', 'a@example.invalid')[0] === 401);
+    assert(sendRegistration(null, 'key', 'a@example.invalid', allowed: null)[0] === 401);
+    // Даже при допуске к функции отсутствие проверенной личности запрещает запись.
+    assert(sendRegistration(null, 'unverified', 'a@example.invalid', allowed: true)[0] === 401);
     assert(sendRegistration('a', 'key', 'a@example.invalid', allowed: false)[0] === 403);
+    foreach (['registration_groups', 'registrations', 'seat_allocations', 'registration_confirmations'] as $table) {
+        assert($db->query("SELECT count(*) FROM $table")->fetchColumn() === 0);
+    }
     assert(sendRegistration('a', '', 'a@example.invalid')[0] === 400);
     assert(sendRegistration('a', 'invalid', 'bad-email')[0] === 422);
 
