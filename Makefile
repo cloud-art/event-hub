@@ -18,6 +18,11 @@ check:
 down:
 	$(COMPOSE) down
 
+.PHONY: doubles-up
+doubles-up:
+	@sh infra/prepare-doubles.sh
+	COMPOSE_BAKE=false COMPOSE_PARALLEL_LIMIT=1 $(MAKE) -C product-test up
+
 BITRIX_PROJECT ?= eventhub-bitrix
 BX := $(COMPOSE) -p $(BITRIX_PROJECT) --env-file apps/bitrix/.local/settings.env -f apps/bitrix/compose.yaml
 .PHONY: bitrix-up bitrix-check bitrix-down
