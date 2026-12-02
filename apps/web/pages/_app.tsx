@@ -6,7 +6,8 @@ import "../app/globals.css";
 export default function App({ Component, pageProps }: AppProps) {
   return <>
     <Head><title>EventHub | Мероприятия</title></Head>
-    <header><Link href="/">EventHub</Link><nav><Link href="/me/events">Мои мероприятия</Link></nav></header>
+    <header><Link href="/">EventHub</Link><nav className="flex flex-wrap gap-x-4"><Link href="/me/events">Мои мероприятия</Link>
+      <Link href="/organizer/events">Кабинет организатора</Link></nav></header>
     <Component {...pageProps} />
   </>;
 }

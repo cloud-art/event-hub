@@ -31,6 +31,8 @@ try {
     }
 
     $events = [];
+    $snapshot = (int) (microtime(true) * 1000000);
+    $hasOrganizer = (bool) CIBlockProperty::GetList([], ['IBLOCK_ID' => $blocks['events'], 'CODE' => 'ORGANIZER_ID'])->Fetch();
     $rows = CIBlockElement::GetList(['ID' => 'ASC'], ['IBLOCK_ID' => $blocks['events']], false, false,
         ['ID', 'XML_ID', 'NAME', 'ACTIVE', 'DETAIL_TEXT']);
     while ($row = $rows->Fetch()) {
@@ -54,6 +56,7 @@ try {
             $opens = $local->format(DateTimeInterface::ATOM);
         }
         $events[] = [
+            ...($hasOrganizer ? ['organizerId' => $values['ORGANIZER_ID'][0] ?? null, 'assignmentVersion' => $snapshot] : []),
             'id' => $row['XML_ID'], 'published' => $row['ACTIVE'] === 'Y', 'title' => $row['NAME'],
             'city' => $values['CITY'][0] ?? null, 'startsAt' => $values['STARTS_AT'][0] ?? null,
             'timezone' => $values['TIMEZONE'][0] ?? null, 'description' => $row['DETAIL_TEXT'],

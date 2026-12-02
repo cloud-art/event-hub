@@ -48,7 +48,7 @@ bitrix-check:
 BX_CATALOG := API_PORT=$${BITRIX_API_PORT:-8180} WEB_PORT=$${BITRIX_WEB_PORT:-3180} $(COMPOSE) -p $(BITRIX_PROJECT)-catalog -f compose.yaml -f compose.bitrix-catalog.yaml
 .PHONY: bitrix-catalog-up bitrix-import bitrix-mail-up
 bitrix-catalog-up:
-	$(BX_CATALOG) up -d --build sync api web
+	$(BX_CATALOG) up -d --build sync api web participant-exports
 
 bitrix-import:
 	$(BX_CATALOG) exec -T sync sh bin/sync.sh once

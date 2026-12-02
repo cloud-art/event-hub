@@ -13,6 +13,7 @@ try {
         exit(2);
     }
     $stage = 'чтение источника';
+    $checkedAt = $db->query('SELECT clock_timestamp()')->fetchColumn();
     $body = @file_get_contents('http://export:8090/events', false, stream_context_create([
         'http' => ['timeout' => 15, 'follow_location' => 0],
     ]));
@@ -20,10 +21,11 @@ try {
     $stage = 'проверка партии';
     $events = EventBatch::parse($body);
     $stage = 'запись партии';
-    (new EventProjection($db))->import($events);
+    (new EventProjection($db))->import($events, $checkedAt);
     file_put_contents('/tmp/bitrix-sync-last-success', gmdate('c'), LOCK_EX);
     printf("Импортировано мероприятий: %d\n", count($events));
 } catch (Throwable $error) {
+    if (isset($checkedAt)) $db->exec('UPDATE organizer_source SET checked_at=NULL');
     fprintf(STDERR, "Ошибка синхронизации: %s (%s).\n", $stage, $error::class);
     exit(1);
 }

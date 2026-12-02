@@ -20,6 +20,13 @@ services:
     restart: unless-stopped
     depends_on:
       init: {condition: service_completed_successfully}
+  participant-exports:
+    build: apps/api
+    environment: *database
+    command: ["php", "bin/participant-exports.php"]
+    restart: unless-stopped
+    depends_on:
+      init: {condition: service_completed_successfully}
   api:
     environment:
       CONTENT_SOURCE: bitrix

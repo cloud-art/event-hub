@@ -76,3 +76,30 @@ browser_preflight:
     requirements: {suffix: '/refresh|'}
     defaults: {client: browser, operation: preflight, suffix: ''}
     methods: [OPTIONS]
+organizer_events:
+    path: /api/v1/organizer/events
+    controller: App\Organizer\OrganizerController::handle
+    defaults: {operation: events}
+    methods: [GET, OPTIONS]
+organizer_participants:
+    path: /api/v1/organizer/events/{id}/participants
+    controller: App\Organizer\OrganizerController::handle
+    defaults: {operation: participants}
+    methods: [GET, OPTIONS]
+organizer_export:
+    path: /api/v1/organizer/events/{id}/exports
+    controller: App\Organizer\OrganizerController::handle
+    defaults: {operation: create}
+    methods: [POST, OPTIONS]
+organizer_export_status:
+    path: /api/v1/organizer/events/{id}/exports/{job}
+    controller: App\Organizer\OrganizerController::handle
+    defaults: {operation: status}
+    requirements: {job: '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'}
+    methods: [GET, OPTIONS]
+organizer_export_file:
+    path: /api/v1/organizer/events/{id}/exports/{job}/file
+    controller: App\Organizer\OrganizerController::handle
+    defaults: {operation: file}
+    requirements: {job: '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'}
+    methods: [GET, OPTIONS]

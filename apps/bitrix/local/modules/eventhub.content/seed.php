@@ -35,6 +35,7 @@ foreach (['venues' => 'Площадки', 'speakers' => 'Спикеры', 'event
 }
 
 foreach ([
+    'ORGANIZER_ID' => ['Организатор: ID аккаунта EventHub'],
     'CITY' => ['Город'], 'STARTS_AT' => ['Начало с часовым смещением'],
     'HALL_CAPACITY' => ['Вместимость зала', 'PROPERTY_TYPE' => 'N'],
     'EVENT_FORMAT' => ['Формат: очный, онлайн или гибридный'],

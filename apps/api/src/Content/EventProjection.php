@@ -37,20 +37,40 @@ final class EventProjection
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/022_registration_cancellation.sql'));
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/023_rescheduled_holds.sql'));
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/024_registration_refunds.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/025_organizer.sql'));
     }
 
-    public function import(array $events): void
+    public function import(array $events, ?string $checkedAt = null): void
     {
         $this->db->beginTransaction();
         try {
+            $assign = false;
+            if ($checkedAt !== null) {
+                $version = null;
+                foreach ($events as $row) {
+                    if (!array_key_exists('organizerId', $row) || !is_int($row['assignmentVersion'] ?? null)
+                        || ($version !== null && $version !== $row['assignmentVersion'])) {
+                        $version = null;
+                        break;
+                    }
+                    $version = $row['assignmentVersion'];
+                }
+                $update = $this->db->prepare('UPDATE organizer_source SET version=?,checked_at=? WHERE singleton AND version<?');
+                $update->execute([$version, $checkedAt, $version]);
+                $assign = $update->rowCount() > 0;
+                if ($assign || $version === null) $this->db->exec('DELETE FROM organizer_assignments');
+                if ($version === null) $this->db->exec('UPDATE organizer_source SET checked_at=NULL');
+            }
             $upsert = $this->db->prepare('INSERT INTO events (id, published, content, stream_url) VALUES (?, ?, ?, ?)
                 ON CONFLICT (id) DO UPDATE SET published = excluded.published, content = excluded.content, stream_url = excluded.stream_url,
                     withdrawn = NOT excluded.published AND (events.published OR events.withdrawn)');
             foreach ($events as $event) {
                 $published = $event['published'];
                 $stream = $event['streamUrl'] ?? null;
-                unset($event['published'], $event['streamUrl']);
+                $organizer = $event['organizerId'] ?? null;
+                unset($event['published'], $event['streamUrl'], $event['organizerId'], $event['assignmentVersion']);
                 $upsert->execute([$event['id'], $published ? 'true' : 'false', json_encode($event, JSON_THROW_ON_ERROR), $stream]);
+                if ($assign) $this->db->prepare('INSERT INTO organizer_assignments VALUES (?,?)')->execute([$event['id'], $organizer]);
             }
             $this->db->commit();
         } catch (\Throwable $error) {

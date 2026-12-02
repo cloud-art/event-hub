@@ -49,7 +49,11 @@ final class EventBatch
                 || !in_array(parse_url($row->streamUrl, PHP_URL_SCHEME), ['https', 'http'], true))) {
                 throw new \UnexpectedValueException('Некорректная ссылка на трансляцию.');
             }
+            if (isset($row->organizerId) && (!is_string($row->organizerId) || !preg_match('/^[1-9][0-9]{0,17}$/D', $row->organizerId))) {
+                throw new \UnexpectedValueException('Некорректный ID организатора.');
+            }
             $events[$row->id] = array_intersect_key((array) $row, array_flip([
+                'organizerId', 'assignmentVersion',
                 'id', 'title', 'city', 'venue', 'description', 'startsAt', 'timezone', 'program', 'speakers', 'published', 'hallCapacity', 'format',
                 'price', 'registrationOpensAt', 'streamUrl',
             ]));

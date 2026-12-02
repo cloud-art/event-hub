@@ -4,10 +4,11 @@ namespace App\Account;
 
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 final class VerifiedSession
 {
-    public static function handle(Request $request, string $methods, string $allowedHeaders, callable $action): JsonResponse
+    public static function handle(Request $request, string $methods, string $allowedHeaders, callable $action): Response
     {
         $origin = getenv('ACCOUNT_WEB_ORIGIN');
         $sameSite = $origin && preg_match('~^https://[a-zA-Z0-9.-]+(:[0-9]+)?$~D', $origin)
