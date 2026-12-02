@@ -2,11 +2,14 @@
 
 use App\Content\EventBatch;
 use App\Content\EventProjection;
+use App\Registration\ConfirmationDelivery;
+use App\Registration\RegistrationCancellationController;
 use App\Registration\GroupPayment;
 use App\Registration\PaidHold;
 use App\Registration\PaymentNotifications;
 use App\Registration\PaymentRefunds;
 use GuzzleHttp\Client;
+use Symfony\Component\HttpFoundation\Request;
 
 require dirname(__DIR__).'/vendor/autoload.php';
 if (getenv('ISOLATED_REFUND_TEST') !== '1' || (int) ini_get('zend.assertions') !== 1) {
@@ -63,6 +66,70 @@ try {
     assert($inbox['total'] === 1 && $inbox['messages'][0]['Subject'] === 'Оплата возвращена');
     assert(array_column($inbox['messages'][0]['To'],'Address') === ['payer@example.invalid']);
 
+    $batch[$id]['hallCapacity'] = 3;
+    $projection->import($batch);
+    $group = (new PaidHold($db))->reserve($id,(string)$payer,'shares',array_map(fn ($n) =>
+        ['name'=>"Участник $n",'email'=>$n === 2 ? 'payer@example.invalid' : "member$n@example.invalid",'mode'=>'hall'],[1,2,3]));
+    try { $payments->create($id,$group); } catch (DomainException $e) { assert($e->getMessage() === 'payment_result_unknown'); }
+    $payment = $payments->create($id,$group);
+    $object = json_decode((string)$gateway->post("/v1/test/payments/$payment/succeed")->getBody(),true,flags:JSON_THROW_ON_ERROR);
+    $enqueue->execute([json_encode(['event'=>'payment.succeeded','object'=>$object],JSON_THROW_ON_ERROR)]);
+    assert($worker->processNext());
+    $ids = $db->prepare('SELECT email,id FROM registrations WHERE group_id=?');
+    $ids->execute([$group]);
+    $members = $ids->fetchAll(PDO::FETCH_KEY_PAIR);
+    assert(count($members) === 3);
+    $delivery = new ConfirmationDelivery($db,'smtp://smtp:1025');
+    foreach ($members as $_) assert($delivery->deliverNext());
+    assert(!$delivery->deliverNext());
+    $seen = array_column($messages()['messages'],'ID');
+    $expectMail = function (string $subject, array $expected) use ($messages,&$seen) {
+        $inbox = $messages()['messages'];
+        $actual = [];
+        foreach ($inbox as $message) {
+            if (in_array($message['ID'],$seen,true)) continue;
+            assert($message['Subject'] === $subject && count($message['To']) === 1);
+            $actual[] = $message['To'][0]['Address'];
+        }
+        sort($actual);
+        assert($actual === $expected);
+        $seen = array_column($inbox,'ID');
+    };
+    $session = $db->prepare("INSERT INTO account_sessions(account_id,client,access_hash,access_until,refresh_hash)
+        SELECT id,'token',?,now()+interval '15 minutes',? FROM accounts WHERE email=?");
+    $at = strtotime($batch[$id]['startsAt'])-86400;
+    foreach (['member1@example.invalid','payer@example.invalid','member3@example.invalid'] as $email) {
+        if ($email !== 'payer@example.invalid') {
+            $db->prepare("INSERT INTO accounts(email,password_hash,verified_at) VALUES (?,'-',now())")->execute([$email]);
+        }
+        $token = bin2hex(random_bytes(32));
+        $session->execute([hash('sha256',$token),bin2hex(random_bytes(32)),$email]);
+        $request = Request::create('/', 'DELETE', server:['HTTP_AUTHORIZATION'=>'Bearer '.$token,
+            'REQUEST_TIME_FLOAT'=>$email === 'member3@example.invalid' ? $at+0.000001 : $at]);
+        $cancel = fn () => (new RegistrationCancellationController())->cancel($request,$id,$members[$email])->getStatusCode();
+        assert($cancel() === 204 && $cancel() === 204);
+        $expected = array_values(array_unique([$email,'payer@example.invalid']));
+        foreach ($expected as $_) assert($delivery->deliverNext());
+        assert($cancel() === 204 && !$delivery->deliverNext());
+        $expectMail('Запись отменена',$expected);
+    }
+    $projection->migrate();
+    assert($jobs->processNext() && $jobs->processNext() && !$jobs->processNext());
+    assert(!$jobs->deliverNext('smtp://smtp:1025'));
+    $expectMail('Оплата возвращена',[]);
+    $db->exec('UPDATE payment_refunds SET available_at=now() WHERE refund_id IS NULL');
+    assert($jobs->processNext() && $jobs->processNext() && !$jobs->processNext());
+    $shares = $db->prepare('SELECT registration_id,refund_id FROM payment_refunds WHERE payment_id=? ORDER BY registration_id');
+    $shares->execute([$payment]);
+    $shares = $shares->fetchAll(PDO::FETCH_KEY_PAIR);
+    assert(count($shares) === 2 && isset($shares[$members['member1@example.invalid']],$shares[$members['payer@example.invalid']])
+        && count(array_unique($shares)) === 2);
+    $actual = $state();
+    assert($actual['payments'][$payment]['refunded'] === 510 && $actual['payments'][$payment]['amount'] === 765);
+    foreach ($shares as $refund) assert($actual['refunds'][$refund]['amount'] === 255);
+    foreach ($shares as $_) assert($jobs->deliverNext('smtp://smtp:1025'));
+    assert(!$jobs->deliverNext('smtp://smtp:1025'));
+    $expectMail('Оплата возвращена',['payer@example.invalid','payer@example.invalid']);
 } finally {
     $db->exec("DROP SCHEMA $schema CASCADE");
 }

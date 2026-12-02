@@ -43,6 +43,11 @@ cancel_registration:
     controller: App\Registration\RegistrationCancellationController::cancel
     methods: [DELETE, OPTIONS]
     requirements: {registration: '[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}'}
+withdraw_paid_hold:
+    path: /api/v1/me/events/{id}/holds/{hold}
+    controller: App\Registration\HoldWithdrawalController::withdraw
+    methods: [DELETE, OPTIONS]
+    requirements: {hold: '[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}'}
 account_link:
     path: /confirm-email
     controller: App\Account\AccountController::page

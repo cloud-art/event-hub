@@ -8,12 +8,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     const api = `${process.env.ACCOUNT_API_ORIGIN}/api/v1/me/events`;
     const web = process.env.WEB_URL;
     let status = "checking";
+    let canceledSeats = [];
     const methods = [];
     await page.route(url => url.href === api || url.href === `${api}/lesson`, async route => {
       methods.push(route.request().method());
       const event = { id: "lesson", title: "Встреча", startsAt: "2100-01-01T12:00:00Z", timezone: "Europe/Moscow",
-        program: [], speakers: [], registrations: [],
-        payments: [{ groupId: "group", status }] };
+        program: [], speakers: [], registrations: status === "confirmed" ? [{ id: "active", email: "active@example.invalid" }] : [],
+        payments: [{ groupId: "group", status, canceledSeats }] };
       await route.fulfill({ headers: { "access-control-allow-origin": web, "access-control-allow-credentials": "true" },
         json: route.request().url() === api ? { events: [event] } : event });
     });
@@ -28,6 +29,19 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
       assert.equal(await page.getByRole("link", { name: /оплатить|трансляции/i }).count(), 0);
       status = next;
     }
+    status = "confirmed";
+    canceledSeats = [{email: "one@example.invalid", status: "refunding"}, {email: "two@example.invalid", status: "no_refund"}];
+    await page.reload();
+    await page.getByText("one@example.invalid: Возврат за место в процессе", { exact: true }).waitFor();
+    await page.getByText("two@example.invalid: Запись отменена без возврата", { exact: true }).waitFor();
+    await page.getByText("Запись подтверждена", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Отменить запись" }).count(), 1);
+    canceledSeats[0].status = "refunded";
+    await page.getByText("one@example.invalid: Стоимость места возвращена", { exact: true }).waitFor({ timeout: 12000 });
+    await page.getByText("active@example.invalid", { exact: true }).waitFor();
+    assert.equal(await page.getByText("Оплата возвращена", { exact: true }).count(), 0);
+    await page.getByRole("main").getByRole("link", { name: "Мои мероприятия" }).click();
+    await page.getByText("one@example.invalid: Стоимость места возвращена", { exact: true }).waitFor();
     assert(methods.every(method => method === "GET"));
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

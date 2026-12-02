@@ -126,8 +126,34 @@ try {
     $paid = array_replace($batch['lesson'], ['id'=>'paid','price'=>'2.50','published'=>true]);
     $projection->import([$paid]);
     $holds = new \App\Registration\PaidHold($db);
+    $participants = array_map(fn ($n) => ['name'=>'Коллега','email'=>"hold$n@example.invalid",'mode'=>'online'],[1,2]);
+    $unused = $holds->reserve('paid',$ownerId,'withdraw',$participants);
+    $withdraw = fn ($hold,$auth,$at=null) => $call("$list/paid/holds/$hold",'DELETE',
+        $auth+['REQUEST_TIME_FLOAT'=>$at ?? microtime(true)])->getStatusCode();
+    assert($withdraw($unused,[]) === 401 && $withdraw($unused,$stranger) === 404);
+    $left = $db->prepare('SELECT count(*) FROM seat_allocations WHERE allocation_key=?');
+    $left->execute([$unused]);
+    assert($left->fetchColumn() === 2);
+    $projection->import([array_replace($paid, ['startsAt' => date(DATE_ATOM, time() + 1200)])]);
+    assert($withdraw($unused,$owner) === 204);
+    $projection->import([$paid]);
+    $left->execute([$unused]);
+    assert($left->fetchColumn() === 0 && !$holds->beginPayment('paid',$unused));
+    $replacement = $holds->reserve('paid',$ownerId,'replacement',$participants);
+    assert($withdraw($unused,$owner) === 204);
+    $left->execute([$replacement]);
+    assert($left->fetchColumn() === 2);
+    assert($db->query('SELECT count(*) FROM paid_payment_attempts')->fetchColumn() === 0);
     $hold = $holds->reserve('paid',$ownerId,'order',[['name'=>'Коллега','email'=>$account['email'],'mode'=>'online']]);
     assert($holds->beginPayment('paid',$hold));
+    $start = time()+1200;
+    $projection->import([array_replace($paid,['startsAt'=>date(DATE_ATOM,$start)])]);
+    $received = time()+60;
+    assert($withdraw($hold,$owner,$received) === 202);
+    assert($withdraw($hold,$owner,$received+60) === 202);
+    $projection->import([$paid]);
+    $left->execute([$hold]);
+    assert($left->fetchColumn() === 1);
     $statuses = fn ($event) => array_column($event['payments'],'status','groupId');
     $state = fn () => $read("$list/paid",$owner);
     assert($statuses($state()) === [$hold=>'checking']);
@@ -146,6 +172,7 @@ try {
         return $result;
     };
     assert($apply($hold) === 'confirmed' && $statuses($state()) === [$hold=>'confirmed']);
+    assert($withdraw($hold,$owner) === 409);
     $colleague = $read("$list/paid",$origin,jar:$jar);
     assert(isset($colleague['streamUrl']) && !isset($colleague['payments']));
     $second = $holds->reserve('paid',$ownerId,'second',[['name'=>'Другой','email'=>'second@example.invalid','mode'=>'online']]);
@@ -159,6 +186,75 @@ try {
     assert($statuses($state()) === [$second=>'refunded',$hold=>'confirmed']);
     assert(!isset($read("$list/paid",$origin,jar:$jar)['payments']));
     $read("$list/paid",$stranger,404);
+    // Время получения команды задаётся отдельно от доставки результата шлюза.
+    foreach (['after'=>1200,'day'=>86400,'halfHour'=>1800,'equal'=>3600] as $case=>$untilStart) {
+        $at = time()+30;
+        $projection->import([array_replace($paid,['startsAt'=>date(DATE_ATOM,$at+$untilStart)])]);
+        $id = $holds->reserve('paid',$ownerId,$case,array_map(fn ($n) =>
+            ['name'=>'Коллега','email'=>"$case$n@example.invalid",'mode'=>'online'],[1,2]));
+        assert($holds->beginPayment('paid',$id));
+        assert($withdraw($id,$owner,$at) === 202);
+        assert($withdraw($id,$owner,$at+120) === 202);
+        $payment = $db->query('SELECT gen_random_uuid()')->fetchColumn();
+        $object = ['id'=>$payment,'metadata'=>['order_id'=>$id],'amount'=>['value'=>'5.00','currency'=>'RUB'],
+            'paid'=>true,'status'=>'succeeded','captured_at'=>date(DATE_ATOM,$at+match ($case) {'after'=>1,'equal'=>0,default=>-1})];
+        $db->beginTransaction();
+        $outcome = $worker->applyStatus('payment.succeeded',$object);
+        assert($outcome === match ($case) {'after'=>'refund_after_withdrawal','equal'=>'withdrawal_time_conflict',default=>'paid_group_withdrawn'});
+        assert($worker->applyStatus('payment.succeeded',$object) === ($case === 'equal' ? $outcome : 'already_processed'));
+        $db->commit();
+        $refund = $db->prepare("SELECT request_body::json->'amount'->>'value' FROM payment_refunds WHERE payment_id=?");
+        $refund->execute([$payment]);
+        assert($refund->fetchColumn() === (in_array($case,['after','day'],true) ? '5.00' : false));
+        $left->execute([$id]);
+        assert($left->fetchColumn() === ($case === 'equal' ? 2 : 0));
+        assert($withdraw($id,$owner) === ($case === 'equal' ? 202 : 204));
+    }
+    $groupEvent = array_replace($paid,['id'=>'paid-group','startsAt'=>'2100-01-03T12:00:00+03:00']);
+    $projection->import([$groupEvent]);
+    $group = $holds->reserve('paid-group',$ownerId,'pair',[
+        ['name'=>'Коллега','email'=>$account['email'],'mode'=>'online'],
+        ['name'=>'Второй','email'=>'second@example.invalid','mode'=>'online'],
+    ]);
+    assert($holds->beginPayment('paid-group',$group) && $apply($group,'5.00') === 'confirmed');
+    $groupEvent['startsAt'] = $paid['startsAt'];
+    $projection->import([$groupEvent]);
+    $path = "$list/paid-group";
+    $members = array_column($read($path,$owner)['registrations'],'id','email');
+    assert(count($members) === 2);
+    $own = $members[$account['email']];
+    $other = $members['second@example.invalid'];
+    assert(array_column($read($path,$origin,jar:$jar)['registrations'],'id') === [$own]);
+    $drop = fn ($id,$headers,$at,$cookies=[]) => $call("$path/registrations/$id",'DELETE',
+        $headers+['REQUEST_TIME_FLOAT'=>$at],$cookies)->getStatusCode();
+    assert($drop($own,[],$edge) === 401 && $drop($own,$stranger,$edge) === 404);
+    assert($drop($other,$origin,$edge,$jar) === 404);
+    assert($drop($own,$origin,$edge+0.000001,$jar) === 409);
+    $left->execute([$group]);
+    assert($left->fetchColumn() === 2);
+    assert($drop($own,$origin,$edge,$jar) === 204 && $drop($own,$origin,$edge+1,$jar) === 204);
+    $read($path,$origin,404,$jar);
+    $left->execute([$group]);
+    assert($left->fetchColumn() === 1 && array_column($read($path,$owner)['registrations'],'id') === [$other]);
+    $groupEvent['startsAt'] = '2100-01-04T12:00:00+03:00';
+    $groupEvent['price'] = '99.00';
+    $projection->import([$groupEvent]);
+    $dayBefore = strtotime($groupEvent['startsAt'])-86400;
+    assert($drop($other,$owner,$dayBefore) === 204);
+    assert($drop($other,$owner,$dayBefore+1) === 204);
+    $shares = $db->prepare("SELECT f.request_body::json->'amount'->>'value' FROM payment_refunds f
+        JOIN paid_payment_attempts p ON p.gateway_payment_id=f.payment_id WHERE p.hold_id=?");
+    $shares->execute([$group]);
+    assert($shares->fetchAll(PDO::FETCH_COLUMN) === ['2.50']);
+    $basis = $db->prepare("SELECT cancellation_event_start - cancelled_at = interval '24 hours' FROM registrations WHERE id=?");
+    $basis->execute([$other]);
+    assert($basis->fetchColumn() === true);
+    $left->execute([$group]);
+    assert($left->fetchColumn() === 0 && $statuses($read($path,$owner)) === [$group=>'canceled']);
+    $seats = fn () => array_column($read($path,$owner)['payments'][0]['canceledSeats'],'status','email');
+    assert($seats() === [$account['email']=>'no_refund','second@example.invalid'=>'refunding']);
+    $db->prepare('UPDATE payment_refunds SET refund_id=gen_random_uuid() WHERE registration_id=?')->execute([$other]);
+    assert($seats()['second@example.invalid'] === 'refunded');
     // Существующая сессия не даёт доступ без актуального подтверждения адреса.
     $db->exec("UPDATE accounts SET verified_at=NULL WHERE email='Colleague@example.invalid'");
     $read($detail, $origin, 401, $jar);

@@ -20,6 +20,7 @@ final class PaidHold
                     'amount', json_build_object('value', round(h.unit_price * jsonb_array_length(h.participants), 2)::text, 'currency', 'RUB'),
                     'metadata', json_build_object('order_id', h.hold_id)
                 )::text FROM paid_hold_requests h WHERE h.event_id=? AND h.hold_id=?
+                AND h.withdrawal_requested_at IS NULL
                 AND h.unit_price = trunc(h.unit_price, 2) AND h.unit_price * jsonb_array_length(h.participants) < 1000000000
                 AND h.expires_at > statement_timestamp() AND jsonb_array_length(h.participants) = (
                     SELECT count(*) FROM seat_allocations a WHERE a.event_id=h.event_id

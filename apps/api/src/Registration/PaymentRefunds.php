@@ -50,10 +50,10 @@ final class PaymentRefunds
             WHERE r.refund_id IS NOT NULL AND r.mail_sent_at IS NULL AND r.mail_available_at<=now()
             ORDER BY r.mail_available_at,r.payment_id LIMIT 1 FOR UPDATE OF r SKIP LOCKED)
             UPDATE payment_refunds r SET mail_available_at=now()+interval '1 minute' FROM next
-            WHERE r.operation_key=next.operation_key RETURNING r.refund_id,next.email")->fetch();
+            WHERE r.operation_key=next.operation_key RETURNING r.refund_id,r.registration_id,next.email")->fetch();
         if (!$job) return false;
         $error = RegistrationMail::send($smtp,$job['email'],'Оплата возвращена',
-            'Оплата возвращена полностью.',
+            $job['registration_id'] === null ? 'Оплата возвращена полностью.' : 'Стоимость отменённого места возвращена.',
             'refund-'.$job['refund_id']);
         if ($error === null) {
             $this->db->prepare('UPDATE payment_refunds SET mail_sent_at=now() WHERE refund_id=?')->execute([$job['refund_id']]);

@@ -15,12 +15,11 @@ final class RegistrationCancellationController
             $db->beginTransaction();
             try {
                 $lock = $db->prepare("SELECT (content->>'startsAt')::timestamptz >= to_timestamp(?) + interval '30 minutes'
-                    AS timely FROM events WHERE id=? FOR UPDATE");
+                    AS timely, (content->>'startsAt')::timestamptz AS starts_at FROM events WHERE id=? FOR UPDATE");
                 $lock->execute([$received, $id]);
                 $event = $lock->fetch();
                 $query = $db->prepare("SELECT r.email, r.group_id, r.cancelled_at, a.email AS booker_email FROM registrations r
                     JOIN registration_groups g ON g.id=r.group_id LEFT JOIN accounts a ON a.id::text=g.booker_id WHERE g.event_id=? AND r.id=?
-                    AND g.paid_hold_id IS NULL
                     AND (g.booker_id=? OR regexp_replace(r.email, '@[^@]+$', '') || '@' ||
                         lower(substring(r.email from '@([^@]+)$')) = ?)");
                 $query->execute([$id, $registration, $account['id'], $account['email']]);
@@ -38,7 +37,8 @@ final class RegistrationCancellationController
                         AND lower(participant COLLATE "C")=lower(? COLLATE "C") AND expires_at IS NULL');
                     $release->execute([$id, $row['group_id'], $row['email']]);
                     if ($release->rowCount() !== 1) throw new \LogicException('Место подтверждённой записи не найдено.');
-                    $db->prepare('UPDATE registrations SET cancelled_at=to_timestamp(?) WHERE id=?')->execute([$received, $registration]);
+                    $db->prepare('UPDATE registrations SET cancelled_at=to_timestamp(?), cancellation_event_start=? WHERE id=?')
+                        ->execute([$received, $event['starts_at'], $registration]);
                     $db->prepare("DELETE FROM registration_confirmations WHERE registration_id=? AND delivery_key='confirmation' AND sent_at IS NULL")->execute([$registration]);
                     $notice = $db->prepare('INSERT INTO registration_confirmations(registration_id, delivery_key) VALUES (?, ?)');
                     $notice->execute([$registration, $row['email']]);

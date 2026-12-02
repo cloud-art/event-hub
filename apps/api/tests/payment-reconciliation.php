@@ -64,10 +64,31 @@ try {
     $projection->import($batch);
     $unknown = (new PaidHold($db))->reserve($id,'owner','third',[['name'=>'Другой','email'=>'other@example.invalid','mode'=>'hall']]);
     assert((new PaidHold($db))->beginPayment($id,$unknown));
+    $db->prepare("UPDATE paid_hold_requests SET withdrawal_requested_at=now(),
+        withdrawal_event_start=now()+interval '1 day' WHERE hold_id=?")->execute([$unknown]);
+    $due();
+    assert(!$worker->processNext() && $count() === $before + 2);
+    try { $payments->create($id,$unknown); throw new RuntimeException('После отказа создан платёж'); }
+    catch (DomainException $e) { assert($e->getMessage() === 'payment_unavailable'); }
     $expire($unknown);
     $due();
     assert(!$worker->processNext() && $remaining() === 0);
     assert($count() === $before + 2);
+    $batch[$id]['hallCapacity'] = 3;
+    $projection->import($batch);
+    $refundHold = (new PaidHold($db))->reserve($id,'owner','refund-after-withdrawal',[
+        ['name'=>'Участник','email'=>'refund@example.invalid','mode'=>'hall']]);
+    $payment = $payments->create($id,$refundHold);
+    $db->prepare("UPDATE paid_hold_requests SET withdrawal_requested_at=now(),
+        withdrawal_event_start=now()+interval '20 minutes' WHERE hold_id=?")->execute([$refundHold]);
+    $gateway->post("/v1/test/payments/$payment/succeed");
+    $due();
+    assert($worker->processNext() && $remaining() === 1);
+    $refunds = new \App\Registration\PaymentRefunds($db,$gateway);
+    assert($refunds->processNext() && !$refunds->processNext());
+    $refunded = $db->prepare('SELECT refund_id FROM payment_refunds WHERE payment_id=?');
+    $refunded->execute([$payment]);
+    assert(is_string($refunded->fetchColumn()));
 } finally {
     $db->exec("DROP SCHEMA $schema CASCADE");
 }

@@ -99,6 +99,21 @@ try {
     assert(!$service->beginPayment($id, $pending));
     $service->reserve($id, 'another', 'after-reconciliation', [$rows[0]]);
     assert($inventory->availability($id)['remaining'] === 0);
+    $moved = array_replace($batch[$id], ['id'=>'rescheduled']);
+    $projection->import([$moved]);
+    $ordinary = $service->reserve('rescheduled','owner','ordinary',[$rows[0]]);
+    $pending = $service->reserve('rescheduled','owner','pending',[$rows[1]]);
+    assert($service->beginPayment('rescheduled',$pending));
+    $moved['startsAt'] = date(DATE_ATOM,time()-1);
+    $projection->import([$moved]);
+    $projection->migrate();
+    assert($inventory->availability('rescheduled')['remaining'] === 1);
+    $moved['startsAt'] = $batch[$id]['startsAt'];
+    $projection->import([$moved]);
+    assert(!$service->beginPayment('rescheduled',$ordinary) && $inventory->availability('rescheduled')['remaining'] === 1);
+    $service->recordDefinitiveNonPayment('rescheduled',$pending);
+    assert($inventory->availability('rescheduled')['remaining'] === 2);
+    echo "Проверены срок брони, перенос начала и защита места при неизвестном результате оплаты.\n";
 } finally {
     $db->exec("DROP SCHEMA $schema CASCADE");
 }

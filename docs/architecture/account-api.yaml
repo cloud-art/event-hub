@@ -52,7 +52,7 @@ paths:
                       streamUrl: { type: string, format: uri }
                       registrations:
                         type: array
-                        description: Только бесплатные записи, доступные для отмены этим аккаунтом.
+                        description: Действующие записи группы заказчика либо собственная запись участника, в том числе оплаченная.
                         items:
                           type: object
                           required: [id, email]
@@ -65,17 +65,32 @@ paths:
   /me/events/{id}/registrations/{registration}:
     delete:
       operationId: cancelRegistration
-      summary: Отмена отдельной бесплатной записи участником или заказчиком
+      summary: Отмена отдельной записи участником или заказчиком
       security: [{ browser: [] }, { access: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
         - { name: registration, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '204': { description: Запись отменена или уже была отменена. }
+        '204': { description: Запись отменена или уже была отменена. Ответ не подтверждает возврат денег. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/ForbiddenOrigin' }
         '404': { description: Запись отсутствует или недоступна аккаунту. }
         '409': { description: До начала осталось менее 30 минут. }
+  /me/events/{id}/holds/{hold}:
+    delete:
+      operationId: withdrawUnpaidHold
+      summary: Отказ заказчика от всей брони
+      security: [{ browser: [] }, { access: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: hold, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '202': { description: Время отказа сохранено. Результат оплаты пока неизвестен; спорные места остаются за бронью. }
+        '204': { description: Места освобождены или уже отсутствуют. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOrigin' }
+        '404': { description: Бронь отсутствует или недоступна аккаунту. }
+        '409': { description: Запись уже оплачена и не отменена. }
   /accounts:
     post:
       operationId: createAccount
@@ -194,6 +209,15 @@ components:
               status:
                 type: string
                 enum: [checking, confirmed, canceled, refunding, refunded]
+              canceledSeats:
+                type: array
+                description: Индивидуально отменённые места своей оплаченной группы. Статус места не заменяет статус группы.
+                items:
+                  type: object
+                  required: [email, status]
+                  properties:
+                    email: { type: string, format: email }
+                    status: { type: string, enum: [canceled, no_refund, refunding, refunded] }
   securitySchemes:
     browser: { type: apiKey, in: cookie, name: __Host-eventhub }
     access: { type: http, scheme: bearer }

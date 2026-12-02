@@ -55,10 +55,14 @@ final class PaymentNotifications
         $query = $this->db->prepare("SELECT h.*, p.gateway_payment_id, p.request_body, p.captured_at, p.nonpayment_confirmed_at,
             ?::timestamptz BETWEEN h.reserved_at AND h.expires_at AS timely,
             ?::timestamptz > h.expires_at AS late,
-            ?::timestamptz < (e.content->>'startsAt')::timestamptz AS before_start
+            ?::timestamptz < (e.content->>'startsAt')::timestamptz AS before_start,
+            ?::timestamptz > h.withdrawal_requested_at AS paid_after,
+            ?::timestamptz = h.withdrawal_requested_at AS same_instant,
+            h.withdrawal_event_start >= h.withdrawal_requested_at + interval '30 minutes' AS may_cancel,
+            h.withdrawal_event_start >= h.withdrawal_requested_at + interval '24 hours' AS may_refund
             FROM paid_hold_requests h JOIN paid_payment_attempts p USING(hold_id) JOIN events e ON e.id=h.event_id
             WHERE h.hold_id=? FOR UPDATE OF p");
-        $query->execute([$time,$time,$time,$hold]);
+        $query->execute([$time,$time,$time,$time,$time,$hold]);
         $group = $query->fetch();
         if (!$group || $group['request_body'] === null) return 'unknown_attempt';
         $amount = json_decode($group['request_body'], true, flags: JSON_THROW_ON_ERROR)['amount'];
@@ -68,7 +72,8 @@ final class PaymentNotifications
             || ($canceled && $group['captured_at'] !== null)) return 'payment_conflict';
         if ($canceled && $group['nonpayment_confirmed_at'] !== null) return 'already_processed';
         if ($group['captured_at'] !== null) return 'already_processed';
-        if (!$canceled && ((!$group['timely'] && !$group['late']) || !$group['before_start'])) return 'deferred_recovery';
+        if (!$canceled && $group['same_instant']) return 'withdrawal_time_conflict';
+        if (!$canceled && ((!$group['timely'] && !$group['late']) || (!$group['before_start'] && !$group['paid_after']))) return 'deferred_recovery';
         $people = json_decode($group['participants'], true, flags: JSON_THROW_ON_ERROR);
         $this->db->exec('SAVEPOINT confirmation');
         try {
@@ -84,6 +89,12 @@ final class PaymentNotifications
             if ($error->getCode() !== '23505') throw $error;
             $this->db->exec('ROLLBACK TO SAVEPOINT confirmation');
             return 'payment_conflict';
+        }
+        if ($group['paid_after']) {
+            $this->db->prepare('DELETE FROM seat_allocations WHERE event_id=? AND allocation_key=? AND expires_at IS NOT NULL')
+                ->execute([$group['event_id'],$hold]);
+            $this->queueRefund($payment,$amount);
+            return 'refund_after_withdrawal';
         }
         if ($group['late']) {
             $modes = [];
@@ -109,6 +120,14 @@ final class PaymentNotifications
         $insert = $this->db->prepare('WITH participant AS (INSERT INTO registrations(group_id,name,email,mode)
             VALUES (?,?,?,?) RETURNING id) INSERT INTO registration_confirmations(registration_id) SELECT id FROM participant');
         foreach ($people as $person) $insert->execute([$hold,...$person]);
+        if ($group['may_cancel']) {
+            $this->db->prepare('UPDATE registrations SET cancelled_at=? WHERE group_id=?')->execute([$group['withdrawal_requested_at'],$hold]);
+            $this->db->prepare('DELETE FROM seat_allocations WHERE event_id=? AND allocation_key=?')->execute([$group['event_id'],$hold]);
+            $this->db->prepare("DELETE FROM registration_confirmations WHERE registration_id IN (SELECT id FROM registrations WHERE group_id=?)
+                AND delivery_key='confirmation'")->execute([$hold]);
+            if ($group['may_refund']) $this->queueRefund($payment,$amount);
+            return 'paid_group_withdrawn';
+        }
         return $group['late'] ? 'recovered' : 'confirmed';
     }
 

@@ -16,7 +16,7 @@ final class GroupPayment
         (new PaidHold($this->db))->beginPayment($event, $hold);
         $query = $this->db->prepare('SELECT p.*, h.expires_at > statement_timestamp() AS active
             FROM paid_payment_attempts p JOIN paid_hold_requests h USING (hold_id)
-            WHERE h.event_id=? AND h.hold_id=?');
+            WHERE h.event_id=? AND h.hold_id=? AND h.withdrawal_requested_at IS NULL');
         $query->execute([$event, $hold]);
         $attempt = $query->fetch();
         if (!$attempt || $attempt['nonpayment_confirmed_at'] !== null) throw new \DomainException('payment_unavailable');

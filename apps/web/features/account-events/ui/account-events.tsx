@@ -7,7 +7,10 @@ const paymentLabels = {
   checking: "Проверяем оплату", refunding: "Возврат в процессе", refunded: "Оплата возвращена",
   confirmed: "Запись подтверждена", canceled: "Оплата отменена",
 };
-type Payment = { groupId: string; status: keyof typeof paymentLabels };
+const seatLabels = { refunding: "Возврат за место в процессе", refunded: "Стоимость места возвращена",
+  no_refund: "Запись отменена без возврата", canceled: "Запись отменена" };
+type Payment = { groupId: string; status: keyof typeof paymentLabels;
+  canceledSeats?: { email: string; status: keyof typeof seatLabels }[] };
 type Summary = Pick<EventItem, "id" | "title" | "startsAt" | "timezone" | "city"> & { format?: string; payments?: Payment[] };
 type Details = Summary & EventItem & { streamUrl?: string; registrations: { id: string; email: string }[] };
 type View = "loading" | "login" | "missing" | "error" | { events: Summary[] } | { detail: Details };
@@ -16,7 +19,9 @@ function PaymentStates({ payments }: { payments?: Payment[] }) {
   if (!payments?.length) return null;
   return <div aria-live="polite">{payments.map((payment, i) => <div key={payment.groupId}>
     <p>{payments.length > 1 && `Группа ${i + 1}: `}
-      {paymentLabels[payment.status]}</p>
+      {payment.status === "canceled" && payment.canceledSeats?.length ? "Записи отменены" : paymentLabels[payment.status]}</p>
+    {!!payment.canceledSeats?.length && <ul>{payment.canceledSeats.map(seat =>
+      <li key={seat.email}>{seat.email}: {seatLabels[seat.status]}</li>)}</ul>}
   </div>)}</div>;
 }
 
@@ -62,7 +67,8 @@ export function AccountEvents({ origin, id }: { origin: string | null; id: strin
         if (!request.signal.aborted) {
           setView(data);
           const events = typeof data !== "object" ? [] : "detail" in data ? [data.detail] : data.events;
-          if (events.some(event => event.payments?.some(p => p.status === "checking" || p.status === "refunding"))) {
+          if (events.some(event => event.payments?.some(p => p.status === "checking" || p.status === "refunding"
+            || p.canceledSeats?.some(seat => seat.status === "refunding")))) {
             timer = setTimeout(() => void load(true), 5000);
           }
         }
