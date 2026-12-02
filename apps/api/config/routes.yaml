@@ -34,6 +34,11 @@ account_confirm:
     path: /api/v1/accounts/confirm-email
     controller: App\Account\AccountController::confirm
     methods: [POST]
+cancel_registration:
+    path: /api/v1/me/events/{id}/registrations/{registration}
+    controller: App\Registration\RegistrationCancellationController::cancel
+    methods: [DELETE, OPTIONS]
+    requirements: {registration: '[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}'}
 account_link:
     path: /confirm-email
     controller: App\Account\AccountController::page

@@ -8,6 +8,20 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /me/events/{id}/registrations/{registration}:
+    delete:
+      operationId: cancelRegistration
+      summary: Отмена отдельной бесплатной записи участником или заказчиком
+      security: [{ browser: [] }, { access: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: registration, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Запись отменена или уже была отменена. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOrigin' }
+        '404': { description: Запись отсутствует или недоступна аккаунту. }
+        '409': { description: До начала осталось менее 30 минут. }
   /accounts:
     post:
       operationId: createAccount

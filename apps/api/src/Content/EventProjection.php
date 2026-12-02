@@ -24,6 +24,8 @@ final class EventProjection
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/009_registration_flags.sql'));
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/010_registration_attempts.sql'));
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/011_registration_identity.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/012_free_cancellation.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/013_cancellation_delivery.sql'));
     }
 
     public function import(array $events): void

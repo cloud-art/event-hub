@@ -22,7 +22,7 @@ try {
     $batch = EventBatch::parse(file_get_contents('http://export:8090/events'));
     $id = 'print-studio';
     $url = 'https://stream.example.invalid/confirmation-test';
-    $batch[$id] = array_replace($batch[$id], ['price' => '0', 'streamUrl' => $url,
+    $batch[$id] = array_replace($batch[$id], ['price' => '0', 'format' => 'online', 'streamUrl' => $url,
         'registrationOpensAt' => '2000-01-01T00:00:00+03:00', 'startsAt' => '2100-01-01T00:00:00+03:00']);
     $projection->import($batch);
     $register = new FreeRegistration($db);
@@ -48,7 +48,14 @@ try {
     // В тестовой схеме перемещаем срок захвата в прошлое вместо ожидания минуты.
     $db->exec("UPDATE registration_confirmations SET available_at=now()-interval '1 second' WHERE attempts=1");
     $messages = [];
-    for ($attempt = 0; $attempt < 3; $attempt++) {
+    $cancelRecipients = [$people[0]['email'], 'booker@example.invalid'];
+    $cancelMessages = [];
+    for ($attempt = 0; $attempt < 5; $attempt++) {
+        if ($attempt === 3) {
+            $insert = $db->prepare('INSERT INTO registration_confirmations(registration_id, delivery_key)
+                SELECT id, ? FROM registrations WHERE email=?');
+            foreach ($cancelRecipients as $email) $insert->execute([$email, $people[0]['email']]);
+        }
         $worker = proc_open([PHP_BINARY, '-d', 'zend.assertions=1', __FILE__, 'worker', $address], [], $pipes);
         $client = stream_socket_accept($server, 5);
         assert($client !== false);
@@ -76,15 +83,23 @@ try {
         }
         fclose($client);
         assert(proc_close($worker) === 0);
-        assert(in_array($recipient, array_column($people, 'email'), true));
         assert(str_contains($message, "To: <$recipient>\r\n"));
         [$headers, $body] = explode("\r\n\r\n", $message, 2);
         $body = base64_decode($body, true);
+        assert(preg_match('/^Message-ID: (.+)\r$/m', $headers, $match) === 1);
+        if ($attempt >= 3) {
+            assert(in_array($recipient, $cancelRecipients, true) && !isset($cancelMessages[$recipient]));
+            assert(str_contains($headers, base64_encode('Запись отменена')));
+            assert(str_contains($body, $people[0]['email']) && str_contains($body, $batch[$id]['title']));
+            assert(!str_contains($body, $url) && !str_contains($body, $people[1]['email']));
+            $cancelMessages[$recipient] = $match[1];
+            continue;
+        }
+        assert(in_array($recipient, array_column($people, 'email'), true));
         assert(str_contains($body, $url) && str_contains($body, $batch[$id]['title']));
         foreach ($people as $person) {
             if ($person['email'] !== $recipient) assert(!str_contains($headers.$body, $person['email']));
         }
-        assert(preg_match('/^Message-ID: (.+)\r$/m', $headers, $match) === 1);
         if (isset($messages[$recipient])) assert($messages[$recipient] === $match[1]);
         $messages[$recipient] = $match[1];
         if ($attempt === 0) {
@@ -92,7 +107,8 @@ try {
         }
     }
     assert(count(array_unique($messages)) === 2);
-    assert($db->query('SELECT count(*) FROM registration_confirmations WHERE sent_at IS NOT NULL AND last_error IS NULL')->fetchColumn() === 2);
+    assert(count(array_unique([...array_values($messages), ...array_values($cancelMessages)])) === 4);
+    assert($db->query('SELECT count(*) FROM registration_confirmations WHERE sent_at IS NOT NULL AND last_error IS NULL')->fetchColumn() === 4);
     assert(!(new ConfirmationDelivery($db, 'smtp://'.$address))->deliverNext());
     fclose($server);
     echo "Два адресата, подтверждение, задержка 20 секунд и повтор после ошибки SMTP проверены.\n";

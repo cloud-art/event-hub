@@ -78,7 +78,7 @@ try {
         $personal = $read($detail, $origin, jar: $jar);
         assert($personal['streamUrl'] === $batch['lesson']['streamUrl'] && $personal['isParticipant'] && !$personal['isBooker']);
         $expected = ['id','title','startsAt','timezone','city','format','venue','description','program','speakers',
-            'isBooker','isParticipant','streamUrl'];
+            'isBooker','isParticipant','streamUrl','registrations'];
         assert(!array_diff_key($personal, array_flip($expected)) && count($personal) === count($expected));
         $booked = $read($detail, $owner);
         assert(!isset($booked['streamUrl']) && !$booked['isParticipant'] && $booked['isBooker']);
@@ -88,6 +88,41 @@ try {
     $register->register('lesson', $ownerId, 'self', [['name' => 'Заказчик', 'email' => 'owner@example.invalid', 'mode' => 'online']]);
     $both = $read($list, $owner)['events'];
     assert(count($both) === 1 && $both[0]['isParticipant'] && $both[0]['isBooker']);
+    $batch['lesson']['published'] = false;
+    $projection->import($batch);
+    $ids = array_column($read($detail, $owner)['registrations'], 'id', 'email');
+    $mine = $read($detail, $origin, jar: $jar)['registrations'];
+    assert(count($mine) === 1 && $mine[0]['id'] === $ids['Colleague@EXAMPLE.INVALID']);
+    $edge = strtotime($batch['lesson']['startsAt']) - 1800;
+    $cancel = fn ($id, $headers, $at, $cookies = []) => $call("$detail/registrations/$id", 'DELETE',
+        $headers + ['REQUEST_TIME_FLOAT' => $at], $cookies)->getStatusCode();
+    $id = $mine[0]['id'];
+    assert($cancel($id, [], $edge) === 401);
+    assert($cancel($id, $stranger, $edge) === 404);
+    assert($cancel($ids['another@example.invalid'], $origin, $edge, $jar) === 404);
+    assert($cancel($id, $origin, $edge + 0.000001, $jar) === 409);
+    assert($cancel($id, $origin, $edge, $jar) === 204);
+    $read($detail, $origin, 404, $jar);
+    assert($cancel($ids['another@example.invalid'], $owner, $edge) === 204);
+    assert(count($read($detail, $owner)['registrations']) === 1);
+    assert((int) $db->query('SELECT count(*) FROM seat_allocations')->fetchColumn() === 1);
+    assert((int) $db->query("SELECT count(*) FROM registration_confirmations WHERE delivery_key='confirmation'")->fetchColumn() === 1);
+    $batch['lesson']['published'] = true;
+    $projection->import($batch);
+    $register->register('lesson', $ownerId, 'again', [['name' => 'Коллега', 'email' => 'Colleague@example.invalid', 'mode' => 'online']]);
+    assert($cancel($id, $origin, $edge + 1, $jar) === 204);
+    assert((int) $db->query('SELECT count(*) FROM seat_allocations')->fetchColumn() === 2);
+    assert($cancel($ids['owner@example.invalid'], $owner, $edge) === 204);
+    $recipients = $db->prepare("SELECT delivery_key FROM registration_confirmations WHERE registration_id=?
+        AND delivery_key <> 'confirmation' ORDER BY delivery_key");
+    foreach ([
+        $id => ['Colleague@EXAMPLE.INVALID', 'owner@example.invalid'],
+        $ids['another@example.invalid'] => ['another@example.invalid', 'owner@example.invalid'],
+        $ids['owner@example.invalid'] => ['owner@example.invalid'],
+    ] as $registration => $expectedRecipients) {
+        $recipients->execute([$registration]);
+        assert($recipients->fetchAll(PDO::FETCH_COLUMN) === $expectedRecipients);
+    }
     // Существующая сессия не даёт доступ без актуального подтверждения адреса.
     $db->exec("UPDATE accounts SET verified_at=NULL WHERE email='Colleague@example.invalid'");
     $read($detail, $origin, 401, $jar);
