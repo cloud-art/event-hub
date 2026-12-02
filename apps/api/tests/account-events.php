@@ -123,6 +123,42 @@ try {
         $recipients->execute([$registration]);
         assert($recipients->fetchAll(PDO::FETCH_COLUMN) === $expectedRecipients);
     }
+    $paid = array_replace($batch['lesson'], ['id'=>'paid','price'=>'2.50','published'=>true]);
+    $projection->import([$paid]);
+    $holds = new \App\Registration\PaidHold($db);
+    $hold = $holds->reserve('paid',$ownerId,'order',[['name'=>'Коллега','email'=>$account['email'],'mode'=>'online']]);
+    assert($holds->beginPayment('paid',$hold));
+    $statuses = fn ($event) => array_column($event['payments'],'status','groupId');
+    $state = fn () => $read("$list/paid",$owner);
+    assert($statuses($state()) === [$hold=>'checking']);
+    $summary = array_column($read($list,$owner)['events'],null,'id');
+    assert($statuses($summary['paid']) === [$hold=>'checking']);
+    assert(!$state()['isParticipant'] && !isset($state()['streamUrl']) && $state()['registrations'] === []);
+    $read("$list/paid",$origin,404,$jar);
+    $worker = new \App\Registration\PaymentNotifications($db);
+    $apply = function ($hold, $amount = '2.50') use ($db,$worker) {
+        $object = ['id'=>$db->query('SELECT gen_random_uuid()')->fetchColumn(),'metadata'=>['order_id'=>$hold],
+            'amount'=>['value'=>$amount,'currency'=>'RUB'],'status'=>'succeeded','paid'=>true,
+            'captured_at'=>(new DateTimeImmutable())->format('Y-m-d\TH:i:s.uP')];
+        $db->beginTransaction();
+        $result = $worker->applyStatus('payment.succeeded',$object);
+        $db->commit();
+        return $result;
+    };
+    assert($apply($hold) === 'confirmed' && $statuses($state()) === [$hold=>'confirmed']);
+    $colleague = $read("$list/paid",$origin,jar:$jar);
+    assert(isset($colleague['streamUrl']) && !isset($colleague['payments']));
+    $second = $holds->reserve('paid',$ownerId,'second',[['name'=>'Другой','email'=>'second@example.invalid','mode'=>'online']]);
+    assert($holds->beginPayment('paid',$second));
+    $db->prepare("UPDATE paid_hold_requests SET reserved_at=reserved_at-interval '20 minutes',expires_at=expires_at-interval '20 minutes' WHERE hold_id=?")->execute([$second]);
+    $db->prepare('DELETE FROM seat_allocations WHERE allocation_key=?')->execute([$second]);
+    $holds->reserve('paid','other','replacement',[['name'=>'Другой','email'=>'second@example.invalid','mode'=>'online']]);
+    assert($apply($second) === 'refund_required_duplicate');
+    assert($statuses($state()) === [$second=>'refunding',$hold=>'confirmed']);
+    $db->exec('UPDATE payment_refunds SET refund_id=gen_random_uuid()');
+    assert($statuses($state()) === [$second=>'refunded',$hold=>'confirmed']);
+    assert(!isset($read("$list/paid",$origin,jar:$jar)['payments']));
+    $read("$list/paid",$stranger,404);
     // Существующая сессия не даёт доступ без актуального подтверждения адреса.
     $db->exec("UPDATE accounts SET verified_at=NULL WHERE email='Colleague@example.invalid'");
     $read($detail, $origin, 401, $jar);

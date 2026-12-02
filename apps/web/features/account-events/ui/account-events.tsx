@@ -3,10 +3,22 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { EventItem } from "../../../app/events";
 
-type Summary = Pick<EventItem, "id" | "title" | "startsAt" | "timezone" | "city"> & { format?: string };
+const paymentLabels = {
+  checking: "Проверяем оплату", refunding: "Возврат в процессе", refunded: "Оплата возвращена",
+  confirmed: "Запись подтверждена", canceled: "Оплата отменена",
+};
+type Payment = { groupId: string; status: keyof typeof paymentLabels };
+type Summary = Pick<EventItem, "id" | "title" | "startsAt" | "timezone" | "city"> & { format?: string; payments?: Payment[] };
 type Details = Summary & EventItem & { streamUrl?: string; registrations: { id: string; email: string }[] };
 type View = "loading" | "login" | "missing" | "error" | { events: Summary[] } | { detail: Details };
 
+function PaymentStates({ payments }: { payments?: Payment[] }) {
+  if (!payments?.length) return null;
+  return <div aria-live="polite">{payments.map((payment, i) => <div key={payment.groupId}>
+    <p>{payments.length > 1 && `Группа ${i + 1}: `}
+      {paymentLabels[payment.status]}</p>
+  </div>)}</div>;
+}
 
 function Times({ event }: { event: Summary }) {
   const zone = event.format === "online" ? "Europe/Moscow" : event.timezone;
@@ -30,12 +42,14 @@ export function AccountEvents({ origin, id }: { origin: string | null; id: strin
   useEffect(() => {
     if (leaving) return;
     let active: AbortController | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     function clear() {
+      clearTimeout(timer);
       active?.abort();
       setView("loading");
     }
-    async function load() {
-      clear();
+    async function load(background = false) {
+      if (!background) clear();
       if (document.hidden) return;
       if (!origin) { setView("error"); return; }
       const request = new AbortController();
@@ -47,6 +61,10 @@ export function AccountEvents({ origin, id }: { origin: string | null; id: strin
           !response.ok ? "error" : id ? { detail: await response.json() } : await response.json();
         if (!request.signal.aborted) {
           setView(data);
+          const events = typeof data !== "object" ? [] : "detail" in data ? [data.detail] : data.events;
+          if (events.some(event => event.payments?.some(p => p.status === "checking" || p.status === "refunding"))) {
+            timer = setTimeout(() => void load(true), 5000);
+          }
         }
       } catch { if (!request.signal.aborted) setView("error"); }
     }
@@ -62,7 +80,7 @@ export function AccountEvents({ origin, id }: { origin: string | null; id: strin
     window.addEventListener("pagehide", hide);
     window.addEventListener("pageshow", restore);
     document.addEventListener("visibilitychange", visibility);
-    return () => { active?.abort(); cancellation.current?.abort(); window.removeEventListener("pagehide", hide);
+    return () => { clearTimeout(timer); active?.abort(); cancellation.current?.abort(); window.removeEventListener("pagehide", hide);
       window.removeEventListener("pageshow", restore); document.removeEventListener("visibilitychange", visibility); };
   }, [origin, id, path, attempt, leaving]);
   async function cancel(registration: string) {
@@ -113,9 +131,10 @@ export function AccountEvents({ origin, id }: { origin: string | null; id: strin
     {view === "missing" && !notice && <p>Мероприятие недоступно.</p>}
     {typeof view === "object" && "events" in view && (view.events.length === 0 ? <p>У вас пока нет мероприятий.</p> :
       <ul className="catalog">{view.events.map(event => <li key={event.id}><Times event={event} />
-        <h2><Link href={`/me/events/${encodeURIComponent(event.id)}`}>{event.title}</Link></h2></li>)}</ul>)}
+        <h2><Link href={`/me/events/${encodeURIComponent(event.id)}`}>{event.title}</Link></h2><PaymentStates payments={event.payments} /></li>)}</ul>)}
     {detail && <><Times event={detail} /><p>{detail.city} · {detail.venue}</p><p>{detail.description}</p>
       {detail.streamUrl && <p><a href={detail.streamUrl} referrerPolicy="no-referrer">Перейти к трансляции</a></p>}
+      <PaymentStates payments={detail.payments} />
       {detail.registrations.length > 0 && <h2>Записи на мероприятие</h2>}
       <ul>{detail.registrations.map(row => <li key={row.id}><span>{row.email}</span>{" "}
         {selected === row.id ? <>

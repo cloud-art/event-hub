@@ -20,6 +20,7 @@ final class RegistrationCancellationController
                 $event = $lock->fetch();
                 $query = $db->prepare("SELECT r.email, r.group_id, r.cancelled_at, a.email AS booker_email FROM registrations r
                     JOIN registration_groups g ON g.id=r.group_id LEFT JOIN accounts a ON a.id::text=g.booker_id WHERE g.event_id=? AND r.id=?
+                    AND g.paid_hold_id IS NULL
                     AND (g.booker_id=? OR regexp_replace(r.email, '@[^@]+$', '') || '@' ||
                         lower(substring(r.email from '@([^@]+)$')) = ?)");
                 $query->execute([$id, $registration, $account['id'], $account['email']]);

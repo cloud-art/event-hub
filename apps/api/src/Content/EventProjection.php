@@ -26,6 +26,13 @@ final class EventProjection
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/011_registration_identity.sql'));
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/012_free_cancellation.sql'));
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/013_cancellation_delivery.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/014_paid_holds.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/015_payment_attempts.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/016_group_payment.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/017_gateway_notifications.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/018_payment_refunds.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/019_payment_reconciliation.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/020_payment_state_checks.sql'));
     }
 
     public function import(array $events): void

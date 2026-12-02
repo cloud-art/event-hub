@@ -13,7 +13,7 @@ final class AccountEventsController
             // Как при входе: регистр локальной части значим, домена — нет.
             $sql = <<<'SQL'
                 WITH active AS (
-                    SELECT g.event_id,r.id,r.email,g.booker_id = ? AS booker,
+                    SELECT g.event_id, r.id, g.paid_hold_id, r.email, g.booker_id = ? AS booker,
                         regexp_replace(r.email, '@[^@]+$', '') || '@' ||
                             lower(substring(r.email from '@([^@]+)$')) = ? AS participant
                     FROM registration_groups g JOIN registrations r ON r.group_id=g.id WHERE r.cancelled_at IS NULL
@@ -23,12 +23,26 @@ final class AccountEventsController
                 $sql .= ' AND g.event_id=?';
                 $args[] = $id;
             }
-            $sql .= '), rights AS (SELECT event_id,bool_or(booker) AS booker,bool_or(participant) AS participant';
-            if ($id !== null) $sql .= ", json_agg(json_build_object('id',id,'email',email) ORDER BY id) AS registrations";
-            $sql .= ' FROM active WHERE booker OR participant GROUP BY event_id) SELECT e.content, rights.booker, rights.participant';
+            $sql .= '), rights AS (SELECT event_id, bool_or(booker) AS booker, bool_or(participant) AS participant';
+            if ($id !== null) $sql .= ", json_agg(json_build_object('id',id,'email',email) ORDER BY id) FILTER (WHERE paid_hold_id IS NULL) AS registrations";
+            $sql .= ' FROM active WHERE booker OR participant GROUP BY event_id), payments AS (
+                SELECT h.event_id, json_agg(json_build_object(\'groupId\',h.hold_id,\'status\',CASE
+                    WHEN f.refund_id IS NOT NULL THEN \'refunded\' WHEN f.payment_id IS NOT NULL THEN \'refunding\'
+                    WHEN g.id IS NOT NULL THEN \'confirmed\' WHEN p.nonpayment_confirmed_at IS NOT NULL THEN \'canceled\'
+                    ELSE \'checking\' END) ORDER BY h.reserved_at,h.hold_id) AS items
+                FROM paid_hold_requests h JOIN paid_payment_attempts p USING(hold_id)
+                LEFT JOIN payment_refunds f ON f.payment_id=p.gateway_payment_id
+                LEFT JOIN registration_groups g ON g.paid_hold_id=h.hold_id WHERE h.booker_id=?';
+            $args[] = (string)$account['id'];
+            if ($id !== null) {
+                $sql .= ' AND h.event_id=?';
+                $args[] = $id;
+            }
+            $sql .= ' GROUP BY h.event_id) SELECT e.content, payments.items,
+                (payments.event_id IS NOT NULL OR coalesce(rights.booker,false)) AS booker, coalesce(rights.participant,false) AS participant';
             if ($id !== null) $sql .= ', rights.registrations';
             if ($id !== null) $sql .= ', CASE WHEN rights.participant THEN e.stream_url END AS stream_url';
-            $sql .= " FROM rights JOIN events e ON e.id=rights.event_id WHERE rights.booker OR rights.participant
+            $sql .= " FROM rights FULL JOIN payments USING(event_id) JOIN events e ON e.id=coalesce(rights.event_id,payments.event_id)
                 ORDER BY (e.content->>'startsAt')::timestamptz, e.id";
             $query = $db->prepare($sql);
             $query->execute($args);
@@ -38,7 +52,8 @@ final class AccountEventsController
             foreach ($query as $row) {
                 $event = array_intersect_key(json_decode($row['content'], true, flags: JSON_THROW_ON_ERROR), array_flip($keys));
                 $event += ['isBooker' => $row['booker'], 'isParticipant' => $row['participant']];
-                if ($id !== null) $event['registrations'] = json_decode($row['registrations'], true, flags: JSON_THROW_ON_ERROR);
+                if ($row['items'] !== null) $event['payments'] = json_decode($row['items'], true, flags: JSON_THROW_ON_ERROR);
+                if ($id !== null) $event['registrations'] = json_decode($row['registrations'] ?? '[]', true, flags: JSON_THROW_ON_ERROR);
                 if (isset($row['stream_url'])) $event['streamUrl'] = $row['stream_url'];
                 $events[] = $event;
             }

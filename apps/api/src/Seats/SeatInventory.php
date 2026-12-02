@@ -9,17 +9,22 @@ final class SeatInventory
 
     public function availability(string $id): array|string|null
     {
+        return $this->readAvailability($id, false);
+    }
+
+    private function readAvailability(string $id, bool $includeUnpublished): array|string|null
+    {
         $query = $this->db->prepare(<<<'SQL'
             SELECT published, withdrawn, content->>'format' AS format,
                    (content->>'hallCapacity')::int - (
                        SELECT count(*) FROM seat_allocations WHERE event_id = events.id AND mode = 'hall'
-                       AND (expires_at IS NULL OR expires_at > statement_timestamp())
+                       AND (expires_at IS NULL OR expires_at > statement_timestamp() OR payment_unresolved(event_id, allocation_key))
                    ) AS balance
             FROM events WHERE id = ?
             SQL);
         $query->execute([$id]);
         $row = $query->fetch(\PDO::FETCH_ASSOC);
-        if (!$row || !$row['published']) return ($row['withdrawn'] ?? false) ? 'gone' : null;
+        if (!$row || (!$includeUnpublished && !$row['published'])) return ($row['withdrawn'] ?? false) ? 'gone' : null;
         $known = in_array($row['format'], ['hybrid', 'onsite'], true) && $row['balance'] !== null;
         return [
             'remaining' => $known ? max(0, (int) $row['balance']) : null,
@@ -42,7 +47,7 @@ final class SeatInventory
         }
     }
 
-    public function allocateInTransaction(string $id, string $key, array $participants, bool $hold, ?string $booker = null): string
+    public function allocateInTransaction(string $id, string $key, array $participants, bool $hold, ?string $booker = null, ?string $expiresAt = null): string
     {
         if (!$this->db->inTransaction()) throw new \LogicException('Для выделения мест нужна транзакция.');
         if ($key === '' || !$participants || count($participants) > 10) {
@@ -65,7 +70,23 @@ final class SeatInventory
             if (!$row['matches']) throw new \DomainException('Ключ уже использован другой командой.');
             return $row['result'];
         }
-        $state = $this->availability($id);
+        $result = $this->assign($id, $key, $keys, $participants, $hold, $booker, $expiresAt, false);
+        $this->db->prepare('INSERT INTO seat_commands(event_id, command_key, request, result) VALUES (?, ?, ?::jsonb, ?)')->execute([$id, $key, $request, $result]);
+        return $result;
+    }
+
+    /** После фиксации captured_at истёкшие места этой брони больше не считаются спорными. */
+    public function recoverInTransaction(string $id, string $hold, array $participants, string $booker): string
+    {
+        if (!$this->db->inTransaction()) throw new \LogicException('Для восстановления нужна транзакция.');
+        $this->lock($id);
+        return $this->assign($id, $hold, $participants, $participants, false, $booker, null, true);
+    }
+
+    private function assign(string $id, string $key, array $keys, array $participants, bool $hold,
+        ?string $booker, ?string $expiresAt, bool $includeUnpublished): string
+    {
+        $state = $this->readAvailability($id, $includeUnpublished);
         $result = 'allocated';
         if (count($keys) !== count($participants)) {
             $result = 'duplicate';
@@ -81,7 +102,8 @@ final class SeatInventory
             }
         }
         if ($result === 'allocated') {
-            $this->db->prepare('DELETE FROM seat_allocations WHERE event_id = ? AND expires_at <= statement_timestamp()')->execute([$id]);
+            $this->db->prepare('DELETE FROM seat_allocations WHERE event_id = ? AND expires_at <= statement_timestamp()
+                AND NOT payment_unresolved(event_id, allocation_key)')->execute([$id]);
             if ($booker !== null) {
                 $count = $this->db->prepare('SELECT count(*) FROM seat_allocations WHERE event_id = ? AND booker_id = ?');
                 $count->execute([$id, $booker]);
@@ -96,12 +118,11 @@ final class SeatInventory
             if ($existing->fetchColumn()) {
                 $result = 'duplicate';
             } else {
-                $expiry = $hold ? $this->db->query("SELECT statement_timestamp() + interval '15 minutes'")->fetchColumn() : null;
+                $expiry = $hold ? ($expiresAt ?? $this->db->query("SELECT statement_timestamp() + interval '15 minutes'")->fetchColumn()) : null;
                 $insert = $this->db->prepare('INSERT INTO seat_allocations(event_id, allocation_key, participant, mode, expires_at, booker_id) VALUES (?, ?, ?, ?, ?, ?)');
                 foreach ($participants as $person => $mode) $insert->execute([$id, $key, $person, $mode, $expiry, $booker]);
             }
         }
-        $this->db->prepare('INSERT INTO seat_commands(event_id, command_key, request, result) VALUES (?, ?, ?::jsonb, ?)')->execute([$id, $key, $request, $result]);
         return $result;
     }
 
@@ -122,6 +143,7 @@ final class SeatInventory
             $this->lock($id);
             $sql = $confirm ? 'UPDATE seat_allocations SET expires_at = NULL' : 'DELETE FROM seat_allocations';
             $sql .= ' WHERE event_id = ? AND allocation_key = ? AND '.self::PARTICIPANT_KEY.' = ?';
+            $sql .= ' AND NOT payment_unresolved(event_id, allocation_key)';
             if ($confirm) $sql .= ' AND (expires_at IS NULL OR expires_at > statement_timestamp())';
             $query = $this->db->prepare($sql);
             $query->execute([$id, $allocation, str_contains($participant, '@') ? strtolower($participant) : $participant]);

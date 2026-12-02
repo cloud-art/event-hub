@@ -1,3 +1,7 @@
+gateway_notification:
+    path: /webhooks/gateway
+    controller: App\Registration\GatewayWebhook::receive
+    methods: [POST]
 events:
     path: /api/v1/events
     controller: App\EventController::catalog

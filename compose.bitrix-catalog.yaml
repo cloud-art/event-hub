@@ -24,6 +24,7 @@ services:
     environment:
       CONTENT_SOURCE: bitrix
       REGISTRATION_EMPLOYEE_DOMAINS: ${REGISTRATION_EMPLOYEE_DOMAINS:-}
+      GATEWAY_SECRET: ${GATEWAY_SECRET:-}
     depends_on:
       db:
         condition: service_healthy
@@ -74,6 +75,29 @@ services:
       ACCOUNT_API_ORIGIN: ${ACCOUNT_API_ORIGIN:-}
     networks: [default, doubles]
     command: ["php", "bin/account-mail.php"]
+    restart: on-failure:3
+    depends_on:
+      init: {condition: service_completed_successfully}
+  payment-notifications:
+    profiles: [payments]
+    build: apps/api
+    environment: *database
+    command: ["php", "bin/payment-notifications.php"]
+    restart: on-failure:3
+    depends_on:
+      init: {condition: service_completed_successfully}
+  payment-reconciliation:
+    extends: payment-refunds
+    command: ["php", "bin/payment-reconciliation.php"]
+  payment-refunds:
+    profiles: [payments]
+    build: apps/api
+    environment:
+      <<: *database
+      GATEWAY_SECRET: ${GATEWAY_SECRET:-}
+      GATEWAY_SHOP_ID: ${GATEWAY_SHOP_ID:-eventhub-shop}
+    networks: [default, doubles]
+    command: ["php", "bin/payment-refunds.php"]
     restart: on-failure:3
     depends_on:
       init: {condition: service_completed_successfully}

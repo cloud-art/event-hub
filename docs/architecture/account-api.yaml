@@ -8,6 +8,60 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /me/events:
+    get:
+      operationId: listAccountEvents
+      summary: Личные мероприятия, включая незавершённые попытки оплаты заказчика
+      description: Для браузерной cookie нужен разрешённый Origin. Ответ приватный, без кеширования.
+      security: [{ browser: [] }, { access: [] }]
+      responses:
+        '200':
+          description: Список по времени начала, без ссылок на трансляцию.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events: { type: array, items: { $ref: '#/components/schemas/AccountEvent' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOrigin' }
+  /me/events/{id}:
+    get:
+      operationId: getAccountEvent
+      summary: Личное мероприятие с доступными записями и состояниями оплаты
+      description: Для браузерной cookie нужен разрешённый Origin. Ответ приватный, без кеширования.
+      security: [{ browser: [] }, { access: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Ссылка на трансляцию доступна только участнику, не по факту оплаты.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/AccountEvent' }
+                  - type: object
+                    required: [registrations]
+                    properties:
+                      venue: { type: string }
+                      description: { type: string }
+                      program: { type: array, items: { type: string } }
+                      speakers: { type: array, items: { type: string } }
+                      streamUrl: { type: string, format: uri }
+                      registrations:
+                        type: array
+                        description: Только бесплатные записи, доступные для отмены этим аккаунтом.
+                        items:
+                          type: object
+                          required: [id, email]
+                          properties:
+                            id: { type: string, format: uuid }
+                            email: { type: string, format: email }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOrigin' }
+        '404': { description: Мероприятие отсутствует или недоступно аккаунту. }
   /me/events/{id}/registrations/{registration}:
     delete:
       operationId: cancelRegistration
@@ -116,6 +170,30 @@ paths:
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { description: 'Обновление невозможно; повтор использованного токена отзывает сессию.' }
 components:
+  schemas:
+    AccountEvent:
+      type: object
+      required: [id, title, startsAt, timezone, city, isBooker, isParticipant]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        startsAt: { type: string, format: date-time }
+        timezone: { type: string }
+        city: { type: string }
+        format: { type: string, enum: [onsite, online, hybrid] }
+        isBooker: { type: boolean }
+        isParticipant: { type: boolean }
+        payments:
+          type: array
+          description: Только собственные попытки заказчика, по времени бронирования. Без попыток поле отсутствует.
+          items:
+            type: object
+            required: [groupId, status]
+            properties:
+              groupId: { type: string, format: uuid, description: 'Идентификатор брони EventHub, не платежа шлюза.' }
+              status:
+                type: string
+                enum: [checking, confirmed, canceled, refunding, refunded]
   securitySchemes:
     browser: { type: apiKey, in: cookie, name: __Host-eventhub }
     access: { type: http, scheme: bearer }
