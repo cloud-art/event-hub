@@ -11,23 +11,10 @@ final class FreeRegistration
     /** Только внутренний вызов: идентификатор заказчика предоставляет доверенный вызывающий код. */
     public function register(string $event, string $booker, string $key, array $rows): string
     {
-        if ($booker === '' || $key === '' || !array_is_list($rows) || !$rows || count($rows) > 10) {
+        if ($booker === '' || $key === '') {
             throw new \InvalidArgumentException('Некорректная команда оформления группы.');
         }
-        $participants = [];
-        $modes = [];
-        foreach ($rows as $row) {
-            $email = $row['email'] ?? null;
-            $name = $row['name'] ?? null;
-            $mode = $row['mode'] ?? null;
-            if (!is_string($name) || trim($name) === '' || !is_string($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)
-                || !in_array($mode, ['hall', 'online'], true)) {
-                throw new \InvalidArgumentException('Некорректные данные участника.');
-            }
-            if (isset($modes[$email])) throw new \DomainException('duplicate');
-            $modes[$email] = $mode;
-            $participants[] = [trim($name), $email, $mode];
-        }
+        [$participants, $modes] = RegistrationParticipants::parse($rows);
         $hash = hash('sha256', json_encode($participants, JSON_THROW_ON_ERROR));
         $this->db->beginTransaction();
         try {
@@ -48,7 +35,7 @@ final class FreeRegistration
             $open->execute([$event]);
             $id = $this->db->query('SELECT gen_random_uuid()')->fetchColumn();
             $this->db->exec('SAVEPOINT allocation');
-            $result = $open->fetchColumn() ? (new SeatInventory($this->db))->allocateInTransaction($event, $id, $modes, false) : 'registration_closed';
+            $result = $open->fetchColumn() ? (new SeatInventory($this->db))->allocateInTransaction($event, $id, $modes, false, $booker) : 'registration_closed';
             if ($result !== 'allocated') {
                 $this->db->exec('ROLLBACK TO SAVEPOINT allocation');
                 $this->db->prepare('INSERT INTO registration_refusals(event_id, booker_id, command_key, request_hash, reason) VALUES (?, ?, ?, ?, ?)')

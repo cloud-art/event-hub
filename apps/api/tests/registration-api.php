@@ -53,15 +53,22 @@ try {
     assert(sendRegistration('a', '', 'a@example.invalid')[0] === 400);
     assert(sendRegistration('a', 'invalid', 'bad-email')[0] === 422);
 
-    foreach (['hall', 'online'] as $mode) {
+    foreach (['hall', 'online', 'quota'] as $race) {
+        $mode = $race === 'quota' ? 'online' : $race;
+        if ($race === 'quota') {
+            $held = array_fill_keys(array_map(fn ($n) => "held$n@example.invalid", range(1, 9)), 'online');
+            assert((new \App\Seats\SeatInventory($db))->allocate('print-studio', 'hold', $held, true, 'shared') === 'allocated');
+        }
         $db->beginTransaction();
         $db->query("SELECT id FROM events WHERE id='print-studio' FOR UPDATE");
         $workers = [];
-        foreach (['a', 'b'] as $booker) {
-            $email = ($mode === 'hall' ? $booker : 'same').'@example.invalid';
-            $p = proc_open([PHP_BINARY, '-d', 'zend.assertions=1', __FILE__, 'worker', $booker, $mode, $email, $mode],
+        foreach (['a', 'b'] as $worker) {
+            $booker = $race === 'quota' ? 'shared' : $worker;
+            $email = ($race === 'online' ? 'same' : $race.$worker).'@example.invalid';
+            $key = $race.$worker;
+            $p = proc_open([PHP_BINARY, '-d', 'zend.assertions=1', __FILE__, 'worker', $booker, $key, $email, $mode],
                 [1 => ['pipe', 'w']], $pipes);
-            $workers[$booker] = [$p, $pipes[1], $email];
+            $workers[] = [$p, $pipes[1], $email, $booker, $key];
         }
         $deadline = microtime(true) + 5;
         do {
@@ -73,13 +80,15 @@ try {
         $db->commit();
         assert($waiting === 2);
         $statuses = [];
-        foreach ($workers as $booker => [$p, $pipe, $email]) {
+        foreach ($workers as [$p, $pipe, $email, $booker, $key]) {
             $reply = json_decode(stream_get_contents($pipe), true, flags: JSON_THROW_ON_ERROR);
             fclose($pipe);
             assert(proc_close($p) === 0);
             $statuses[] = $reply[0];
-            if ($reply[0] === 409) assert($reply[1]['error'] === ($mode === 'hall' ? 'insufficient' : 'duplicate'));
-            assert(sendRegistration($booker, $mode, $email, $mode) === $reply);
+            if ($reply[0] === 409) assert($reply[1]['error'] === match ($race) {
+                'hall' => 'insufficient', 'online' => 'duplicate', 'quota' => 'group_limit',
+            });
+            assert(sendRegistration($booker, $key, $email, $mode) === $reply);
         }
         sort($statuses);
         assert($statuses === [200, 409]);
@@ -94,7 +103,7 @@ try {
     assert(sendRegistration('owner', 'lost', 'changed@example.invalid', 'online') === [409, ['error' => 'key_conflict']]);
     assert(sendRegistration('owner', 'new', 'changed@example.invalid', 'online') === [409, ['error' => 'registration_closed']]);
     foreach (['registration_groups', 'registrations', 'seat_allocations', 'registration_confirmations'] as $table) {
-        assert($db->query("SELECT count(*) FROM $table")->fetchColumn() === 3);
+        assert($db->query("SELECT count(*) FROM $table")->fetchColumn() === ($table === 'seat_allocations' ? 13 : 4));
     }
     echo "Команда API, конкуренция двух заказчиков и повтор после потери ответа проверены.\n";
 } finally {

@@ -19,6 +19,7 @@ try {
     $batch[$id]['registrationOpensAt'] = '2000-01-01T00:00:00+03:00';
     $batch[$id]['startsAt'] = '2100-01-01T00:00:00+03:00';
     $batch[$id]['hallCapacity'] = 2;
+    $batch[$id]['format'] = 'hybrid';
     $projection->import($batch);
     $service = new FreeRegistration($db);
     $register = fn ($key, $people) => $service->register($id, 'booker', $key, $people);
@@ -30,14 +31,24 @@ try {
     $group = $register('one', $one);
     assert($register('one', $one) === $group);
     assert($counts() === [1, 1, 1, 1, 1]);
+    for ($attempt = 0; $attempt < 2; ++$attempt) {
+        try {
+            $register('one-seat-left', [$person(1, 'hall'), $person(2, 'hall')]);
+            throw new RuntimeException('Группа не должна занимать последнее место частично.');
+        } catch (DomainException $error) {
+            assert($error->getMessage() === 'insufficient');
+            assert($counts() === [1, 1, 1, 1, 1]);
+        }
+    }
     $people = array_map(fn ($i) => $person($i, $i === 1 ? 'hall' : 'online'), range(1, 10));
-    $register('ten', $people);
+    $service->register($id, 'second', 'ten', $people);
     assert($counts() === [2, 11, 11, 11, 2]);
     assert((int) $db->query("SELECT count(*) FROM seat_allocations WHERE mode='hall' AND expires_at IS NULL")->fetchColumn() === 2);
     foreach ([
         ['hall-full', [$person(11, 'online'), $person(12, 'hall')], 'insufficient'],
         ['duplicate-email', [$person(11, 'online'), $person(1, 'online')], 'duplicate'],
         ['repeat-row', [$person(11, 'online'), $person(11, 'hall')], 'duplicate'],
+        ['case-insensitive-email', [['name' => 'Повтор', 'email' => 'USER1@EXAMPLE.INVALID', 'mode' => 'online']], 'duplicate'],
         ['one', [$person(11, 'online')], 'key_conflict'],
     ] as [$key, $rows, $reason]) {
         try {
@@ -49,6 +60,12 @@ try {
         }
     }
     // Ошибка постановки письма возникает после выделения места и создания участника.
+    try {
+        $service->register($id, 'second', 'over-limit', [$person(20, 'online')]);
+        throw new RuntimeException('Общий лимит не применён.');
+    } catch (DomainException $error) {
+        assert($error->getMessage() === 'group_limit' && $counts() === [2, 11, 11, 11, 2]);
+    }
     $db->exec('ALTER TABLE registration_confirmations ADD CHECK (false) NOT VALID');
     try {
         $register('mail-error', [$person(11, 'online')]);

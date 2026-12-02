@@ -52,6 +52,7 @@ export function Registration({ endpoint, returnTo }: { endpoint: string; returnT
       if (response.ok && data.status === "confirmed" && data.groupId) { setConfirmed(true); return; }
       if (response.status === 401) { setAccess("guest"); return; }
       const messages: Record<string, string> = { duplicate: "Один из участников уже записан.", insufficient: "Нет свободных мест.",
+        group_limit: "На это мероприятие можно записать не более 10 участников. В лимит входят все ваши действующие записи и брони, включая ваше место.",
         registration_closed: "Запись закрыта.", invalid_participants: "Проверьте данные участников.", unsupported_mode: "Выбранный формат недоступен.",
         registration_unavailable: "Запись недоступна.", rate_limited: "Слишком много попыток. Попробуйте позже." };
       setError(messages[data.error] ?? "Не удалось подтвердить запись. Повторите отправку.");
