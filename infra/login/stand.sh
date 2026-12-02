@@ -34,10 +34,27 @@ login-up)
         mv -T "$tmp" .local-login/tls
     fi
     make bitrix-up
-    catalog up -d --build sync api web proxy mailpit smtp account-mail
-    catalog build browser
-    catalog run --rm --no-deps --user "$(id -u):$(id -g)" prepare
-    echo 'Реквизиты: .local-login/account.json. Для https://web.eventhub.test/login выполните make login-browser.'
+    catalog up -d --build sync api web proxy mailpit smtp account-mail participant-exports
+    catalog build browser prepare
+    ids=$(catalog run -T --rm --no-deps --user "$(id -u):$(id -g)" prepare)
+    organizer=${ids% *}
+    admin=${ids#* }
+    case "$organizer:$admin" in *[!0-9:]*|:*|*:) echo 'Подготовка не вернула ID сотрудников.' >&2; exit 1;; esac
+    test "$organizer" != "$admin" || exit 1
+    ${COMPOSE:-docker compose} -p "$BITRIX_PROJECT" --env-file apps/bitrix/.local/settings.env -f apps/bitrix/compose.yaml \
+        exec -T -e REVIEW_ORGANIZER_ID="$organizer" cms php83 -d short_open_tag=On < infra/login/assign-organizer.php
+    catalog exec -T api php bin/staff-role.php grant "$organizer" organizer
+    catalog exec -T api php bin/staff-role.php grant "$admin" admin
+    catalog exec -T api php -r '
+        require "vendor/autoload.php";
+        $access = new App\Organizer\Participants(new PDO(getenv("DB_DSN"),getenv("DB_USER"),getenv("DB_PASSWORD")));
+        $deadline = time()+60;
+        do {
+            if (array_column($access->events((int)$argv[1]),"id") === ["print-studio"]) exit(0);
+            sleep(1);
+        } while (time()<$deadline);
+        fwrite(STDERR,"Не подтверждено назначение из Битрикса.\n"); exit(1);' "$organizer"
+    echo 'Реквизиты: .local-login/account.json, organizer.json и admin.json в том же каталоге. Для входа выполните make login-browser.'
     ;;
 login-down)
     catalog --profile account-mail down
@@ -57,6 +74,8 @@ login-browser)
     ;;
 login-check)
     catalog run --rm --no-deps --user "$(id -u):$(id -g)" \
-        -v "$PWD/.local-login/account.json:/run/account.json:ro" browser check
+        -v "$PWD/.local-login/account.json:/run/account.json:ro" \
+        -v "$PWD/.local-login/organizer.json:/run/organizer.json:ro" \
+        -v "$PWD/.local-login/admin.json:/run/admin.json:ro" browser check
     ;;
 esac
