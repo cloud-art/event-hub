@@ -1,0 +1,66 @@
+:where([data-eventhub-theme]) {
+  --background: #faf9f5;
+  --foreground: #231f28;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: #842b40;
+  --primary-foreground: #ffffff;
+  --primary-hover: #642035;
+  --muted: #eeecef;
+  --muted-foreground: #59545e;
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--muted);
+  --accent-foreground: var(--primary);
+  --destructive: #992b31;
+  --destructive-foreground: #ffffff;
+  --success: #dcf0e2;
+  --success-foreground: #165139;
+  --border: #cbc7cb;
+  --input: #918996;
+  --ring: #095c99;
+  --radius: 5px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: calc(var(--radius) - 1px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 2px);
+}
+
+@layer base {
+  :where([data-eventhub-theme]) :where([data-slot="button"], [data-slot="input"]) {
+    box-sizing: border-box;
+    font: inherit;
+    border-style: solid;
+  }
+  :where([data-eventhub-theme]) :where([data-slot="button"], [data-slot="input"]):focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+  }
+}

@@ -11,7 +11,7 @@ export async function generateMetadata() {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const lang = publicLang((await headers()).get("x-eventhub-catalog-lang"));
-  return <html lang={lang}><body>
+  return <html lang={lang} data-eventhub-theme=""><body>
     <SiteHeader lang={lang} />
     {children}
   </body></html>;

@@ -1,0 +1,31 @@
+services:
+  site:
+    build: ../..
+    environment:
+      API_BASE_URL: http://api:8080
+      ACCOUNT_API_ORIGIN: https://api.eventhub.test
+    networks: [default, catalog]
+  consumer:
+    build: ../..
+    working_dir: /consumer
+    volumes:
+      - ./app:/consumer/app:ro
+      - ./next.config.mjs:/consumer/next.config.mjs:ro
+      - ../../components/ui:/consumer/components/ui:ro
+      - ../../lib/utils.ts:/consumer/lib/utils.ts:ro
+    command:
+      - sh
+      - -ec
+      - |
+        cp /app/package.json /app/postcss.config.mjs /app/tsconfig.json .
+        ln -sfn /app/node_modules node_modules
+        exec node_modules/.bin/next dev --webpack --hostname 0.0.0.0
+  browser:
+    build: ../../../../infra/login/browser
+    entrypoint: [node, /tests/check.cjs]
+    volumes:
+      - ./check.cjs:/tests/check.cjs:ro
+networks:
+  catalog:
+    external: true
+    name: ${CATALOG_NETWORK:?Укажите сеть тестового каталога с api}
