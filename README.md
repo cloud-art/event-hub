@@ -37,6 +37,21 @@ make -C product-test smoke
 
 ## Чтение мероприятий
 
+Типы и функции запросов сайта генерируются из `docs/architecture/account-api.yaml`.
+После изменения API сверьте контракт с маршрутом и тестами Symfony, затем из
+`apps/web` с установленными зависимостями выполните:
+
+```sh
+npm run api:generate
+npm run api:check
+npm run typecheck
+npm run build
+```
+
+Храните изменения контракта вместе с результатом в `apps/web/lib/generated`.
+`api:check` сравнивает его с генерацией во временном каталоге и не исправляет
+файлы. Сборка сайта использует сохранённый клиент без генерации и живого API.
+
 - `GET /api/v1/events` возвращает массив опубликованных мероприятий, пустой
   массив `[]`, если их нет. Поля: `id`, `title`, `description`, `city`, `venue`,
   `startsAt` (время со смещением), `timezone`, `program` и `speakers` (списки строк).

@@ -1,4 +1,6 @@
 import Head from "next/head";
+import { loginBrowser } from "@/lib/generated/clients";
+import { browserConfig } from "@/lib/transport";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,11 +15,8 @@ export function Login({ apiOrigin, returnPath }: { apiOrigin: string | null; ret
     setPending(true);
     setError("");
     try {
-      const response = await fetch(`${apiOrigin}/api/v1/sessions/browser`, {
-        method: "POST", credentials: "include", redirect: "error", cache: "no-store",
-        headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(10000),
-        body: JSON.stringify({ email: values.get("email"), password: values.get("password") }),
-      });
+      const response = await loginBrowser({ email: String(values.get("email")), password: String(values.get("password")) },
+        { Origin: location.origin }, browserConfig(apiOrigin, AbortSignal.timeout(10000)));
       if (response.status === 204) {
         window.location.replace(returnPath);
         return;

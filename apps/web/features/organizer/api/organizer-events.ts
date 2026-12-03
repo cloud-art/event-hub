@@ -1,6 +1,7 @@
-export type OrganizerEvent = { id: string; title: string };
-export type Participant = { name: string; email: string; status: string; date: string };
-export type ExportJob = { id: string; state: "queued" | "ready" | "denied" | "failed" };
+import { listOrganizerEvents, listParticipants, createExport, getExport, downloadExport } from "../../../lib/generated/clients/index.ts";
+import { browserConfig } from "../../../lib/transport.ts";
+import type { ExportJob } from "../../../lib/generated/types/index.ts";
+export type { OrganizerEvent, Participant, ExportJob } from "../../../lib/generated/types/index.ts";
 
 export class OrganizerRequestError extends Error {
   readonly status: number;
@@ -8,32 +9,32 @@ export class OrganizerRequestError extends Error {
 }
 
 export function organizerApi(origin: string, signal: AbortSignal) {
-  async function request(path: string, method = "GET") {
-    const response = await fetch(`${origin}/api/v1/organizer/events${path}`, {
-      method, signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
-      cache: "no-store", credentials: "include", redirect: "error",
-    });
+  const config = () => browserConfig(origin, AbortSignal.any([signal, AbortSignal.timeout(10000)]));
+  async function readJob(response: Awaited<ReturnType<typeof getExport>>): Promise<ExportJob> {
     if (!response.ok) throw new OrganizerRequestError(response.status);
-    return response;
-  }
-  const event = (id: string) => `/${encodeURIComponent(id)}`;
-  const job = (id: string, jobId: string) => `${event(id)}/exports/${encodeURIComponent(jobId)}`;
-  async function readJob(response: Response): Promise<ExportJob> {
-    const result: ExportJob = await response.json();
+    const result = await response.json();
     if (result.state === "denied") throw new OrganizerRequestError(403);
     return result;
   }
   return {
-    async events(): Promise<{ events: OrganizerEvent[] }> { return (await request("")).json(); },
-    async participants(id: string, offset: number, cancelled: boolean): Promise<{ participants: Participant[]; hasMore: boolean }> {
-      const query = new URLSearchParams({ offset: String(offset) });
-      if (cancelled) query.set("includeCancelled", "1");
-      return (await request(`${event(id)}/participants?${query}`)).json();
+    async events() {
+      const response = await listOrganizerEvents(config());
+      if (!response.ok) throw new OrganizerRequestError(response.status);
+      return response.json();
+    },
+    async participants(id: string, offset: number, cancelled: boolean) {
+      const response = await listParticipants(encodeURIComponent(id), { offset, includeCancelled: cancelled ? "1" : undefined }, config());
+      if (!response.ok) throw new OrganizerRequestError(response.status);
+      return response.json();
     },
     async start(id: string, cancelled: boolean): Promise<ExportJob> {
-      return readJob(await request(`${event(id)}/exports${cancelled ? "?includeCancelled=1" : ""}`, "POST"));
+      return readJob(await createExport(encodeURIComponent(id), cancelled ? { includeCancelled: "1" } : undefined, config()));
     },
-    async status(id: string, jobId: string): Promise<ExportJob> { return readJob(await request(job(id, jobId))); },
-    async file(id: string, jobId: string) { return (await request(`${job(id, jobId)}/file`)).blob(); },
+    async status(id: string, jobId: string) { return readJob(await getExport(encodeURIComponent(id), encodeURIComponent(jobId), config())); },
+    async file(id: string, jobId: string) {
+      const response = await downloadExport(encodeURIComponent(id), encodeURIComponent(jobId), config());
+      if (!response.ok) throw new OrganizerRequestError(response.status);
+      return response.blob();
+    },
   };
 }

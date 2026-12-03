@@ -77,7 +77,7 @@ export default function EventPage({ event, time, remaining, resolvedUrl, apiOrig
     <p>{content("city", event.city)} · {content("venue", event.venue)}</p>
     {event.hallCapacity != null && <p>{en ? "Hall capacity" : "Вместимость зала"}: {event.hallCapacity}</p>}
     <HallAvailability key={event.id} id={event.id} initial={remaining} lang={lang} />
-    {apiOrigin ? <Registration key={event.id} endpoint={`${apiOrigin}/api/v1/events/${encodeURIComponent(event.id)}`}
+    {apiOrigin ? <Registration key={event.id} origin={apiOrigin} id={event.id}
       lang={lang} returnTo={returnTo} accountPath={`/me/events/${encodeURIComponent(event.id)}`} />
       : <Link href={{ pathname: "/login", query: { returnTo } }}>{en ? "Sign in" : "Войти"}</Link>}
     </section><section id="program" className="col-start-1 row-start-1 min-w-0 border-t border-border [&_h2]:[font:500_1.75rem/1.2_Georgia,serif] [&_li]:border-b [&_li]:border-border [&_li]:py-[.4rem]">

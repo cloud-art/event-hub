@@ -2,6 +2,8 @@
   "name": "eventhub-web",
   "private": true,
   "scripts": {
+    "api:generate": "kubb generate",
+    "api:check": "node scripts/check-generated.mjs",
     "dev": "next dev",
     "build": "next build",
     "typecheck": "tsc --noEmit"
@@ -17,6 +19,11 @@
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
+    "@kubb/cli": "3.18.3",
+    "@kubb/core": "3.18.3",
+    "@kubb/plugin-client": "3.18.3",
+    "@kubb/plugin-oas": "3.18.3",
+    "@kubb/plugin-ts": "3.18.3",
     "@tailwindcss/postcss": "4.x",
     "@types/node": "24.x",
     "@types/react": "19.x",

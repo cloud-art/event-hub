@@ -5,13 +5,16 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { PublicLang } from "../../../app/events";
 import { registrationCopy } from "./registration-copy";
+import { registrationAccess, createPaidCheckout, createFreeRegistration } from "@/lib/generated/clients";
+import { browserConfig } from "@/lib/transport";
+import type { RegistrationAccess200, CreatePaidCheckoutMutationRequest } from "@/lib/generated/types";
 
-type Format = "onsite" | "online" | "hybrid";
+type Format = NonNullable<RegistrationAccess200["format"]>;
 type Access = { format: Format; price: string | null };
 type Row = { id: number; name: string; email: string; mode: "hall" | "online" };
 const emptyRow = (id: number): Row => ({ id, name: "", email: "", mode: "hall" });
 
-export function Registration({ endpoint, returnTo, accountPath, lang }: { endpoint: string; returnTo: string; accountPath: string; lang: PublicLang }) {
+export function Registration({ origin, id, returnTo, accountPath, lang }: { origin: string; id: string; returnTo: string; accountPath: string; lang: PublicLang }) {
   const text = registrationCopy[lang];
   const [access, setAccess] = useState<Access | "guest" | null>(null);
   const [rows, setRows] = useState([emptyRow(0)]);
@@ -24,11 +27,11 @@ export function Registration({ endpoint, returnTo, accountPath, lang }: { endpoi
     let active = true;
     async function load() {
       try {
-        const r = await fetch(`${endpoint}/registration-access`, { credentials: "include", cache: "no-store", signal: AbortSignal.timeout(8000) });
+        const r = await registrationAccess(encodeURIComponent(id), { ...browserConfig(origin, AbortSignal.timeout(8000)), redirect: "follow" });
         const data = r.ok ? await r.json() : null;
         if (!active) return;
         if (r.status === 401) { setAccess("guest"); return; }
-        if (!data?.available || !["onsite", "online", "hybrid"].includes(data.format)) { setAccess(null); return; }
+        if (!data?.available || !data.format || !["onsite", "online", "hybrid"].includes(data.format)) { setAccess(null); return; }
         if (data.kind === undefined) setAccess({ format: data.format, price: null });
         else if (data.kind === "paid" && typeof data.price === "string" && /^\d{1,9}\.\d{2}$/.test(data.price)) {
           setAccess({ format: data.format, price: data.price });
@@ -37,7 +40,7 @@ export function Registration({ endpoint, returnTo, accountPath, lang }: { endpoi
     }
     void load();
     return () => { active = false; };
-  }, [endpoint]);
+  }, [origin, id]);
   function edit(id: number, patch: Partial<Row>) {
     setRows(current => current.map(row => row.id === id ? { ...row, ...patch } : row));
     setError("");
@@ -46,7 +49,7 @@ export function Registration({ endpoint, returnTo, accountPath, lang }: { endpoi
     e.preventDefault();
     if (pending || !access || access === "guest") return;
     const paid = access.price !== null;
-    const participants = rows.map(row => ({ name: row.name.trim(), email: row.email.trim(), mode: access.format === "online" ? "online" : row.mode }));
+    const participants: CreatePaidCheckoutMutationRequest["participants"] = rows.map(row => ({ name: row.name.trim(), email: row.email.trim(), mode: access.format === "online" ? "online" : row.mode }));
     for (const [i, person] of participants.entries()) {
       const message = !person.name ? text.missingName : participants.slice(0, i).some(p => p.email === person.email) ? text.repeatedEmail : "";
       if (message) {
@@ -60,19 +63,20 @@ export function Registration({ endpoint, returnTo, accountPath, lang }: { endpoi
     setPending(true);
     setError("");
     try {
-      const response = await fetch(`${endpoint}/${paid ? "paid-checkout" : "registrations"}`, { method: "POST", credentials: "include", cache: "no-store",
-        redirect: "error", headers: { "Content-Type": "application/json", "Idempotency-Key": command.current.key }, body, signal: AbortSignal.timeout(10000) });
+      const create = paid ? createPaidCheckout : createFreeRegistration;
+      const response = await create(encodeURIComponent(id), { participants }, { "Idempotency-Key": command.current.key },
+        browserConfig(origin, AbortSignal.timeout(10000)));
       const data = await response.json();
-      if (paid && data.groupId && response.status === 202 && data.status === "checking") {
+      if (paid && "groupId" in data && data.groupId && response.status === 202 && data.status === "checking") {
         window.location.assign(accountPath); return;
       }
-      if (paid && data.groupId && response.status === 200 && data.status === "awaiting_payment" && typeof data.confirmationUrl === "string") {
+      if (paid && "groupId" in data && data.groupId && response.status === 200 && data.status === "awaiting_payment" && typeof data.confirmationUrl === "string") {
         const url = new URL(data.confirmationUrl);
         if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password) { window.location.assign(url.href); return; }
       }
-      if (!paid && response.ok && data.status === "confirmed" && data.groupId) { setConfirmed(true); return; }
+      if (!paid && response.ok && "status" in data && data.status === "confirmed" && data.groupId) { setConfirmed(true); return; }
       if (response.status === 401) { setAccess("guest"); return; }
-      setError(Object.hasOwn(text.errors, data.error) ? text.errors[data.error as keyof typeof text.errors] : text.retry);
+      setError("error" in data && Object.hasOwn(text.errors, data.error) ? text.errors[data.error as keyof typeof text.errors] : text.retry);
     } catch { setError(text.lost); }
     finally { setPending(false); }
   }

@@ -1,13 +1,136 @@
 openapi: 3.0.3
 info:
-  title: EventHub. Аккаунт и сессия
+  title: EventHub. Клиентское API
   version: 0.1.0
   description: >
-    Планируемый контракт. Запросы с учётными данными и ответы с токенами
-    передаются только по HTTPS; ответы с данными сессии не кешируются.
+    Для браузерной сессии нужен точный разрешённый Origin. Персональные ответы
+    содержат Cache-Control: private, no-store и Vary: Origin. Для разрешённого
+    источника сервер возвращает Access-Control-Allow-Origin и Access-Control-Allow-Credentials.
+    Предварительные запросы OPTIONS выполняет браузер; это не команды клиента.
 servers:
   - url: /api/v1
 paths:
+  /events:
+    get:
+      operationId: listPublicEvents
+      parameters:
+        - &lang { name: lang, in: query, schema: { type: string, enum: [ru, en], default: ru } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: city, in: query, schema: { type: string } }
+        - { name: theme, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: seats, in: query, schema: { type: string, enum: ['1'] } }
+        - { name: sort, in: query, schema: { type: string, enum: [start] } }
+      responses:
+        '200': { description: Подборка, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PublicEvent' } } } } }
+        '400': &error { $ref: '#/components/responses/ApiError' }
+  /events/{id}:
+    get:
+      operationId: getPublicEvent
+      parameters: [&id { name: id, in: path, required: true, schema: { type: string } }, *lang]
+      responses:
+        '200': { description: Карточка, content: { application/json: { schema: { $ref: '#/components/schemas/PublicEvent' } } } }
+        '400': *error
+        '404': *error
+        '410': *error
+  /events/{id}/availability:
+    get:
+      operationId: getAvailability
+      parameters: [*id]
+      responses:
+        '200':
+          description: Свободные места в зале или null при отсутствии данных
+          headers: &privateHeaders { Cache-Control: { schema: { type: string, example: 'private, no-store' } } }
+          content: { application/json: { schema: { type: object, required: [remaining], properties: { remaining: { type: integer, minimum: 0, nullable: true } } } } }
+        '404': *error
+        '410': *error
+  /events/{id}/registrations:
+    post:
+      operationId: createFreeRegistration
+      security: &session [{ browser: [] }, { access: [] }]
+      parameters: [*id, &key { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[!-~]{1,200}$' } }]
+      requestBody: { $ref: '#/components/requestBodies/Group' }
+      responses:
+        '200': { description: Запись подтверждена, content: { application/json: { schema: { type: object, required: [groupId, status], properties: { groupId: { type: string, format: uuid }, status: { type: string, enum: [confirmed] } } } } } }
+        '400': *error
+        '401': *error
+        '403': *error
+        '404': *error
+        '409': *error
+        '415': *error
+        '422': *error
+        '429': &rate { description: Превышена частота оформления, headers: { Retry-After: { schema: { type: integer, minimum: 1 } }, Access-Control-Expose-Headers: { schema: { type: string, example: Retry-After } } }, content: &errorContent { application/json: { schema: { $ref: '#/components/schemas/ErrorBody' } } } }
+  /me/events/{id}/registrations/{registration}:
+    delete:
+      operationId: cancelRegistration
+      security: *session
+      parameters: [*id, { name: registration, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '204': { description: Запись отменена или уже была отменена. }
+        '401': *error
+        '403': *error
+        '404': *error
+        '409': *error
+  /organizer/events:
+    get:
+      operationId: listOrganizerEvents
+      security: *session
+      responses:
+        '200': { description: Доступные мероприятия, content: { application/json: { schema: { type: object, required: [events], properties: { events: { type: array, items: { $ref: '#/components/schemas/OrganizerEvent' } } } } } } }
+        '401': *error
+        '403': *error
+        '503': *error
+  /organizer/events/{id}/participants:
+    get:
+      operationId: listParticipants
+      security: *session
+      parameters: [*id, &cancelled { name: includeCancelled, in: query, schema: { type: string, enum: ['0','1'] } }, { name: offset, in: query, schema: { type: integer, minimum: 0 } }]
+      responses:
+        '200': { description: До ста участников, content: { application/json: { schema: { type: object, required: [participants, hasMore], properties: { participants: { type: array, items: { $ref: '#/components/schemas/Participant' } }, hasMore: { type: boolean } } } } } }
+        '400': *error
+        '401': *error
+        '403': *error
+        '503': *error
+  /organizer/events/{id}/exports:
+    post:
+      operationId: createExport
+      security: *session
+      parameters: [*id, *cancelled]
+      responses:
+        '202': &jobResponse { description: Задание выгрузки, content: { application/json: { schema: { $ref: '#/components/schemas/ExportJob' } } } }
+        '400': *error
+        '401': *error
+        '403': *error
+        '503': *error
+  /organizer/events/{id}/exports/{job}:
+    get:
+      operationId: getExport
+      security: *session
+      parameters: [*id, &job { name: job, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': *jobResponse
+        '400': *error
+        '401': *error
+        '403': *error
+        '404': *error
+        '503': *error
+  /organizer/events/{id}/exports/{job}/file:
+    get:
+      operationId: downloadExport
+      security: *session
+      parameters: [*id, *job]
+      responses:
+        '200':
+          description: Готовая выгрузка участников
+          headers: { Content-Disposition: { schema: { type: string, example: 'attachment; filename="participants.csv"' } }, X-Content-Type-Options: { schema: { type: string, example: nosniff } } }
+          content: { text/csv: { schema: { type: string, format: binary } } }
+        '400': *error
+        '401': *error
+        '403': *error
+        '404': *error
+        '409': *error
+        '503': *error
   /events/{id}/registration-access:
     get:
       operationId: registrationAccess
@@ -17,19 +140,21 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         '200':
-          description: Бесплатная запись сохраняет прежний формат; только для открытой платной записи добавляются kind и цена одного места в рублях.
+          description: Закрытая запись возвращает available=false и format=null; при бесплатной записи передаётся только формат, при платной также kind и цена одного места в рублях.
           content:
             application/json:
               schema:
                 type: object
-                required: [available]
+                required: [available, format]
                 properties:
                   available: { type: boolean }
                   format: { type: string, nullable: true, enum: [onsite, online, hybrid, null] }
                   kind: { type: string, enum: [paid] }
-                  price: { type: string, example: '250.55' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { description: Источник запроса или режим выпуска не допускает оформление. }
+                  price: { type: string, pattern: '^\d{1,9}\.\d{2}$', example: '250.55' }
+        '401': *error
+        '403':
+          description: Недопустимый источник или выключенная запись
+          content: { application/json: { schema: { oneOf: [{ $ref: '#/components/schemas/ErrorBody' }, { type: object, required: [available], properties: { available: { type: boolean, enum: [false] } } }] } } }
   /events/{id}/paid-checkout:
     post:
       operationId: createPaidCheckout
@@ -42,7 +167,7 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[!-~]{1,200}$' } }
-      requestBody:
+      requestBody: &groupBody
         required: true
         content:
           application/json:
@@ -85,18 +210,15 @@ paths:
                 properties:
                   groupId: { type: string, format: uuid }
                   status: { type: string, enum: [checking] }
-        '400': { $ref: '#/components/responses/Invalid' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { description: Недопустимый источник или закрытый платный выпуск. }
-        '404': { description: Мероприятие не найдено. }
-        '409': { description: Оформление невозможно либо ключ уже использован для другого состава. }
-        '415': { description: Нужен Content-Type application/json. }
-        '422': { description: Неверный состав группы. }
-        '429':
-          description: Превышена частота запросов оформления.
-          headers:
-            Retry-After: { schema: { type: integer, minimum: 1 } }
-        '503': { description: Платёжный шлюз не настроен для оформления. }
+        '400': *error
+        '401': *error
+        '403': *error
+        '404': *error
+        '409': *error
+        '415': *error
+        '422': *error
+        '429': *rate
+        '503': *error
   /me/events:
     get:
       operationId: listAccountEvents
@@ -113,8 +235,8 @@ paths:
                 required: [events]
                 properties:
                   events: { type: array, items: { $ref: '#/components/schemas/AccountEvent' } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/ForbiddenOrigin' }
+        '401': *error
+        '403': *error
   /me/events/{id}:
     get:
       operationId: getAccountEvent
@@ -132,7 +254,7 @@ paths:
                 allOf:
                   - { $ref: '#/components/schemas/AccountEvent' }
                   - type: object
-                    required: [registrations]
+                    required: [registrations, venue, description, program, speakers]
                     properties:
                       venue: { type: string }
                       description: { type: string }
@@ -148,9 +270,9 @@ paths:
                           properties:
                             id: { type: string, format: uuid }
                             email: { type: string, format: email }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/ForbiddenOrigin' }
-        '404': { description: Мероприятие отсутствует или недоступно аккаунту. }
+        '401': *error
+        '403': *error
+        '404': *error
   /me/events/{id}/holds/{hold}:
     delete:
       operationId: withdrawUnpaidHold
@@ -261,6 +383,42 @@ paths:
         '401': { description: 'Обновление невозможно; повтор использованного токена отзывает сессию.' }
 components:
   schemas:
+    PublicEvent:
+      type: object
+      required: [id, title, startsAt, timezone, city, venue, description, program, speakers]
+      properties:
+        id: &string { type: string }
+        title: *string
+        city: *string
+        venue: *string
+        description: *string
+        startsAt: { type: string, format: date-time }
+        timezone: *string
+        program: &strings { type: array, items: { type: string } }
+        speakers: *strings
+        format: { type: string, nullable: true, enum: [online, onsite, hybrid, null] }
+        hallCapacity: { type: integer, minimum: 0, nullable: true }
+        theme: { type: string, nullable: true }
+        registrationOpensAt: { type: string, format: date-time, nullable: true }
+        price: { type: string, nullable: true }
+        fallbackFields: *strings
+        filterValues: { type: object, required: [city], properties: { city: *string, theme: { type: string, nullable: true } } }
+    OrganizerEvent:
+      type: object
+      required: [id,title]
+      properties: { id: *string, title: *string }
+    Participant:
+      type: object
+      required: [name,email,status,date]
+      properties: { name: *string, email: { type: string, format: email }, status: { type: string, enum: [Подтверждена, Отменена] }, date: *string }
+    ExportJob:
+      type: object
+      required: [id,state]
+      properties: { id: { type: string, format: uuid }, state: { type: string, enum: [queued, ready, denied, failed] } }
+    ErrorBody:
+      type: object
+      required: [error]
+      properties: { error: *string }
     AccountEvent:
       type: object
       required: [id, title, startsAt, timezone, city, isBooker, isParticipant]
@@ -278,7 +436,7 @@ components:
           description: Только собственные попытки заказчика, по времени бронирования. Без попыток поле отсутствует.
           items:
             type: object
-            required: [groupId, status]
+            required: [groupId, status, canceledSeats]
             properties:
               groupId: { type: string, format: uuid, description: 'Идентификатор брони EventHub, не платежа шлюза.' }
               status:
@@ -303,6 +461,7 @@ components:
       required: true
       schema: { type: string }
   requestBodies:
+    Group: *groupBody
     Credentials:
       required: true
       content:
@@ -314,6 +473,7 @@ components:
               email: { type: string, format: email }
               password: { type: string, format: password, minLength: 1 }
   responses:
+    ApiError: { description: Машинный код причины отказа, content: *errorContent }
     Invalid: { description: Неверный формат запроса. }
     Unauthorized: { description: 'Неверные учётные данные либо сессия отсутствует, истекла или отозвана.' }
     ForbiddenOrigin: { description: Источник запроса отсутствует или не разрешён. }

@@ -16,7 +16,7 @@ export default async function Home({ searchParams }: {
   }
   const filtered = params.size > 0;
   params.set("sort", "start");
-  const results = catalog(params, lang);
+  const results = catalog({ ...Object.fromEntries(params), seats: params.has("seats") ? "1" : undefined, sort: "start" }, lang);
   // Варианты фильтров не должны зависеть от того, есть ли совпадения в текущей подборке.
   const [events, all] = await Promise.all([results, filtered ? catalog(undefined, lang) : results]);
   const alternate = new URLSearchParams(params);

@@ -1,7 +1,9 @@
 import Head from "next/head";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { EventItem } from "../../../app/events";
+import { cancelRegistration, getAccountEvent, listAccountEvents, logoutBrowser } from "@/lib/generated/clients";
+import type { AccountEvent as Summary, GetAccountEvent200 as Details } from "@/lib/generated/types";
+import { browserConfig } from "@/lib/transport";
 import { Button } from "@/components/ui/button";
 
 const paymentLabels = {
@@ -10,13 +12,9 @@ const paymentLabels = {
 };
 const seatLabels = { refunding: "Возврат за место в процессе", refunded: "Стоимость места возвращена",
   no_refund: "Запись отменена без возврата", canceled: "Запись отменена" };
-type Payment = { groupId: string; status: keyof typeof paymentLabels;
-  canceledSeats?: { email: string; status: keyof typeof seatLabels }[] };
-type Summary = Pick<EventItem, "id" | "title" | "startsAt" | "timezone" | "city"> & { format?: string; payments?: Payment[] };
-type Details = Summary & EventItem & { streamUrl?: string; registrations: { id: string; email: string }[] };
 type View = "loading" | "login" | "missing" | "error" | { events: Summary[] } | { detail: Details };
 
-function PaymentStates({ payments }: { payments?: Payment[] }) {
+function PaymentStates({ payments }: Pick<Summary, "payments">) {
   if (!payments?.length) return null;
   return <div aria-live="polite">{payments.map((payment, i) => <div key={payment.groupId}>
     <p>{payments.length > 1 && `Группа ${i + 1}: `}
@@ -61,10 +59,13 @@ export function AccountEvents({ origin, id }: { origin: string | null; id: strin
       const request = new AbortController();
       active = request;
       try {
-        const response = await fetch(`${origin}/api/v1${path}`, { credentials: "include", cache: "no-store",
-          redirect: "error", signal: AbortSignal.any([request.signal, AbortSignal.timeout(10000)]) });
-        const data: View = response.status === 401 ? "login" : response.status === 404 ? "missing" :
-          !response.ok ? "error" : id ? { detail: await response.json() } : await response.json();
+        const config = browserConfig(origin, AbortSignal.any([request.signal, AbortSignal.timeout(10000)]));
+        const response = id ? await getAccountEvent(encodeURIComponent(id), config) : await listAccountEvents(config);
+        let data: View = response.status === 401 ? "login" : response.status === 404 ? "missing" : "error";
+        if (response.ok) {
+          const result = await response.json();
+          data = "events" in result ? result : { detail: result };
+        }
         if (!request.signal.aborted) {
           setView(data);
           const events = typeof data !== "object" ? [] : "detail" in data ? [data.detail] : data.events;
@@ -91,15 +92,13 @@ export function AccountEvents({ origin, id }: { origin: string | null; id: strin
       window.removeEventListener("pageshow", restore); document.removeEventListener("visibilitychange", visibility); };
   }, [origin, id, path, attempt, leaving]);
   async function cancel(registration: string) {
-    if (!origin || cancellation.current) return;
+    if (!origin || !id || cancellation.current) return;
     const request = new AbortController();
     cancellation.current = request;
     setSending(true); setNotice("");
     try {
-      const response = await fetch(`${origin}/api/v1${path}/registrations/${encodeURIComponent(registration)}`, {
-        method: "DELETE", credentials: "include", cache: "no-store", redirect: "error",
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(10000)]),
-      });
+      const response = await cancelRegistration(encodeURIComponent(id), encodeURIComponent(registration),
+        browserConfig(origin, AbortSignal.any([request.signal, AbortSignal.timeout(10000)])));
       if (request.signal.aborted) return;
       if (response.status === 401) { setView("login"); return; }
       if (response.status === 409) { setNotice("Срок отмены записи истёк."); return; }
@@ -118,11 +117,11 @@ export function AccountEvents({ origin, id }: { origin: string | null; id: strin
     setAttempt(value => value + 1);
   }
   async function logout() {
+    if (!origin) return;
     setLeaving(true);
     setView("loading");
     try {
-      const response = await fetch(`${origin}/api/v1/sessions/browser`, { method: "DELETE", credentials: "include",
-        cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000) });
+      const response = await logoutBrowser({ Origin: location.origin }, browserConfig(origin, AbortSignal.timeout(10000)));
       if (!response.ok) throw new Error();
       window.location.replace("/me/events");
     } catch { setLeaving(false); window.alert("Не удалось выйти. Попробуйте ещё раз."); }
