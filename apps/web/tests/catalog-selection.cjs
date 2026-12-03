@@ -6,11 +6,17 @@ const { chromium } = require('/opt/node_modules/playwright-core');
   const browser = await chromium.launch({ executablePath: '/usr/bin/chromium' });
   try {
     const root = process.env.WEB_URL || 'http://web:3000';
+    const seedEvents = process.env.REVIEW_ONLINE === '1' ? ['review-online', 'print-studio', 'city-archive'] : ['print-studio', 'city-archive'];
     const p = await browser.newPage({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Kaliningrad' });
     const q = p.locator('[name=q]');
     const ids = page => page.locator('main a[href^="/events/"]').evaluateAll(links =>
       links.map(a => new URL(a.href).pathname.split('/').pop()));
-    const wait = page => page.locator('form [name=q]').waitFor();
+    const wait = async page => {
+      await page.getByRole('heading', {level:1}).waitFor();
+      if (page.viewportSize().width < 768 && !await page.locator('details').evaluate(el => el.open))
+        await page.locator('details > summary').click();
+      await page.locator('form [name=q]').waitFor();
+    };
     const submit = async () => {
       await Promise.all([p.waitForNavigation(), p.locator('form').getByRole('button', { name: /найти|применить|показать/i }).click()]);
       await wait(p);
@@ -38,7 +44,7 @@ const { chromium } = require('/opt/node_modules/playwright-core');
     await p.locator('[name=from]').fill('2026-01-01');
     await submit();
     const url = p.url();
-    assert.deepEqual(await ids(p), ['print-studio', 'city-archive']);
+    assert.deepEqual(await ids(p), seedEvents);
     const second = await browser.newPage({ timezoneId: 'Asia/Vladivostok' });
     await second.goto(url);
     await wait(second);
@@ -46,7 +52,8 @@ const { chromium } = require('/opt/node_modules/playwright-core');
     assert.deepEqual(await fields(second), await fields(p));
     assert.deepEqual(await ids(second), await ids(p));
     const filtered = new URL(url);
-    for (const [k,v] of Object.entries({q:'оттиска', city:'Казань', from:'2026-12-06', to:'2026-12-06', theme:'Печать', seats:'1', sort:'start'}))
+    const printDate = process.env.PRINT_DATE || '2026-12-06';
+    for (const [k,v] of Object.entries({q:'оттиска', city:'Казань', from:printDate, to:printDate, theme:'Печать', seats:'1', sort:'start'}))
       filtered.searchParams.set(k,v);
     await second.goto(filtered.href);
     await wait(second);
@@ -58,7 +65,8 @@ const { chromium } = require('/opt/node_modules/playwright-core');
     await q.fill('нетсовпадений0312');
     await submit();
     assert.deepEqual(await ids(p), []);
-    assert.equal(await p.getByRole('alert').count(), 0);
+    assert.equal(await p.getByRole('main').getByRole('alert').count(), 0);
+    await p.getByRole('main').getByRole('status').filter({ hasText: 'По заданным условиям ничего не найдено.' }).waitFor();
     await p.goBack();
     await wait(p);
     assert.deepEqual(await ids(p), ['city-archive']);
@@ -67,7 +75,7 @@ const { chromium } = require('/opt/node_modules/playwright-core');
     await p.waitForURL(new URL('/', root).href);
     await wait(p);
     assert.equal(await q.inputValue(), '');
-    assert.deepEqual(await ids(p), ['print-studio', 'city-archive']);
+    assert.deepEqual(await ids(p), seedEvents);
     console.log(url);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

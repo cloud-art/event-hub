@@ -28,7 +28,7 @@ try {
     exit.then(() => { throw Error("Сервер завершился до проверки"); }),
     delay(15000, null, { ref: false }).then(() => { throw Error("Сервер не запустился"); }),
   ]);
-  for (const [id, expected] of [[event.id, 200], [event.id, 410], ["unknown", 404], ["draft-session", 404], [event.id, 200]]) {
+  for (const [id, expected] of [[event.id, 200], [event.id, 410], ["unknown", 404], ["draft-session", 404], [event.id, 503], [event.id, 200]]) {
     status = expected;
     const response = await fetch(`${base}/events/${id}`, { signal: AbortSignal.timeout(45000) });
     const html = await response.text();

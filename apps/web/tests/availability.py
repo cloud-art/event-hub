@@ -4,7 +4,10 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
-api = "eventhub-seats-catalog-api-1"
+project = os.environ.get("SEATS_PROJECT", "eventhub-seats-catalog")
+if project not in ("eventhub-seats-catalog", "eventhub-ui-full-bx-catalog"):
+    raise ValueError("Нужен изолированный проверочный профиль")
+api = f"{project}-api-1"
 key = uuid4().hex
 
 
@@ -21,7 +24,7 @@ $s->release("print-studio", $key, $key);
 
 script = Path(__file__).with_suffix(".cjs").resolve()
 with subprocess.Popen([
-    "docker", "run", "--rm", "-i", "--network", "eventhub-seats-catalog_default",
+    "docker", "run", "--rm", "-i", "--network", f"{project}_default",
     "-v", f"{script}:/opt/availability.cjs:ro", "--entrypoint", "node",
     os.environ.get("BROWSER_IMAGE", "eventhub-seats-wizard"), "/opt/availability.cjs",
 ], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1) as browser:

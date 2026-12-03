@@ -43,12 +43,29 @@ async function session(page) {
 }
 
 async function run() {
-  assert.ok(['before', 'after'].includes(phase), 'Укажите фазу before или after');
+  assert.ok(['before', 'after', 'seed'].includes(phase), 'Укажите фазу before, after или seed');
   if (phase === 'before') assert.ok(process.env.TEST_PASSWORD, 'Нужен TEST_PASSWORD');
   const browser = await chromium.launch({ executablePath: '/usr/bin/chromium' });
   const fresh = lang => browser.newPage({ locale: lang === 'en' ? 'ru-RU' : 'en-US',
     timezoneId: 'Asia/Vladivostok', ignoreHTTPSErrors: true });
   try {
+    if (phase === 'seed') {
+      for (const lang of ['ru', 'en']) {
+        const page = await fresh(lang);
+        const url = `/?lang=${lang}&city=${encodeURIComponent('Казань')}&sort=start`;
+        await open(page, url, lang);
+        assert.equal(await page.locator('[name=city]').inputValue(), 'Казань');
+        const links = page.locator('.catalog h2 a');
+        assert.equal(await links.count(), 1);
+        assert.equal(new URL(await links.first().getAttribute('href'), base).pathname, '/events/print-studio');
+        await links.first().click();
+        await page.getByRole('heading', { level: 1 }).filter({hasText: originals[0].title}).waitFor();
+        assert.equal(await page.locator('html').getAttribute('lang'), lang);
+        await page.close();
+      }
+      console.log('Исходные данные Битрикса: русская и английская подборки, карточка и язык проверены.');
+      return;
+    }
     for (const lang of ['ru', 'en']) {
       const page = await fresh(lang);
       const path = `/?lang=${lang}`;

@@ -18,22 +18,33 @@ const { chromium } = require('/opt/node_modules/playwright-core');
       if (view === 'карточка') await page.waitForURL(target);
       const heading = page.getByRole('heading', { level: 1 });
       await heading.waitFor();
+      if (view === 'каталог') await page.locator('details > summary').click();
       const snapshot = await page.locator('main').ariaSnapshot();
       assert(snapshot.includes(view === 'каталог' ? 'searchbox' : title));
       const metrics = await page.evaluate(() => {
         const fg = getComputedStyle(document.querySelector('main h1')).color;
-        const bg = getComputedStyle(document.body).backgroundColor;
+        const backdrop = el => {
+          for (; el; el = el.parentElement) {
+            const color = getComputedStyle(el).backgroundColor;
+            if (color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent') return color;
+          }
+          return 'rgb(255,255,255)';
+        };
         const link = getComputedStyle(document.querySelector('main a')).color;
         const lum = rgb => rgb.match(/\d+/g).slice(0, 3).map(n => n / 255)
           .map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)
           .reduce((sum, x, i) => sum + x * [.2126, .7152, .0722][i], 0);
-        const contrast = color => ((lum(bg) + .05) / (lum(color) + .05)).toFixed(2);
+        const contrast = (color, el) => {
+          const a = lum(color), b = lum(backdrop(el));
+          return ((Math.max(a,b)+.05)/(Math.min(a,b)+.05)).toFixed(2);
+        };
         return { width: innerWidth, scroll: document.documentElement.scrollWidth,
-          headingContrast: contrast(fg), linkContrast: contrast(link),
+          headingContrast: contrast(fg, document.querySelector('main h1')), linkContrast: contrast(link, document.querySelector('main a')),
           domMs: Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd) };
       });
       assert.equal(metrics.width, 320);
       assert.equal(metrics.scroll, metrics.width);
+      assert(Number(metrics.headingContrast) >= 3 && Number(metrics.linkContrast) >= 4.5);
       await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
       const large = await page.evaluate(() => document.documentElement.scrollWidth);
       console.log(JSON.stringify({ view, ...metrics, widthAtDoubleText: large }));

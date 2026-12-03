@@ -1,5 +1,7 @@
 import Head from "next/head";
 import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 export function Login({ apiOrigin, returnPath }: { apiOrigin: string | null; returnPath: string }) {
   const [pending, setPending] = useState(false);
@@ -26,13 +28,32 @@ export function Login({ apiOrigin, returnPath }: { apiOrigin: string | null; ret
     }
     setPending(false);
   }
-  return <main><Head><title>Вход | EventHub</title></Head>
-    <a href={returnPath}>Назад</a><h1>Вход</h1>
-    {apiOrigin ? <form className="login-form" method="post" onSubmit={submit}>
-      <label>Email<input type="email" name="email" autoComplete="username" required /></label>
-      <label>Пароль<input type="password" name="password" autoComplete="current-password" required /></label>
-      <button disabled={pending} type="submit">{pending ? "Входим…" : "Войти"}</button>
-      {error && <p role="alert">{error}</p>}
-    </form> : <p role="alert">Вход временно недоступен.</p>}
-  </main>;
+  const message = apiOrigin ? error : "Вход временно недоступен.";
+  return (
+    <main>
+      <Head><title>Вход | EventHub</title></Head>
+      <div className="mx-auto max-w-sm">
+        <a href={returnPath} className="inline-flex min-h-11 items-center underline">Назад</a>
+        <h1>Вход</h1>
+        {apiOrigin && (
+          <form className="grid gap-5" method="post" onSubmit={submit}>
+            <label className="grid gap-2">
+              <span className="text-sm font-semibold">Email</span>
+              <Input type="email" name="email" autoComplete="username" required />
+            </label>
+            <label className="grid gap-2">
+              <span className="text-sm font-semibold">Пароль</span>
+              <Input type="password" name="password" autoComplete="current-password" required />
+            </label>
+            <Button disabled={pending} type="submit">{pending ? "Входим…" : "Войти"}</Button>
+          </form>
+        )}
+        {message && (
+          <div role="alert" className="mt-4 border-s-2 border-destructive bg-card px-4 py-3 text-destructive">
+            {message}
+          </div>
+        )}
+      </div>
+    </main>
+  );
 }

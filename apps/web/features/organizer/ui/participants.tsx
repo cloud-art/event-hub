@@ -1,4 +1,6 @@
+import { FileDown } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { organizerApi, type ExportJob, type Participant } from "../api/organizer-events";
 import { ParticipantsView } from "./participants-view";
 
@@ -72,11 +74,14 @@ export function Participants({ origin, id, cancelled, onError }: {
   return <>
     <ParticipantsView rows={rows} hasMore={hasMore} loading={loading}
       loadMore={() => { setLoading(true); setOffset(offset + 100); }} />
-    {job?.state === "queued" && <p role="status">Готовим файл…</p>}
-    {job?.state === "ready" && <p role="status">Файл готов.</p>}
-    {job?.state === "failed" && <p role="alert">Не удалось подготовить файл.</p>}
-    <p><button className="account-action" disabled={busy || job?.state === "queued" || loading} onClick={exportFile}>
-      {job?.state === "ready" ? "Скачать CSV" : "Подготовить CSV"}
-    </button></p>
+    <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
+      {job?.state === "queued" && <p role="status">Готовим файл…</p>}
+      {job?.state === "ready" && <p role="status">Файл готов.</p>}
+      {job?.state === "failed" && <p role="alert" className="text-destructive">Не удалось подготовить файл.</p>}
+      <Button variant="outline" disabled={busy || job?.state === "queued" || loading} onClick={exportFile}>
+        <FileDown aria-hidden="true" className="size-4 shrink-0" />
+        {job?.state === "ready" ? "Скачать CSV" : "Подготовить CSV"}
+      </Button>
+    </div>
   </>;
 }

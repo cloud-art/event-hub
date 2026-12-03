@@ -2,6 +2,7 @@ import Head from "next/head";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { EventItem } from "../../../app/events";
+import { Button } from "@/components/ui/button";
 
 const paymentLabels = {
   checking: "Проверяем оплату", refunding: "Возврат в процессе", refunded: "Оплата возвращена",
@@ -31,8 +32,8 @@ function Times({ event }: { event: Summary }) {
   const format = (timeZone: string) => new Intl.DateTimeFormat("ru-RU", {
     timeZone, dateStyle: "long", timeStyle: "short",
   }).format(new Date(event.startsAt));
-  return <div><time dateTime={event.startsAt}>{format(zone)} ({event.format === "online" ? "Москва" : event.city})</time>
-    {zone !== local && <p>Ваше время: {format(local)} ({local})</p>}</div>;
+  return <div className="text-foreground"><time className="font-[650]" dateTime={event.startsAt}>{format(zone)} ({event.format === "online" ? "Москва" : event.city})</time>
+    {zone !== local && <p className="text-[.9375rem] text-muted-foreground">Ваше время: {format(local)} ({local})</p>}</div>;
 }
 
 export function AccountEvents({ origin, id }: { origin: string | null; id: string | null }) {
@@ -127,31 +128,40 @@ export function AccountEvents({ origin, id }: { origin: string | null; id: strin
     } catch { setLeaving(false); window.alert("Не удалось выйти. Попробуйте ещё раз."); }
   }
   const detail = typeof view === "object" && "detail" in view ? view.detail : null;
-  return <main><Head><title>Мои мероприятия | EventHub</title><meta name="robots" content="noindex" /></Head>
-    {id && <Link href="/me/events">Мои мероприятия</Link>}
-    <h1>{detail?.title ?? (id ? "Мероприятие" : "Мои мероприятия")}</h1>
+  return <main className={id ? "max-w-4xl [@media(max-width:40rem)]:mt-8" : "max-w-4xl [&>[role=status]]:m-0 [&>[role=status]]:py-5 [&>[role=status]]:text-muted-foreground [&>[role=alert]]:m-0 [&>[role=alert]]:py-5 [&>[role=alert]]:text-destructive"}><Head><title>Мои мероприятия | EventHub</title><meta name="robots" content="noindex" /></Head>
+    {id && <Link className="mb-3 inline-block text-[.9375rem]" href="/me/events">Мои мероприятия</Link>}
+    <h1 className={`border-b-2 border-foreground pb-4 [font-family:Georgia,serif] ${id ? "mb-6 text-balance" : "mb-0"}`}>{detail?.title ?? (id ? "Мероприятие" : "Мои мероприятия")}</h1>
     {view === "loading" && <p role="status">Загрузка…</p>}
     {view === "login" && <Link href={{ pathname: "/login", query: { returnTo: path } }}>Войти</Link>}
-    {view === "error" && <><p role="alert">Не удалось загрузить данные.</p><button className="account-action" onClick={() => setAttempt(attempt + 1)}>Повторить</button></>}
+    {view === "error" && <><p role="alert">Не удалось загрузить данные.</p>
+      <Button type="button" variant="outline" onClick={() => setAttempt(attempt + 1)}>Повторить</Button></>}
     {notice && view !== "login" && <p role="status">{notice}</p>}
     {view === "missing" && !notice && <p>Мероприятие недоступно.</p>}
-    {typeof view === "object" && "events" in view && (view.events.length === 0 ? <p>У вас пока нет мероприятий.</p> :
-      <ul className="catalog">{view.events.map(event => <li key={event.id}><Times event={event} />
-        <h2><Link href={`/me/events/${encodeURIComponent(event.id)}`}>{event.title}</Link></h2><PaymentStates payments={event.payments} /></li>)}</ul>)}
-    {detail && <><Times event={detail} /><p>{detail.city} · {detail.venue}</p><p>{detail.description}</p>
-      {detail.streamUrl && <p><a href={detail.streamUrl} referrerPolicy="no-referrer">Перейти к трансляции</a></p>}
-      <PaymentStates payments={detail.payments} />
-      {detail.registrations.length > 0 && <h2>Записи на мероприятие</h2>}
-      <ul>{detail.registrations.map(row => <li key={row.id}><span>{row.email}</span>{" "}
+    {typeof view === "object" && "events" in view && (view.events.length === 0 ? <p className="m-0 py-5 text-muted-foreground">У вас пока нет мероприятий.</p> :
+      <ul className="mx-0 mt-0 mb-4 list-none p-0">{view.events.map(event => <li key={event.id} className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-x-8 gap-y-4 border-b border-border py-5 [@media(max-width:40rem)]:grid-cols-1 [@media(max-width:40rem)]:gap-3 [&_p]:mx-0 [&_p]:mt-1 [&_p]:mb-0 [&>[aria-live]]:border-s-2 [&>[aria-live]]:border-border [&>[aria-live]]:ps-3.5 [&>[aria-live]]:text-[.9375rem]">
+        <div className="[&>div]:text-[.9375rem] [&>div]:text-muted-foreground">
+          <h2 className="mx-0 mt-0 mb-[.4rem] [font-family:Georgia,serif]"><Link className="text-primary underline decoration-1 hover:text-primary-hover" href={`/me/events/${encodeURIComponent(event.id)}`}>{event.title}</Link></h2>
+          <Times event={event} />
+        </div>
+        <PaymentStates payments={event.payments} />
+      </li>)}</ul>)}
+    {detail && <div className="max-w-3xl [@media(max-width:40rem)]:max-w-none"><section className="border-t-2 border-primary pt-4">
+      <Times event={detail} /><p className="text-muted-foreground">{detail.city} · {detail.venue}</p><p>{detail.description}</p>
+      {detail.streamUrl && <p className="mt-4"><a className="inline-flex min-h-11 items-center font-[650]" href={detail.streamUrl} referrerPolicy="no-referrer">Перейти к трансляции</a></p>}
+      <div className="mt-6 border-y border-border py-3 empty:hidden [&_p]:m-0 [&_p]:font-[650] [&_ul]:mx-0 [&_ul]:mt-1 [&_ul]:mb-0"><PaymentStates payments={detail.payments} /></div>
+    </section>
+      {detail.registrations.length > 0 && <h2 className="mt-8">Записи на мероприятие</h2>}
+      <ul className="list-none p-0">{detail.registrations.map(row => <li className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3.5" key={row.id}><span>{row.email}</span>
+        <div className="flex flex-wrap gap-2">
         {selected === row.id ? <>
-          <button type="button" className="account-action" disabled={sending} onClick={() => cancel(row.id)}>
-            {sending ? "Отменяем…" : "Подтвердить отмену"}</button>{" · "}
-          <button type="button" className="account-action" disabled={sending} onClick={() => setSelected(null)}>Оставить запись</button>
-        </> : <button type="button" className="account-action" disabled={sending}
-          onClick={() => { setSelected(row.id); setNotice(""); }}>Отменить запись</button>}
+          <Button type="button" variant="destructive" disabled={sending} onClick={() => cancel(row.id)}>
+            {sending ? "Отменяем…" : "Подтвердить отмену"}</Button>
+          <Button type="button" variant="outline" disabled={sending} onClick={() => setSelected(null)}>Оставить запись</Button>
+        </> : <Button type="button" variant="outline" disabled={sending}
+          onClick={() => { setSelected(row.id); setNotice(""); }}>Отменить запись</Button>}</div>
       </li>)}</ul>
-      {detail.program.length > 0 && <><h2>Программа</h2><ol>{detail.program.map((line, i) => <li key={i}>{line}</li>)}</ol></>}
-      {detail.speakers.length > 0 && <><h2>Спикеры</h2><ul>{detail.speakers.map((name, i) => <li key={i}>{name}</li>)}</ul></>}</>}
-    {typeof view === "object" && <button className="account-action" disabled={sending} onClick={logout}>Выйти</button>}
+      {detail.program.length > 0 && <section className="mt-8 border-t border-border pt-1"><h2 className="mt-4">Программа</h2><ol>{detail.program.map((line, i) => <li className="wrap-anywhere py-[.35rem]" key={i}>{line}</li>)}</ol></section>}
+      {detail.speakers.length > 0 && <section className="mt-8 border-t border-border pt-1"><h2 className="mt-4">Спикеры</h2><ul>{detail.speakers.map((name, i) => <li className="wrap-anywhere py-[.35rem]" key={i}>{name}</li>)}</ul></section>}</div>}
+    {typeof view === "object" && <Button type="button" variant="ghost" disabled={sending} onClick={logout}>Выйти</Button>}
   </main>;
 }

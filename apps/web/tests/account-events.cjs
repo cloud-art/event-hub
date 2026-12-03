@@ -6,15 +6,40 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
 (async () => {
   const web = process.env.WEB_URL, api = process.env.ACCOUNT_API_ORIGIN;
   const event = process.env.ACCOUNT_EVENT_ID, db = process.env.TEST_DB_CONTAINER;
-  assert(web && api && event && db, "Нужны изолированный стенд, мероприятие и тестовая БД");
+  const mailpit = process.env.MAILPIT_URL;
+  assert(web && api && event && (mailpit || db), "Нужны изолированный стенд, мероприятие и Mailpit или тестовая БД");
+  const args = ["--no-proxy-server"];
+  if (!mailpit) args.unshift(`--host-resolver-rules=MAP ${new URL(web).hostname} 127.0.0.1, MAP ${new URL(api).hostname} 127.0.0.1`);
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
-    args: [`--host-resolver-rules=MAP ${new URL(web).hostname} 127.0.0.1, MAP ${new URL(api).hostname} 127.0.0.1`, "--no-proxy-server"] });
+    args });
   try {
     const context = await browser.newContext({ ignoreHTTPSErrors: true, timezoneId: "Asia/Novosibirsk", viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
     const password = randomUUID();
     const email = () => `${randomUUID()}@example.invalid`;
     const owner = email(), colleague = email(), other = email();
+    const tokenFromMail = async address => {
+      const search = new URL("/api/v1/search", mailpit);
+      search.searchParams.set("query", `to:${address}`);
+      const deadline = AbortSignal.timeout(120000);
+      const read = async url => {
+        const response = await fetch(url, { signal: deadline });
+        assert.equal(response.status, 200, "Не удалось прочитать почту в Mailpit");
+        return response.json();
+      };
+      const prefix = new URL("/confirm-email", api).href + "#";
+      while (!deadline.aborted) {
+        const { messages } = await read(search);
+        for (const message of messages) {
+          if (!message.To.some(to => to.Address === address)) continue;
+          const { Text } = await read(new URL(`/api/v1/message/${encodeURIComponent(message.ID)}`, mailpit));
+          const token = Text.split(prefix)[1]?.match(/^([0-9a-f]{64})\b/)?.[1];
+          if (token) return token;
+        }
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
+      throw new Error(`Mailpit: не получено письмо подтверждения для ${address}`);
+    };
     const confirmAccount = async address => {
       const setup = await context.newPage();
       try {
@@ -23,8 +48,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
         })).status, [path, body]);
         assert.equal(await post("accounts", { email: address, password }), 202);
-        // Вместо доставки письма читаем только токен созданного нами тестового аккаунта.
-        const token = execFileSync("docker", ["exec", db, "psql", "-U", "postgres", "-Atc",
+        const token = mailpit ? await tokenFromMail(address) : execFileSync("docker", ["exec", db, "psql", "-U", "postgres", "-Atc",
           `SELECT pending_token FROM accounts WHERE email='${address}'`], { encoding: "utf8", timeout: 5000 }).trim();
         assert.equal(await post("accounts/confirm-email", { token }), 204);
       } finally { await setup.close(); }

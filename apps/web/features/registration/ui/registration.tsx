@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { PublicLang } from "../../../app/events";
 import { registrationCopy } from "./registration-copy";
 
@@ -75,20 +78,20 @@ export function Registration({ endpoint, returnTo, accountPath, lang }: { endpoi
   }
   if (!access) return null;
   if (access === "guest") return <Link href={{ pathname: "/login", query: { returnTo } }}>{text.signIn}</Link>;
-  if (confirmed) return <p role="status">{text.confirmed} {rows.length}.</p>;
-  return <form className="registration" onSubmit={submit}>
-    <h2>{access.price === null ? text.free : text.paid}</h2>
-    {rows.map((row, i) => <fieldset key={row.id} disabled={pending}><legend>{text.participant} {i + 1}</legend>
-      <label>{text.name}<input required name={`name-${row.id}`} value={row.name} onChange={e => edit(row.id, { name: e.target.value })} /></label>
-      <label>Email<input required type="email" name={`email-${row.id}`} value={row.email} onChange={e => edit(row.id, { email: e.target.value })} /></label>
-      {access.format === "hybrid" && <label>{text.format}<select value={row.mode} onChange={e => edit(row.id, { mode: e.target.value as Row["mode"] })}>
-        <option value="hall">{text.hall}</option><option value="online">{text.online}</option></select></label>}
-      {rows.length > 1 && <button type="button" aria-label={`${text.removeParticipant} ${i + 1}`} onClick={() => { setRows(rows.filter(r => r.id !== row.id)); setError(""); }}>{text.remove}</button>}
+  if (confirmed) return <p className="rounded-lg bg-success p-3 font-semibold text-success-foreground" role="status">{text.confirmed} {rows.length}.</p>;
+  return <form className="my-6 grid min-w-0 gap-4" onSubmit={submit}>
+    <h2 className="font-serif">{access.price === null ? text.free : text.paid}</h2>
+    {rows.map((row, i) => <fieldset className="grid min-w-0 gap-3 border-t border-border pt-3 [&_label]:grid [&_label]:gap-1 [&_label]:text-sm [&_label]:font-semibold" key={row.id} disabled={pending}><legend className="pe-2 font-semibold">{text.participant} {i + 1}</legend>
+      <label>{text.name}<Input required name={`name-${row.id}`} value={row.name} onChange={e => edit(row.id, { name: e.target.value })} /></label>
+      <label>Email<Input required type="email" name={`email-${row.id}`} value={row.email} onChange={e => edit(row.id, { email: e.target.value })} /></label>
+      {access.format === "hybrid" && <label>{text.format}<NativeSelect value={row.mode} onChange={e => edit(row.id, { mode: e.target.value as Row["mode"] })}>
+        <option value="hall">{text.hall}</option><option value="online">{text.online}</option></NativeSelect></label>}
+      {rows.length > 1 && <Button className="justify-self-start" variant="ghost" type="button" aria-label={`${text.removeParticipant} ${i + 1}`} onClick={() => { setRows(rows.filter(r => r.id !== row.id)); setError(""); }}>{text.remove}</Button>}
     </fieldset>)}
-    {access.price !== null && <p aria-live="polite">{text.total}: {(Number(access.price.replace(".", "")) * rows.length / 100)
+    {access.price !== null && <p className="border-t border-border pt-3 text-lg font-semibold tabular-nums" aria-live="polite">{text.total}: {(Number(access.price.replace(".", "")) * rows.length / 100)
       .toLocaleString(lang === "en" ? "en-GB" : "ru-RU", { style: "currency", currency: "RUB" })}</p>}
-    <div><button type="button" disabled={pending || rows.length >= 10} onClick={() => setRows([...rows, emptyRow(nextId.current++)])}>{text.add}</button>
-      <button type="submit" disabled={pending}>{pending ? text.sending : access.price === null ? text.confirm : text.pay}</button></div>
-    {error && <p role="alert">{error}</p>}
+    <div className="flex flex-wrap gap-2"><Button variant="outline" type="button" disabled={pending || rows.length >= 10} onClick={() => setRows([...rows, emptyRow(nextId.current++)])}>{text.add}</Button>
+      <Button type="submit" disabled={pending}>{pending ? text.sending : access.price === null ? text.confirm : text.pay}</Button></div>
+    {error && <p className="border-s-2 border-destructive ps-3 text-destructive" role="alert">{error}</p>}
   </form>;
 }
