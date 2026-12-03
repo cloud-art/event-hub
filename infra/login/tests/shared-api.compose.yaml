@@ -1,0 +1,14 @@
+services:
+  api:
+    ports: !reset []
+  web:
+    ports: !reset []
+  browser:
+    entrypoint: [node, /tests/shared-api.cjs]
+    volumes:
+      - ./apps/web/tests/shared-api.cjs:/tests/shared-api.cjs:ro
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/local-ca.crt
+  db:
+    volumes: !override []
+    tmpfs: [/var/lib/postgresql/data]

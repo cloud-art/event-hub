@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+: "${BITRIX_CONTENT_NETWORK:?Укажите сеть работающего экспорта Битрикса}"
+test -r .local-login/tls/ca.crt
+export ACCOUNT_WEB_ORIGIN=https://web.eventhub.test ACCOUNT_API_ORIGIN=https://api.eventhub.test
+project="eh-shared-$(cat /proc/sys/kernel/random/uuid)"
+compose() {
+    docker compose -p "$project" -f compose.yaml -f compose.bitrix-catalog.yaml \
+        -f infra/login/compose.yaml -f infra/login/tests/shared-api.compose.yaml "$@"
+}
+trap 'compose --profile tools down -v --rmi local --remove-orphans' EXIT
+for service in api web browser; do compose build "$service"; done
+compose up -d --wait db
+compose run --rm --no-deps init
+compose run --rm --no-deps sync php bin/sync.php
+compose up -d api web proxy
+# Реквизиты существуют только в канале между двумя процессами.
+compose exec -T -e SHARED_API_FIXTURE=isolated api php < apps/api/tests/shared-api-fixture.php |
+    compose run --rm -T --no-deps browser
