@@ -19,12 +19,14 @@ services:
       - |
         cp /app/package.json /app/postcss.config.mjs /app/tsconfig.json .
         ln -sfn /app/node_modules node_modules
+        ln -sfn /app/features features
         exec node_modules/.bin/next dev --webpack --hostname 0.0.0.0
   browser:
     build: ../../../../infra/login/browser
     entrypoint: [node, /tests/check.cjs]
     volumes:
       - ./check.cjs:/tests/check.cjs:ro
+      - ./theme.cjs:/tests/theme.cjs:ro
 networks:
   catalog:
     external: true

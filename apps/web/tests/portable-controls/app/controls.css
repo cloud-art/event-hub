@@ -4,3 +4,4 @@
 @import "../components/ui/theme.css";
 @source "../components/ui/button.tsx";
 @source "../components/ui/input.tsx";
+@source "../features/event-poster/ui/event-posters.tsx";

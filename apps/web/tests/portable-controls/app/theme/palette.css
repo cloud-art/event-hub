@@ -1,0 +1,23 @@
+.theme-sample {
+  color: var(--foreground);
+  background: var(--background);
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  max-width: 32rem;
+}
+
+.theme-sample[data-eventhub-theme="dark"] {
+  --background: #15181b;
+  --foreground: #f3f5f7;
+  --primary: #ffc0cf;
+  --primary-foreground: #33101a;
+  --primary-hover: #ffdfeb;
+  --card: #262b30;
+  --input: #aab4bf;
+  --muted: #343a40;
+  --muted-foreground: #c8d0d5;
+  --border: #79838e;
+  --destructive: #ffa092;
+  --ring: #72dcff;
+}
