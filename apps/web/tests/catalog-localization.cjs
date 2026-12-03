@@ -3,7 +3,7 @@ const { chromium } = require('/opt/node_modules/playwright-core');
 const originals = require('../../../infra/source/events.json');
 
 const phase = process.argv[2];
-const base = 'https://web.eventhub.test';
+const base = process.env.WEB_URL || 'https://web.eventhub.test';
 const ids = ['print-studio', 'city-archive'];
 const translated = ['Print Studio Workshop', 'City Archive Live'];
 const starts = ['2027-03-20T14:00:00+07:00', '2027-03-27T16:00:00+05:00'];

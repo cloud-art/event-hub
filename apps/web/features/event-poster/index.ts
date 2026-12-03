@@ -1,1 +1,1 @@
-export { EventPosters, PosterMessage } from "./ui/event-posters";
+export { EventCard, EventPosters, PosterMessage } from "./ui/event-posters";
