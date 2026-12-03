@@ -1,5 +1,8 @@
-import { Head, Html, Main, NextScript } from "next/document";
+import Document, { Head, Html, Main, NextScript } from "next/document";
 
-export default function Document() {
-  return <Html lang="ru"><Head /><body><Main /><NextScript /></body></Html>;
+export default class PagesDocument extends Document {
+  render() {
+    const lang = this.props.__NEXT_DATA__.props.pageProps?.lang === "en" ? "en" : "ru";
+    return <Html lang={lang}><Head /><body><Main /><NextScript /></body></Html>;
+  }
 }

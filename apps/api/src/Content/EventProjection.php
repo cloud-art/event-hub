@@ -2,6 +2,8 @@
 
 namespace App\Content;
 
+use App\Seats\SeatInventory;
+
 final class EventProjection
 {
     private \PDO $db;
@@ -79,18 +81,77 @@ final class EventProjection
         }
     }
 
-    public function published(): array
+    private static function localize(array $event, string $lang): array
     {
-        $rows = $this->db->query("SELECT content FROM events WHERE published ORDER BY (content->>'startsAt')::timestamptz, id");
-        return array_map(fn ($v) => json_decode($v, true, flags: JSON_THROW_ON_ERROR), $rows->fetchAll(\PDO::FETCH_COLUMN));
+        $en = $event['translations']['en'] ?? [];
+        unset($event['translations']);
+        if ($lang !== 'en') return $event;
+
+        $event['filterValues'] = array_intersect_key($event, ['city'=>true, 'theme'=>true]);
+        $event['fallbackFields'] = [];
+        foreach (['title','description','city','venue','theme'] as $field) {
+            if (!isset($event[$field]) || $event[$field] === '') continue;
+            if (isset($en[$field]) && trim($en[$field]) !== '') $event[$field] = $en[$field];
+            else $event['fallbackFields'][] = $field;
+        }
+        foreach (['program','speakers'] as $field) {
+            foreach ($event[$field] ?? [] as $i => $original) {
+                if (isset($en[$field][$i]) && trim($en[$field][$i]) !== '') $event[$field][$i] = $en[$field][$i];
+                else $event['fallbackFields'][] = "$field.$i";
+            }
+        }
+        return $event;
     }
 
-    public function find(string $id): array|string|null
+    public function published(array $filters = [], string $lang = 'ru'): array
+    {
+        $start = "(content->>'startsAt')::timestamptz";
+        $localDate = "($start AT TIME ZONE (content->>'timezone'))::date";
+        $where = ['published', "$start > statement_timestamp()"];
+        $params = [];
+        if (isset($filters['q'])) {
+            $texts = [];
+            foreach (['title','description'] as $field) {
+                $text = "content->>'$field'";
+                if ($lang === 'en') $text = "coalesce(nullif(btrim(content#>>'{translations,en,$field}'), ''), $text)";
+                $texts[] = "strpos(lower($text), lower(?)) > 0";
+            }
+            $where[] = '('.implode(' OR ', $texts).')';
+            array_push($params, $filters['q'], $filters['q']);
+        }
+        if (($filters['city'] ?? null) === 'online') {
+            $where[] = "content->>'format' = 'online'";
+        } elseif (isset($filters['city'])) {
+            $where[] = "content->>'city' = ?";
+            $params[] = $filters['city'];
+        }
+        foreach (['from'=>'>=', 'to'=>'<='] as $key => $comparison) {
+            if (isset($filters[$key])) {
+                $where[] = "$localDate $comparison ?::date";
+                $params[] = $filters[$key];
+            }
+        }
+        if (isset($filters['theme'])) {
+            $where[] = "content->>'theme' = ?";
+            $params[] = $filters['theme'];
+        }
+        if (isset($filters['seats'])) {
+            $where[] = getenv('CONTENT_SOURCE') === 'bitrix'
+                ? "content->>'format' IN ('hybrid','onsite') AND (".SeatInventory::HALL_BALANCE_SQL.') > 0'
+                : 'FALSE';
+        }
+        $rows = $this->db->prepare('SELECT content FROM events WHERE '.implode(' AND ', $where)." ORDER BY $start, id COLLATE \"C\"");
+        $rows->execute($params);
+        return array_map(fn ($v) => self::localize(json_decode($v, true, flags: JSON_THROW_ON_ERROR), $lang), $rows->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    public function find(string $id, string $lang = 'ru'): array|string|null
     {
         $query = $this->db->prepare("SELECT CASE WHEN published THEN content ELSE '\"gone\"'::jsonb END
             FROM events WHERE (published OR withdrawn) AND id = ?");
         $query->execute([$id]);
         $value = $query->fetchColumn();
-        return $value === false ? null : json_decode($value, true, flags: JSON_THROW_ON_ERROR);
+        $event = $value === false ? null : json_decode($value, true, flags: JSON_THROW_ON_ERROR);
+        return is_array($event) ? self::localize($event, $lang) : $event;
     }
 }

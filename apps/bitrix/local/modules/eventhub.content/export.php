@@ -22,11 +22,17 @@ try {
             throw new RuntimeException("Не найден инфоблок: $code");
         }
     }
-    $names = [];
+    $names = $englishNames = [];
     foreach (['venues', 'speakers'] as $code) {
-        $rows = CIBlockElement::GetList([], ['IBLOCK_ID' => $blocks[$code]], false, false, ['ID', 'NAME']);
+        $fields = ['ID', 'IBLOCK_ID', 'NAME'];
+        if (CIBlockProperty::GetList([], ['IBLOCK_ID' => $blocks[$code], 'CODE' => 'NAME_EN'])->Fetch()) {
+            $fields[] = 'PROPERTY_NAME_EN';
+        }
+        $rows = CIBlockElement::GetList([], ['IBLOCK_ID' => $blocks[$code]], false, false, $fields);
         while ($row = $rows->Fetch()) {
             $names[$code][$row['ID']] = $row['NAME'];
+            $en = trim((string) ($row['PROPERTY_NAME_EN_VALUE'] ?? ''));
+            if ($en !== '') $englishNames[$code][$row['ID']] = $en;
         }
     }
 
@@ -36,11 +42,15 @@ try {
     $rows = CIBlockElement::GetList(['ID' => 'ASC'], ['IBLOCK_ID' => $blocks['events']], false, false,
         ['ID', 'XML_ID', 'NAME', 'ACTIVE', 'DETAIL_TEXT']);
     while ($row = $rows->Fetch()) {
-        $values = [];
+        $values = $programEn = [];
         $props = CIBlockElement::GetProperty($blocks['events'], $row['ID'], ['sort' => 'asc', 'value_id' => 'asc']);
         while ($prop = $props->Fetch()) {
             if ($prop['VALUE'] !== null && $prop['VALUE'] !== '') {
                 $values[$prop['CODE']][] = $prop['VALUE'];
+                if ($prop['CODE'] === 'PROGRAM') {
+                    $text = trim((string) ($prop['DESCRIPTION'] ?? ''));
+                    $programEn[] = $text === '' ? null : $text;
+                }
             }
         }
         $capacity = $values['HALL_CAPACITY'][0] ?? null;
@@ -55,10 +65,22 @@ try {
             }
             $opens = $local->format(DateTimeInterface::ATOM);
         }
+        $en = [];
+        foreach (['title'=>'TITLE_EN', 'description'=>'DESCRIPTION_EN', 'city'=>'CITY_EN', 'theme'=>'THEME_EN'] as $key => $code) {
+            $text = trim((string) ($values[$code][0] ?? ''));
+            if ($text !== '' && ($key !== 'theme' || isset($values['THEME'][0]))) $en[$key] = $text;
+        }
+        $venueEn = $englishNames['venues'][$values['VENUE'][0] ?? ''] ?? null;
+        if ($venueEn !== null) $en['venue'] = $venueEn;
+        $speakersEn = array_map(fn ($id) => $englishNames['speakers'][$id] ?? null, $values['SPEAKERS'] ?? []);
+        foreach (['program'=>$programEn, 'speakers'=>$speakersEn] as $key => $items) {
+            if (array_filter($items, fn ($v) => $v !== null)) $en[$key] = $items;
+        }
         $events[] = [
             ...($hasOrganizer ? ['organizerId' => $values['ORGANIZER_ID'][0] ?? null, 'assignmentVersion' => $snapshot] : []),
             'id' => $row['XML_ID'], 'published' => $row['ACTIVE'] === 'Y', 'title' => $row['NAME'],
             'city' => $values['CITY'][0] ?? null, 'startsAt' => $values['STARTS_AT'][0] ?? null,
+            ...(!isset($values['THEME'][0]) ? [] : ['theme' => $values['THEME'][0]]),
             'timezone' => $values['TIMEZONE'][0] ?? null, 'description' => $row['DETAIL_TEXT'],
             'venue' => $names['venues'][$values['VENUE'][0] ?? ''] ?? null,
             'program' => $values['PROGRAM'] ?? [],
@@ -71,6 +93,7 @@ try {
                 default => throw new RuntimeException('Неизвестный формат мероприятия.'),
             },
             'speakers' => array_map(fn ($id) => $names['speakers'][$id] ?? null, $values['SPEAKERS'] ?? []),
+            ...($en ? ['translations' => ['en' => $en]] : []),
         ];
     }
     echo json_encode($events, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), "\n";

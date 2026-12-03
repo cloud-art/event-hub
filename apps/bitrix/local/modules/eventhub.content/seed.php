@@ -34,23 +34,34 @@ foreach (['venues' => 'Площадки', 'speakers' => 'Спикеры', 'event
     }
 }
 
-foreach ([
+$properties = ['events' => [
     'ORGANIZER_ID' => ['Организатор: ID аккаунта EventHub'],
-    'CITY' => ['Город'], 'STARTS_AT' => ['Начало с часовым смещением'],
+    'CITY' => ['Город'], 'THEME' => ['Тема'], 'STARTS_AT' => ['Начало с часовым смещением'],
     'HALL_CAPACITY' => ['Вместимость зала', 'PROPERTY_TYPE' => 'N'],
     'EVENT_FORMAT' => ['Формат: очный, онлайн или гибридный'],
     'PRICE' => ['Цена (0 для бесплатного участия)', 'PROPERTY_TYPE' => 'N'],
     'REGISTRATION_OPENS' => ['Открытие записи в часовом поясе мероприятия (ГГГГ-ММ-ДД ЧЧ:ММ)'],
     'STREAM_URL' => ['Закрытая ссылка на трансляцию'],
-    'TIMEZONE' => ['Часовой пояс'], 'PROGRAM' => ['Программа', 'MULTIPLE' => 'Y'],
+    'TITLE_EN' => ['Название (EN)'], 'DESCRIPTION_EN' => ['Описание (EN)', 'ROW_COUNT' => 5],
+    'CITY_EN' => ['Город (EN)'], 'THEME_EN' => ['Тема (EN)'],
+    'TIMEZONE' => ['Часовой пояс'], 'PROGRAM' => ['Программа', 'MULTIPLE' => 'Y', 'WITH_DESCRIPTION' => 'Y'],
     'VENUE' => ['Площадка', 'PROPERTY_TYPE' => 'E', 'LINK_IBLOCK_ID' => $blocks['venues']],
     'SPEAKERS' => ['Спикеры', 'PROPERTY_TYPE' => 'E', 'MULTIPLE' => 'Y', 'LINK_IBLOCK_ID' => $blocks['speakers']],
-] as $code => $fields) {
-    if (!CIBlockProperty::GetList([], ['IBLOCK_ID' => $blocks['events'], 'CODE' => $code])->Fetch()) {
+], 'venues' => ['NAME_EN' => ['Название (EN)']], 'speakers' => ['NAME_EN' => ['Имя (EN)']]];
+foreach ($properties as $block => $definitions) {
+    foreach ($definitions as $code => $fields) {
+        $existing = CIBlockProperty::GetList([], ['IBLOCK_ID' => $blocks[$block], 'CODE' => $code])->Fetch();
+        $property = new CIBlockProperty();
+        if ($existing) {
+            if ($code === 'PROGRAM' && $existing['WITH_DESCRIPTION'] !== 'Y'
+                && !$property->Update($existing['ID'], ['WITH_DESCRIPTION' => 'Y'])) {
+                throw new RuntimeException($property->LAST_ERROR);
+            }
+            continue;
+        }
         $name = $fields[0];
         unset($fields[0]);
-        $property = new CIBlockProperty();
-        if (!$property->Add($fields + ['IBLOCK_ID' => $blocks['events'], 'CODE' => $code, 'NAME' => $name, 'PROPERTY_TYPE' => 'S'])) {
+        if (!$property->Add($fields + ['IBLOCK_ID' => $blocks[$block], 'CODE' => $code, 'NAME' => $name, 'PROPERTY_TYPE' => 'S'])) {
             throw new RuntimeException($property->LAST_ERROR);
         }
     }
@@ -73,8 +84,8 @@ function ensureElement(int $block, string $id, string $name, array $fields = [])
 $venues = ['Мастерская на набережной' => 'print-workshop', 'Читальный зал' => 'reading-room', 'Мастерская' => 'workshop'];
 $speakers = ['Анна Белова' => 'anna-belova', 'Олег Лапин' => 'oleg-lapin'];
 $participation = [
-    'print-studio' => ['EVENT_FORMAT' => 'гибридный', 'HALL_CAPACITY' => 1, 'PRICE' => '0', 'REGISTRATION_OPENS' => '2027-03-01 09:00'],
-    'city-archive' => ['EVENT_FORMAT' => 'очный'],
+    'print-studio' => ['THEME' => 'Печать', 'EVENT_FORMAT' => 'гибридный', 'HALL_CAPACITY' => 1, 'PRICE' => '0', 'REGISTRATION_OPENS' => '2027-03-01 09:00'],
+    'city-archive' => ['THEME' => 'История', 'EVENT_FORMAT' => 'очный'],
     'draft-session' => ['EVENT_FORMAT' => 'онлайн'],
 ];
 foreach (json_decode(file_get_contents('/dist/events.json'), true, flags: JSON_THROW_ON_ERROR) as $event) {

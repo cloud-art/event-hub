@@ -30,6 +30,9 @@ final class EventBatch
                 || !in_array($row->timezone, \DateTimeZone::listIdentifiers(), true)) {
                 throw new \UnexpectedValueException('Некорректная дата или часовой пояс.');
             }
+            if (isset($row->theme) && (!is_string($row->theme) || trim($row->theme) === '')) {
+                throw new \UnexpectedValueException('Некорректная тема мероприятия.');
+            }
             if (isset($row->hallCapacity) && (!is_int($row->hallCapacity) || $row->hallCapacity < 0)) {
                 throw new \UnexpectedValueException('Некорректная вместимость зала.');
             }
@@ -55,8 +58,32 @@ final class EventBatch
             $events[$row->id] = array_intersect_key((array) $row, array_flip([
                 'organizerId', 'assignmentVersion',
                 'id', 'title', 'city', 'venue', 'description', 'startsAt', 'timezone', 'program', 'speakers', 'published', 'hallCapacity', 'format',
-                'price', 'registrationOpensAt', 'streamUrl',
+                'price', 'registrationOpensAt', 'streamUrl', 'theme',
             ]));
+            if (property_exists($row, 'translations')) {
+                if (!$row->translations instanceof \stdClass || array_keys((array)$row->translations) !== ['en']
+                    || !$row->translations->en instanceof \stdClass) {
+                    throw new \UnexpectedValueException('Ожидался объект translations.en.');
+                }
+                $en = [];
+                foreach ($row->translations->en as $key => $value) {
+                    if (in_array($key, ['program', 'speakers'], true)) {
+                        if (!is_array($value) || count($value) > count($row->$key)
+                            || array_filter($value, fn ($v) => $v !== null && (!is_string($v) || trim($v) === ''))) {
+                            throw new \UnexpectedValueException("Некорректный перевод списка: $key");
+                        }
+                        if (array_filter($value, fn ($v) => $v !== null)) {
+                            $en[$key] = array_pad($value, count($row->$key), null);
+                        }
+                    } elseif (in_array($key, ['title','description','city','venue','theme'], true)
+                        && isset($row->$key) && is_string($value) && trim($value) !== '') {
+                        $en[$key] = $value;
+                    } else {
+                        throw new \UnexpectedValueException("Некорректное поле перевода: $key");
+                    }
+                }
+                if ($en) $events[$row->id]['translations'] = ['en' => $en];
+            }
         }
         return $events;
     }

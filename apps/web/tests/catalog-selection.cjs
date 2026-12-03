@@ -1,0 +1,73 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('/opt/node_modules/playwright-core');
+
+// Сценарий для отдельного Битрикса: между двумя фазами снять print-studio с публикации.
+(async () => {
+  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium' });
+  try {
+    const root = process.env.WEB_URL || 'http://web:3000';
+    const p = await browser.newPage({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Kaliningrad' });
+    const q = p.locator('[name=q]');
+    const ids = page => page.locator('main a[href^="/events/"]').evaluateAll(links =>
+      links.map(a => new URL(a.href).pathname.split('/').pop()));
+    const wait = page => page.locator('form [name=q]').waitFor();
+    const submit = async () => {
+      await Promise.all([p.waitForNavigation(), p.locator('form').getByRole('button', { name: /найти|применить|показать/i }).click()]);
+      await wait(p);
+    };
+    if (process.argv[2] === 'unavailable') {
+      await p.goto(root);
+      await p.getByRole('alert').filter({ hasText: /не удалось/i }).waitFor();
+      assert.deepEqual(await ids(p), []);
+      console.log('Недоступный API: сообщение об ошибке, не пустая подборка.');
+      return;
+    }
+    if (process.argv[2] === 'after') {
+      const url = new URL(process.env.SELECTION_URL);
+      assert.equal(url.origin, new URL(root).origin);
+      await p.goto(url.href);
+      await wait(p);
+      assert.deepEqual(await ids(p), ['city-archive']);
+      assert.equal(await p.locator('[name=from]').inputValue(), '2026-01-01');
+      console.log('После снятия публикации: та же ссылка, только city-archive.');
+      return;
+    }
+    await p.goto(root);
+    await wait(p);
+    await q.fill('встреча');
+    await p.locator('[name=from]').fill('2026-01-01');
+    await submit();
+    const url = p.url();
+    assert.deepEqual(await ids(p), ['print-studio', 'city-archive']);
+    const second = await browser.newPage({ timezoneId: 'Asia/Vladivostok' });
+    await second.goto(url);
+    await wait(second);
+    const fields = page => page.locator('form').first().evaluate(f => [...new FormData(f).entries()]);
+    assert.deepEqual(await fields(second), await fields(p));
+    assert.deepEqual(await ids(second), await ids(p));
+    const filtered = new URL(url);
+    for (const [k,v] of Object.entries({q:'оттиска', city:'Казань', from:'2026-12-06', to:'2026-12-06', theme:'Печать', seats:'1', sort:'start'}))
+      filtered.searchParams.set(k,v);
+    await second.goto(filtered.href);
+    await wait(second);
+    assert.deepEqual(await ids(second), ['print-studio']);
+    assert.equal(await second.locator('[name=seats]').isChecked(), true);
+    await q.fill('архив');
+    await submit();
+    assert.deepEqual(await ids(p), ['city-archive']);
+    await q.fill('нетсовпадений0312');
+    await submit();
+    assert.deepEqual(await ids(p), []);
+    assert.equal(await p.getByRole('alert').count(), 0);
+    await p.goBack();
+    await wait(p);
+    assert.deepEqual(await ids(p), ['city-archive']);
+    const reset = p.getByRole('link', { name: /сбросить/i });
+    await reset.click();
+    await p.waitForURL(new URL('/', root).href);
+    await wait(p);
+    assert.equal(await q.inputValue(), '');
+    assert.deepEqual(await ids(p), ['print-studio', 'city-archive']);
+    console.log(url);
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

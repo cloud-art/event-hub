@@ -6,5 +6,5 @@ RUN npm ci --no-audit --no-fund
 COPY app app
 COPY pages pages
 COPY features features
-COPY postcss.config.mjs tsconfig.json ./
+COPY postcss.config.mjs tsconfig.json proxy.ts ./
 CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0"]
