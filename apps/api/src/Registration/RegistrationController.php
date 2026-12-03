@@ -3,6 +3,7 @@
 namespace App\Registration;
 
 use App\Account\VerifiedSession;
+use GuzzleHttp\Client;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -12,29 +13,42 @@ final class RegistrationController
     {
         $request->attributes->remove('verified_booker_id');
         $request->attributes->remove('registration_allowed');
-        return VerifiedSession::handle($request, 'GET, POST', 'Content-Type, Idempotency-Key, Authorization', function ($db, $account) use ($request, $id) {
+        $paid = $request->attributes->get('_route') === 'event_paid_checkout';
+        return VerifiedSession::handle($request, $paid ? 'POST' : 'GET, POST', 'Content-Type, Idempotency-Key, Authorization', function ($db, $account) use ($request, $id, $paid) {
             $booker = (string) $account['id'];
             $request->attributes->set('verified_booker_id', $booker);
-            $allowed = getenv('CONTENT_SOURCE') === 'bitrix' && (new RegistrationFlags($db))->allowed($booker, $account['email']);
-            $request->attributes->set('registration_allowed', $allowed);
+            $flags = new RegistrationFlags($db);
             if ($request->isMethodSafe()) {
-                if (!$allowed) return new JsonResponse(['available' => false], 403);
-                $terms = $db->prepare("SELECT content->>'format' FROM events WHERE id=?
-                    AND free_registration_open(published, content, statement_timestamp())");
+                if (getenv('CONTENT_SOURCE') !== 'bitrix') return new JsonResponse(['available' => false], 403);
+                $terms = $db->prepare("SELECT content->>'format' AS format,
+                    (content->>'price')::numeric > 0 AS paid,
+                    trunc((content->>'price')::numeric, 2)::text AS price,
+                    paid_hold_open(published, content, statement_timestamp())
+                        AND (content->>'price')::numeric = trunc((content->>'price')::numeric, 2)
+                        AND (content->>'price')::numeric < 1000000000 AS paid_open,
+                    free_registration_open(published, content, statement_timestamp()) AS free_open
+                    FROM events WHERE id=?");
                 $terms->execute([$id]);
-                $format = $terms->fetchColumn();
-                return new JsonResponse(['available' => in_array($format, ['onsite','online','hybrid'], true), 'format' => $format ?: null]);
+                $event = $terms->fetch();
+                $isPaid = (bool) ($event['paid'] ?? false);
+                if (!$flags->allowed($booker, $account['email'], $isPaid)) return new JsonResponse(['available' => false], 403);
+                $format = ($event[$isPaid ? 'paid_open' : 'free_open'] ?? false) ? $event['format'] : null;
+                $available = in_array($format, ['onsite','online','hybrid'], true);
+                return new JsonResponse(['available' => $available, 'format' => $format ?: null]
+                    + ($isPaid && $available ? ['kind'=>'paid', 'price'=>$event['price']] : []));
             }
+            $allowed = getenv('CONTENT_SOURCE') === 'bitrix' && $flags->allowed($booker, $account['email'], $paid);
+            $request->attributes->set('registration_allowed', $allowed);
             if ($allowed && ($wait = (new RegistrationRateLimit($db))->consume($booker)) > 0) {
                 return new JsonResponse(['error' => 'rate_limited'], 429, [
                     'Retry-After' => (string) $wait, 'Access-Control-Expose-Headers' => 'Retry-After',
                 ]);
             }
-            return $this->create($request, $id);
+            return $this->create($request, $id, $paid, $db);
         });
     }
 
-    public function create(Request $request, string $id): JsonResponse
+    public function create(Request $request, string $id, bool $paid = false, ?\PDO $db = null): JsonResponse
     {
         $headers = ['Cache-Control' => 'private, no-store'];
         // Эти атрибуты устанавливает только сервер после проверки сессии и допуска.
@@ -63,7 +77,23 @@ final class RegistrationController
             $rows[] = (array) $row;
         }
         try {
-            $db = new \PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
+            $db ??= new \PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
+            if ($paid) {
+                $origin = (string) getenv('GATEWAY_PUBLIC_ORIGIN');
+                $web = (string) getenv('ACCOUNT_WEB_ORIGIN');
+                $gateway = (string) getenv('GATEWAY_URL');
+                $secret = (string) getenv('GATEWAY_SECRET');
+                if (!preg_match('~^https?://[a-zA-Z0-9.-]+(:[0-9]+)?$~D', $origin)
+                    || !preg_match('~^https://[a-zA-Z0-9.-]+(:[0-9]+)?$~D', $web)
+                    || !preg_match('~^https?://[a-zA-Z0-9.-]+(:[0-9]+)?/?$~D', $gateway) || $secret === '') {
+                    return new JsonResponse(['error'=>'payment_unavailable'], 503, $headers);
+                }
+                $client = new Client(['base_uri'=>$gateway, 'auth'=>[getenv('GATEWAY_SHOP_ID') ?: 'eventhub-shop', $secret]]);
+                $hold = (new PaidHold($db))->reserve($id, $booker, $key, $rows);
+                $url = (new GroupPayment($db, $client))->checkout($id, $hold, $web.'/me/events/'.rawurlencode($id), $origin);
+                return $url === null ? new JsonResponse(['groupId'=>$hold, 'status'=>'checking'], 202, $headers)
+                    : new JsonResponse(['groupId'=>$hold, 'status'=>'awaiting_payment', 'confirmationUrl'=>$url], 200, $headers);
+            }
             $group = (new FreeRegistration($db))->register($id, $booker, $key, $rows);
             return new JsonResponse(['groupId' => $group, 'status' => 'confirmed'], 200, $headers);
         } catch (\InvalidArgumentException) {

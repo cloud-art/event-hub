@@ -53,7 +53,8 @@ try {
     assert(sendRegistration('a', '', 'a@example.invalid')[0] === 400);
     assert(sendRegistration('a', 'invalid', 'bad-email')[0] === 422);
 
-    foreach (['hall', 'online', 'quota'] as $race) {
+    $acceptance = $argv[1] ?? '';
+    foreach (in_array($acceptance, ['mail-ok', 'mail-down'], true) ? ['hall'] : ['hall', 'online', 'quota'] as $race) {
         $mode = $race === 'quota' ? 'online' : $race;
         if ($race === 'quota') {
             $held = array_fill_keys(array_map(fn ($n) => "held$n@example.invalid", range(1, 9)), 'online');
@@ -64,7 +65,7 @@ try {
         $workers = [];
         foreach (['a', 'b'] as $worker) {
             $booker = $race === 'quota' ? 'shared' : $worker;
-            $email = ($race === 'online' ? 'same' : $race.$worker).'@example.invalid';
+            $email = ($acceptance ? $schema : '').($race === 'online' ? 'same' : $race.$worker).'@example.invalid';
             $key = $race.$worker;
             $p = proc_open([PHP_BINARY, '-d', 'zend.assertions=1', __FILE__, 'worker', $booker, $key, $email, $mode],
                 [1 => ['pipe', 'w']], $pipes);
@@ -88,10 +89,39 @@ try {
             if ($reply[0] === 409) assert($reply[1]['error'] === match ($race) {
                 'hall' => 'insufficient', 'online' => 'duplicate', 'quota' => 'group_limit',
             });
-            assert(sendRegistration($booker, $key, $email, $mode) === $reply);
+            $repeat = sendRegistration($booker, $key, $email, $mode);
+            assert($repeat === $reply);
+            if ($acceptance) {
+                echo json_encode(compact('email', 'reply', 'repeat', 'waiting'))."\n";
+                if ($reply[0] === 200) $winner = $email;
+            }
         }
         sort($statuses);
         assert($statuses === [200, 409]);
+    }
+    if ($acceptance) {
+        $delivery = new \App\Registration\ConfirmationDelivery($db, 'smtp://mailpit:1025');
+        if ($acceptance === 'mail-down') {
+            // Закрытый порт отдельного Mailpit: настоящий отказ соединения, без изменения рабочего SMTP.
+            assert((new \App\Registration\ConfirmationDelivery($db, 'smtp://mailpit:1026'))->deliverNext());
+            $failure = $db->query('SELECT attempts,last_error FROM registration_confirmations WHERE sent_at IS NULL')->fetch();
+            assert($failure && $failure['last_error'] !== null && $failure['attempts'] === 1);
+            echo json_encode(['smtp_error'=>$failure['last_error']])."\n";
+            sleep(16);
+        }
+        assert($delivery->deliverNext() && !$delivery->deliverNext());
+        $counts = [];
+        foreach (['registration_groups','registrations','seat_allocations','registration_confirmations'] as $table) {
+            $counts[$table] = $db->query("SELECT count(*) FROM $table")->fetchColumn();
+            assert($counts[$table] === 1);
+        }
+        foreach ($workers as [,,$email]) {
+            $inbox = json_decode(file_get_contents('http://mailpit:8025/api/v1/search?'.http_build_query(['query'=>'to:'.$email])), true, flags: JSON_THROW_ON_ERROR);
+            $counts[$email] = count($inbox['messages']);
+            assert($counts[$email] === (int)($email === $winner));
+        }
+        echo json_encode($counts)."\n";
+        return;
     }
     $lost = ['owner', 'lost', 'lost@example.invalid', 'online'];
     $p = proc_open([PHP_BINARY, '-d', 'zend.assertions=1', __FILE__, 'worker', ...$lost], [1 => ['file', '/dev/null', 'w']], $pipes);

@@ -28,7 +28,7 @@ final class RegistrationFlags
             DO UPDATE SET config=excluded.config')->execute([$body]);
     }
 
-    public function allowed(string $accountId, string $email): bool
+    public function allowed(string $accountId, string $email, bool $paid = false): bool
     {
         $snapshot = $this->db->query('SELECT config FROM registration_flag_snapshot WHERE singleton')->fetchColumn();
         if (!$snapshot) return false;
@@ -37,9 +37,10 @@ final class RegistrationFlags
             ->withFetchingEnabled(false)->withAutomaticRegistrationEnabled(false)->withMetricsEnabled(false)
             ->withCacheHandler(new Psr16Cache(new ArrayAdapter()))->withBootstrap($snapshot)->build();
         $context = new UnleashContext(currentUserId: $accountId);
-        if ($sdk->isEnabled('free-registration-public', $context)) return true;
+        $prefix = $paid ? 'paid-registration-' : 'free-registration-';
+        if ($sdk->isEnabled($prefix.'public', $context)) return true;
         $domains = array_map('trim', explode(',', strtolower((string) getenv('REGISTRATION_EMPLOYEE_DOMAINS'))));
         $domain = strtolower(substr(strrchr($email, '@') ?: '', 1));
-        return $domain !== '' && in_array($domain, $domains, true) && $sdk->isEnabled('free-registration-staff', $context);
+        return $domain !== '' && in_array($domain, $domains, true) && $sdk->isEnabled($prefix.'staff', $context);
     }
 }

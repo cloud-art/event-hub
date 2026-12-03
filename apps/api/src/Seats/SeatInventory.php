@@ -4,6 +4,12 @@ namespace App\Seats;
 
 final class SeatInventory
 {
+    public const HALL_BALANCE_SQL = <<<'SQL'
+        (content->>'hallCapacity')::int - (
+            SELECT count(*) FROM seat_allocations WHERE event_id = events.id AND mode = 'hall'
+            AND (expires_at IS NULL OR expires_at > statement_timestamp() OR payment_unresolved(event_id, allocation_key))
+        )
+        SQL;
     private const PARTICIPANT_KEY = "CASE WHEN position('@' IN participant) > 0 THEN lower(participant COLLATE \"C\") ELSE participant END";
     public function __construct(private \PDO $db) {}
 
@@ -14,14 +20,8 @@ final class SeatInventory
 
     private function readAvailability(string $id, bool $includeUnpublished): array|string|null
     {
-        $query = $this->db->prepare(<<<'SQL'
-            SELECT published, withdrawn, content->>'format' AS format,
-                   (content->>'hallCapacity')::int - (
-                       SELECT count(*) FROM seat_allocations WHERE event_id = events.id AND mode = 'hall'
-                       AND (expires_at IS NULL OR expires_at > statement_timestamp() OR payment_unresolved(event_id, allocation_key))
-                   ) AS balance
-            FROM events WHERE id = ?
-            SQL);
+        $query = $this->db->prepare("SELECT published, withdrawn, content->>'format' AS format, "
+            .self::HALL_BALANCE_SQL.' AS balance FROM events WHERE id = ?');
         $query->execute([$id]);
         $row = $query->fetch(\PDO::FETCH_ASSOC);
         if (!$row || (!$includeUnpublished && !$row['published'])) return ($row['withdrawn'] ?? false) ? 'gone' : null;

@@ -9,17 +9,18 @@ final class PaidHold
     public function __construct(private \PDO $db) {}
 
     /** Зафиксировать попытку ДО вызова шлюза. Повтор не означает разрешение создать новый платёж. */
-    public function beginPayment(string $event, string $hold): bool
+    public function beginPayment(string $event, string $hold, ?string $returnUrl = null): bool
     {
         $this->db->beginTransaction();
         try {
             $this->lockEvent($event);
             $query = $this->db->prepare(<<<'SQL'
                 INSERT INTO paid_payment_attempts(hold_id, request_body)
-                SELECT h.hold_id, json_build_object(
+                SELECT h.hold_id, json_strip_nulls(json_build_object(
                     'amount', json_build_object('value', round(h.unit_price * jsonb_array_length(h.participants), 2)::text, 'currency', 'RUB'),
-                    'metadata', json_build_object('order_id', h.hold_id)
-                )::text FROM paid_hold_requests h WHERE h.event_id=? AND h.hold_id=?
+                    'metadata', json_build_object('order_id', h.hold_id),
+                    'return_url', CAST(? AS text)
+                ))::text FROM paid_hold_requests h WHERE h.event_id=? AND h.hold_id=?
                 AND h.withdrawal_requested_at IS NULL
                 AND h.unit_price = trunc(h.unit_price, 2) AND h.unit_price * jsonb_array_length(h.participants) < 1000000000
                 AND h.expires_at > statement_timestamp() AND jsonb_array_length(h.participants) = (
@@ -27,7 +28,7 @@ final class PaidHold
                     AND a.allocation_key=h.hold_id::text AND a.expires_at=h.expires_at)
                 ON CONFLICT (hold_id) DO NOTHING
                 SQL);
-            $query->execute([$event, $hold]);
+            $query->execute([$returnUrl, $event, $hold]);
             $started = $query->rowCount() === 1;
             $this->db->commit();
             return $started;
@@ -81,10 +82,12 @@ final class PaidHold
                 return $row['hold_id'];
             }
             $terms = $this->db->prepare("SELECT gen_random_uuid() AS id, content->>'price' AS price,
-                paid_hold_open(published, content, statement_timestamp()) AS open,
+                paid_hold_open(published, content, statement_timestamp())
+                    AND (content->>'price')::numeric = trunc((content->>'price')::numeric, 2)
+                    AND (content->>'price')::numeric * ?::integer < 1000000000 AS open,
                 statement_timestamp() AS reserved_at, statement_timestamp() + interval '15 minutes' AS expires_at
                 FROM events WHERE id=?");
-            $terms->execute([$event]);
+            $terms->execute([count($people), $event]);
             $terms = $terms->fetch();
             $this->db->exec('SAVEPOINT allocation');
             $result = $terms['open'] ? (new SeatInventory($this->db))->allocateInTransaction(

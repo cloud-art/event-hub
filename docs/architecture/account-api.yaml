@@ -8,6 +8,95 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /events/{id}/registration-access:
+    get:
+      operationId: registrationAccess
+      summary: Получить доступность оформления для текущего заказчика
+      security: [{ browser: [] }, { access: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Бесплатная запись сохраняет прежний формат; только для открытой платной записи добавляются kind и цена одного места в рублях.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available]
+                properties:
+                  available: { type: boolean }
+                  format: { type: string, nullable: true, enum: [onsite, online, hybrid, null] }
+                  kind: { type: string, enum: [paid] }
+                  price: { type: string, example: '250.55' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Источник запроса или режим выпуска не допускает оформление. }
+  /events/{id}/paid-checkout:
+    post:
+      operationId: createPaidCheckout
+      summary: Забронировать группу и начать один платёж за все места
+      description: >
+        Заказчик определяется по подтверждённой сессии, для браузерной cookie обязателен разрешённый Origin.
+        При потере ответа клиент повторяет прежнее тело с тем же ключом. Цена, адрес возврата и срок
+        брони устанавливаются сервером. Возврат браузера в кабинет не подтверждает оплату.
+      security: [{ browser: [] }, { access: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[!-~]{1,200}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [participants]
+              properties:
+                participants:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [name, email, mode]
+                    properties:
+                      name: { type: string }
+                      email: { type: string, format: email }
+                      mode: { type: string, enum: [hall, online] }
+      responses:
+        '200':
+          description: Страница оплаты группы доступна; участие ещё не подтверждено.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [groupId, status, confirmationUrl]
+                properties:
+                  groupId: { type: string, format: uuid }
+                  status: { type: string, enum: [awaiting_payment] }
+                  confirmationUrl: { type: string, format: uri }
+        '202':
+          description: Проверить состояние группы в кабинете. Не начинать новый платёж.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [groupId, status]
+                properties:
+                  groupId: { type: string, format: uuid }
+                  status: { type: string, enum: [checking] }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Недопустимый источник или закрытый платный выпуск. }
+        '404': { description: Мероприятие не найдено. }
+        '409': { description: Оформление невозможно либо ключ уже использован для другого состава. }
+        '415': { description: Нужен Content-Type application/json. }
+        '422': { description: Неверный состав группы. }
+        '429':
+          description: Превышена частота запросов оформления.
+          headers:
+            Retry-After: { schema: { type: integer, minimum: 1 } }
+        '503': { description: Платёжный шлюз не настроен для оформления. }
   /me/events:
     get:
       operationId: listAccountEvents
@@ -62,20 +151,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/ForbiddenOrigin' }
         '404': { description: Мероприятие отсутствует или недоступно аккаунту. }
-  /me/events/{id}/registrations/{registration}:
-    delete:
-      operationId: cancelRegistration
-      summary: Отмена отдельной записи участником или заказчиком
-      security: [{ browser: [] }, { access: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-        - { name: registration, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '204': { description: Запись отменена или уже была отменена. Ответ не подтверждает возврат денег. }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/ForbiddenOrigin' }
-        '404': { description: Запись отсутствует или недоступна аккаунту. }
-        '409': { description: До начала осталось менее 30 минут. }
   /me/events/{id}/holds/{hold}:
     delete:
       operationId: withdrawUnpaidHold
