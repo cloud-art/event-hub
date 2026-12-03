@@ -1,0 +1,28 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: race
+      POSTGRES_PASSWORD: local-test
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "race"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+  mailpit:
+    image: axllent/mailpit:v1.32.0
+  test:
+    build: ../../apps/api
+    networks: [default, content]
+    environment:
+      CONTENT_SOURCE: bitrix
+      DB_DSN: pgsql:host=db;dbname=race
+      DB_USER: race
+      DB_PASSWORD: local-test
+    depends_on:
+      db: {condition: service_healthy}
+      mailpit: {condition: service_started}
+networks:
+  default: {internal: true}
+  content: {external: true, name: "${BITRIX_CONTENT_NETWORK:?}"}

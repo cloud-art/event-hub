@@ -1,0 +1,86 @@
+#1 [internal] load local bake definitions
+#1 reading from stdin 557B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 553B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/php:8.5-cli-alpine
+#3 ...
+
+#4 [internal] load metadata for docker.io/library/composer:2
+#4 DONE 1.1s
+
+#3 [internal] load metadata for docker.io/library/php:8.5-cli-alpine
+#3 DONE 1.2s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 51B done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 13.29kB done
+#6 DONE 0.0s
+
+#7 [stage-0  1/12] FROM docker.io/library/php:8.5-cli-alpine@sha256:b9d7db51a2b83c41420ba04de0b90e6078d4b6440e5cc480fc4dc51b18e0b6db
+#7 resolve docker.io/library/php:8.5-cli-alpine@sha256:b9d7db51a2b83c41420ba04de0b90e6078d4b6440e5cc480fc4dc51b18e0b6db 0.0s done
+#7 DONE 0.0s
+
+#8 FROM docker.io/library/composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365
+#8 resolve docker.io/library/composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 0.0s done
+#8 DONE 0.0s
+
+#9 [stage-0  9/12] COPY public public
+#9 CACHED
+
+#10 [stage-0  4/12] WORKDIR /app
+#10 CACHED
+
+#11 [stage-0  2/12] RUN apk add --no-cache libpq     && apk add --no-cache --virtual .phpize-deps postgresql-dev autoconf 		dpkg-dev dpkg 		file 		g++ 		gcc 		libc-dev 		make 		pkgconf 		re2c     && docker-php-ext-install pdo_pgsql     && apk del .phpize-deps
+#11 CACHED
+
+#12 [stage-0  3/12] COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+#12 CACHED
+
+#13 [stage-0  6/12] RUN composer install --no-dev --no-interaction --prefer-dist
+#13 CACHED
+
+#14 [stage-0  8/12] COPY src src
+#14 CACHED
+
+#15 [stage-0 10/12] COPY bin bin
+#15 CACHED
+
+#16 [stage-0  7/12] COPY config config
+#16 CACHED
+
+#17 [stage-0  5/12] COPY composer.json composer.lock ./
+#17 CACHED
+
+#18 [stage-0 11/12] COPY migrations migrations
+#18 CACHED
+
+#19 [stage-0 12/12] COPY tests tests
+#19 DONE 0.0s
+
+#20 exporting to image
+#20 exporting layers 0.1s done
+#20 exporting manifest sha256:f9e3036a71d2643c9e01537389e1e424d7f558fa131714034f951403a252ef4a 0.0s done
+#20 exporting config sha256:caf7b00df1aec4371a5b0147de65a7fb2ef3a7ec34b1cd9c26b24aafd0e0b443 0.0s done
+#20 exporting attestation manifest sha256:67828ce9ea2543e602bad6f322cb050418c332ba703190f9967c53c4e1d6778e 0.0s done
+#20 exporting manifest list sha256:3cb16ad505ced8ec8347ecb98e3db2f0e81dd883658253df24c6251ac7efa32e 0.0s done
+#20 naming to docker.io/library/eventhub-last-seat-race-test:latest done
+#20 unpacking to docker.io/library/eventhub-last-seat-race-test:latest 0.0s done
+#20 DONE 0.2s
+
+#21 resolving provenance for metadata file
+#21 DONE 0.0s
+{"email":"reg_api_023f7836d0f5halla@example.invalid","reply":[200,{"groupId":"fc8f6469-2c17-45a9-be2a-bbc64dba89a7","status":"confirmed"}],"repeat":[200,{"groupId":"fc8f6469-2c17-45a9-be2a-bbc64dba89a7","status":"confirmed"}],"waiting":2}
+{"email":"reg_api_023f7836d0f5hallb@example.invalid","reply":[409,{"error":"insufficient"}],"repeat":[409,{"error":"insufficient"}],"waiting":2}
+
+Fatal error: Uncaught AssertionError: assert($inbox['total'] === (int)($email === $winner)) in /app/tests/registration-api.php:121
+Stack trace:
+#0 /app/tests/registration-api.php(121): assert(false, 'assert($inbox['...')
+#1 {main}
+  thrown in /app/tests/registration-api.php on line 121

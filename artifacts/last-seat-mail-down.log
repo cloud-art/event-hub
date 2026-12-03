@@ -1,0 +1,4 @@
+{"email":"reg_api_cd5dfddeb078halla@example.invalid","reply":[200,{"groupId":"1b3c35cf-ccdd-4438-8632-f3992b547a18","status":"confirmed"}],"repeat":[200,{"groupId":"1b3c35cf-ccdd-4438-8632-f3992b547a18","status":"confirmed"}],"waiting":2}
+{"email":"reg_api_cd5dfddeb078hallb@example.invalid","reply":[409,{"error":"insufficient"}],"repeat":[409,{"error":"insufficient"}],"waiting":2}
+{"smtp_error":"curl:7; smtp:0"}
+{"registration_groups":1,"registrations":1,"seat_allocations":1,"registration_confirmations":1,"reg_api_cd5dfddeb078halla@example.invalid":1,"reg_api_cd5dfddeb078hallb@example.invalid":0}

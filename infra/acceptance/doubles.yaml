@@ -1,0 +1,17 @@
+# Подключается после product-test/docker-compose.yml, только в приёмочном клоне.
+services:
+  gateway:
+    image: ${COMPOSE_PROJECT_NAME}-node:local
+    ports: !override ["127.0.0.1:${GATEWAY_PORT:?}:8080"]
+  partner:
+    image: ${COMPOSE_PROJECT_NAME}-node:local
+    ports: !override ["127.0.0.1:${PARTNER_PORT:?}:8080"]
+  mailpit:
+    ports: !override ["127.0.0.1:${MAILPIT_UI_PORT:?}:8025"]
+  toxiproxy:
+    ports: !override ["127.0.0.1:${SMTP_PORT:?}:1025", "127.0.0.1:${TOXIPROXY_API_PORT:?}:8474"]
+  mail-chaos:
+    image: ${COMPOSE_PROJECT_NAME}-node:local
+networks:
+  default:
+    name: ${COMPOSE_PROJECT_NAME}-net

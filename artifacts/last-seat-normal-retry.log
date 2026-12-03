@@ -1,0 +1,78 @@
+#1 [internal] load local bake definitions
+#1 reading from stdin 557B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 553B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/php:8.5-cli-alpine
+#3 DONE 0.5s
+
+#4 [internal] load metadata for docker.io/library/composer:2
+#4 DONE 0.7s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 51B done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 13.30kB done
+#6 DONE 0.0s
+
+#7 [stage-0  1/12] FROM docker.io/library/php:8.5-cli-alpine@sha256:b9d7db51a2b83c41420ba04de0b90e6078d4b6440e5cc480fc4dc51b18e0b6db
+#7 resolve docker.io/library/php:8.5-cli-alpine@sha256:b9d7db51a2b83c41420ba04de0b90e6078d4b6440e5cc480fc4dc51b18e0b6db 0.0s done
+#7 DONE 0.0s
+
+#8 FROM docker.io/library/composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365
+#8 resolve docker.io/library/composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 0.0s done
+#8 DONE 0.0s
+
+#9 [stage-0  2/12] RUN apk add --no-cache libpq     && apk add --no-cache --virtual .phpize-deps postgresql-dev autoconf 		dpkg-dev dpkg 		file 		g++ 		gcc 		libc-dev 		make 		pkgconf 		re2c     && docker-php-ext-install pdo_pgsql     && apk del .phpize-deps
+#9 CACHED
+
+#10 [stage-0  8/12] COPY src src
+#10 CACHED
+
+#11 [stage-0  5/12] COPY composer.json composer.lock ./
+#11 CACHED
+
+#12 [stage-0  3/12] COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+#12 CACHED
+
+#13 [stage-0 10/12] COPY bin bin
+#13 CACHED
+
+#14 [stage-0  7/12] COPY config config
+#14 CACHED
+
+#15 [stage-0  9/12] COPY public public
+#15 CACHED
+
+#16 [stage-0  6/12] RUN composer install --no-dev --no-interaction --prefer-dist
+#16 CACHED
+
+#17 [stage-0  4/12] WORKDIR /app
+#17 CACHED
+
+#18 [stage-0 11/12] COPY migrations migrations
+#18 CACHED
+
+#19 [stage-0 12/12] COPY tests tests
+#19 DONE 0.0s
+
+#20 exporting to image
+#20 exporting layers 0.1s done
+#20 exporting manifest sha256:e6ceb2ca0d4cea9c1dce1336fbb92de8ee1d4eaad3d7e3e0512c8af3e15f0849 0.0s done
+#20 exporting config sha256:0096886567001d6876baf3713cd5afb3147c62f1e5b675872984df8c5c4024eb 0.0s done
+#20 exporting attestation manifest sha256:5d5f5c354b32c7e112d9e20c7e8e696b71c12a03a32a38ba0d017c0a50e0a4f0 0.0s done
+#20 exporting manifest list sha256:e32c4a232bc44f60810e6196ccf9e6de6eb81425ce8ebc5f348e5e92e158f492 0.0s done
+#20 naming to docker.io/library/eventhub-last-seat-race-test:latest done
+#20 unpacking to docker.io/library/eventhub-last-seat-race-test:latest 0.0s done
+#20 DONE 0.2s
+
+#21 resolving provenance for metadata file
+#21 DONE 0.0s
+{"email":"reg_api_10ab584bb92bhalla@example.invalid","reply":[200,{"groupId":"ba0966e7-362a-4b57-bd7a-aeeaf56ce99a","status":"confirmed"}],"repeat":[200,{"groupId":"ba0966e7-362a-4b57-bd7a-aeeaf56ce99a","status":"confirmed"}],"waiting":2}
+{"email":"reg_api_10ab584bb92bhallb@example.invalid","reply":[409,{"error":"insufficient"}],"repeat":[409,{"error":"insufficient"}],"waiting":2}
+{"registration_groups":1,"registrations":1,"seat_allocations":1,"registration_confirmations":1,"reg_api_10ab584bb92bhalla@example.invalid":1,"reg_api_10ab584bb92bhallb@example.invalid":0}
