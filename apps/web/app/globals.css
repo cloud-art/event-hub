@@ -10,7 +10,14 @@
   a { color: var(--primary); text-underline-offset: .18em; }
   :focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
   ol, ul { padding-left: 1.5rem; list-style: revert; }
+  body, #__next { min-height: 100dvh; display: flex; flex-direction: column; }
+  main { width: 100%; }
+  .site-footer { margin-top:auto; border-top:1px solid var(--border); background:var(--card); padding:1.25rem max(1.25rem,calc((100% - 60rem)/2)); font-weight:600; }
+  .registration-dialog { margin:auto; width:min(35rem,calc(100% - 2rem)); max-height:88dvh; overflow:auto; overscroll-behavior:contain; padding:1.75rem; border:1px solid var(--border); border-radius:.5rem; background:var(--card); color:var(--foreground); }
+  .registration-dialog::backdrop { background:rgb(48 35 39 / 38%); }
+  body:has(.registration-dialog[open]) { overflow:hidden; }
   @media (max-width: 40rem) {
+    .registration-dialog { margin:auto 0 0; width:100%; max-width:none; padding:1.25rem; border-radius:.5rem .5rem 0 0; }
     main { margin: 2rem auto; }
     h1 { font-size: 2rem; }
   }

@@ -24,12 +24,13 @@ const { createInterface } = require('node:readline');
             console.log(`${action}: ${Math.ceil(elapsed)} мс`);
         }
         await page.route('**' + path, route => route.fulfill({ status: 503, body: '' }));
-        await free.waitFor({ state: 'hidden', timeout: 5000 });
+        const unknown = page.getByText('Число свободных мест в зале неизвестно.', { exact: true });
+        await unknown.waitFor({ timeout: 5000 });
         await page.unroute('**' + path);
         await free.waitFor({ timeout: 5000 });
         await page.route('**' + path, route => route.fulfill({ json: { remaining: null } }));
-        await free.waitFor({ state: 'hidden', timeout: 5000 });
-        console.log('Недоступный и неизвестный остаток скрыты, восстановление проверено.');
+        await unknown.waitFor({ timeout: 5000 });
+        console.log('Неизвестный остаток отличен от нуля, восстановление проверено.');
     } finally {
         await browser.close();
         process.stdin.destroy();

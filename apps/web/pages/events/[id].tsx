@@ -14,10 +14,16 @@ export async function getServerSideProps({ params, query, req, res, resolvedUrl 
   const time = event && typeof event === "object" ? startTime(event, lang) : null;
   const remaining = event && typeof event === "object" ? (await availability(event.id)).remaining : null;
   const apiOrigin = process.env.CONTENT_SOURCE === "bitrix" ? accountApiOrigin(req.headers.host) : null;
-  return { props: { event, time, remaining, resolvedUrl, apiOrigin, lang } };
+  const selection = new URLSearchParams();
+  for (const key of ["q", "city", "from", "to", "theme", "seats", "sort"]) {
+    const value = query[key];
+    if (typeof value === "string" && value) selection.set(key, value);
+  }
+  if (lang === "en" || query.lang === "ru") selection.set("lang", lang);
+  return { props: { event, time, remaining, resolvedUrl, apiOrigin, lang, catalogPath: selection.size ? `/?${selection}` : "/" } };
 }
 
-function HallAvailability({ id, initial, lang }: { id: string; initial: number | null; lang: PublicLang }) {
+function HallAvailability({ id, initial, lang, online }: { id: string; initial: number | null; lang: PublicLang; online: boolean }) {
   const [remaining, setRemaining] = useState(initial);
   useEffect(() => {
     let active = true;
@@ -43,15 +49,16 @@ function HallAvailability({ id, initial, lang }: { id: string; initial: number |
     }, 2000);
     return () => { active = false; window.clearInterval(timer); };
   }, [id]);
-  if (remaining === null) return null;
+  if (online) return null;
+  if (remaining === null) return <p role="status">{lang === "en" ? "The number of available hall seats is unknown." : "Число свободных мест в зале неизвестно."}</p>;
   return <p className={`w-fit rounded-lg px-[.55rem] py-[.2rem] font-semibold ${remaining > 0 ? "bg-success text-success-foreground" : "bg-muted"}`} aria-live="polite">{lang === "en"
     ? `Hall: ${remaining === 0 ? "No seats available" : `seats available: ${remaining}`}`
     : `Зал: ${remaining === 0 ? "Нет свободных мест" : `свободных мест: ${remaining}`}`}</p>;
 }
 
-export default function EventPage({ event, time, remaining, resolvedUrl, apiOrigin, lang }: InferGetServerSidePropsType<typeof getServerSideProps>) {
+export default function EventPage({ event, time, remaining, resolvedUrl, apiOrigin, lang, catalogPath }: InferGetServerSidePropsType<typeof getServerSideProps>) {
   const en = lang === "en";
-  const catalogLink = <Link href={en ? "/?lang=en" : "/"}>{en ? "All events" : "Все мероприятия"}</Link>;
+  const catalogLink = <Link href={catalogPath}>{en ? "Back to events" : "К расписанию"}</Link>;
   const [returnTo, setReturnTo] = useState(resolvedUrl);
   useEffect(() => {
     const update = () => setReturnTo(location.pathname + location.search + location.hash);
@@ -96,10 +103,10 @@ export default function EventPage({ event, time, remaining, resolvedUrl, apiOrig
         {" "}({event.format === "online" ? (en ? "Moscow time" : "Московское время") : event.timezone})</p>}
     </div>}
     {event.hallCapacity != null && <p>{en ? "Hall capacity" : "Вместимость зала"}: {event.hallCapacity}</p>}
-    <HallAvailability key={event.id} id={event.id} initial={remaining} lang={lang} />
+    <HallAvailability key={event.id} id={event.id} initial={remaining} lang={lang} online={event.format === "online"} />
     {apiOrigin ? <Registration key={event.id} origin={apiOrigin} id={event.id}
-      lang={lang} returnTo={returnTo} accountPath={`/me/events/${encodeURIComponent(event.id)}`} />
-      : <Link href={{ pathname: "/login", query: { returnTo } }}>{en ? "Sign in" : "Войти"}</Link>}
+      lang={lang} returnTo={returnTo} accountPath={`/me/events/${encodeURIComponent(event.id)}${en ? "?lang=en" : ""}`} />
+      : <Link href={{ pathname: "/login", query: { lang, returnTo } }}>{en ? "Sign in" : "Войти"}</Link>}
     </section><section id="program" className="col-start-1 row-start-1 min-w-0 border-t border-border [&_h2]:[font:500_1.75rem/1.2_Georgia,serif] [&_li]:border-b [&_li]:border-border [&_li]:py-[.4rem]">
     <h2>{en ? "Program" : "Программа"}</h2><ol>{event.program.map((item, i) => <li key={i}>{content(`program.${i}`, item)}</li>)}</ol>
     <h2>{en ? "Speakers" : "Спикеры"}</h2><ul>{event.speakers.map((name, i) => <li key={i}>{content(`speakers.${i}`, name)}</li>)}</ul>

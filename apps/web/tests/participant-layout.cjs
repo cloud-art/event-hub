@@ -30,7 +30,14 @@ const fs = require("node:fs/promises");
         ["account", "/me/events"], ["account-detail", "/me/events/print-studio"]]) {
         await page.goto(web + url);
         await page.waitForFunction(() => window.next?.router?.isReady);
-        if (name === "registration") await page.getByRole("button", { name: "Добавить участника" }).click();
+        if (name === "registration") {
+          const trigger = page.getByRole("button", { name: "Записаться" });
+          await trigger.click();
+          await page.keyboard.press("Escape");
+          assert.ok(await trigger.evaluate(el => el === document.activeElement));
+          await trigger.click();
+          await page.getByRole("button", { name: "Добавить участника" }).click();
+        }
         if (name === "account") await page.getByRole("link", { name: event.title }).waitFor();
         if (name === "account-detail") await page.getByRole("button", { name: "Отменить запись" }).click();
         const control = name === "login" ? page.getByLabel("Email") : name === "registration" ?

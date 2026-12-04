@@ -1,15 +1,15 @@
 :where([data-eventhub-theme]) {
-  --background: #faf9f5;
-  --foreground: #231f28;
+  --background: #fffefa;
+  --foreground: #302327;
   --card: #ffffff;
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary: #842b40;
+  --primary: #a64630;
   --primary-foreground: #ffffff;
-  --primary-hover: #642035;
-  --muted: #eeecef;
-  --muted-foreground: #59545e;
+  --primary-hover: #803526;
+  --muted: #faebdc;
+  --muted-foreground: #66575a;
   --secondary: var(--muted);
   --secondary-foreground: var(--foreground);
   --accent: var(--muted);
@@ -18,10 +18,10 @@
   --destructive-foreground: #ffffff;
   --success: #dcf0e2;
   --success-foreground: #165139;
-  --border: #cbc7cb;
-  --input: #918996;
-  --ring: #095c99;
-  --radius: 5px;
+  --border: #e8d6ca;
+  --input: #9c6856;
+  --ring: #275a99;
+  --radius: 4px;
 }
 
 @theme inline {

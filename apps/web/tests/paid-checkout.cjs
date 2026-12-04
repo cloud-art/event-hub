@@ -65,6 +65,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || '/opt/node_modules/p
     await page.getByLabel('Пароль').fill('тест');
     await page.getByRole('button', { name: 'Войти', exact: true }).click();
     await page.waitForURL(card);
+    await page.getByRole('button', { name: 'Записаться' }).click();
     await page.getByRole('heading', { name: 'Платная запись' }).waitFor();
     await page.getByText(/Итого:\s*12[,.]34/).waitFor();
     await page.getByRole('button', { name: 'Добавить участника' }).click();
@@ -103,6 +104,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || '/opt/node_modules/p
 
     checking = true;
     await page.goto(card);
+    await page.getByRole('button', { name: 'Записаться' }).click();
     await fill(1, 'Мария', 'maria@example.invalid');
     await pay.click();
     await page.waitForURL(account);
@@ -120,6 +122,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || '/opt/node_modules/p
 
     free = true;
     await page.goto(card);
+    await page.getByRole('button', { name: 'Записаться' }).click();
     await page.getByRole('heading', { name: 'Бесплатная запись' }).waitFor();
     assert.equal(await pay.count(), 0);
     await fill(1, 'Ольга', 'olga@example.invalid');

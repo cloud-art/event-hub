@@ -139,7 +139,7 @@ export function AccountEvents({ origin, id, lang }: { origin: string | null; id:
     try {
       const response = await logoutBrowser({ Origin: location.origin }, browserConfig(origin, AbortSignal.timeout(10000)));
       if (!response.ok) throw new Error();
-      window.location.replace("/me/events");
+      window.location.replace(en ? "/me/events?lang=en" : "/me/events");
     } catch { setLeaving(false); window.alert(en ? "Could not sign out. Please try again." : "Не удалось выйти. Попробуйте ещё раз."); }
   }
   const detail = typeof view === "object" && "detail" in view ? view.detail : null;

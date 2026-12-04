@@ -16,5 +16,6 @@ export default function App({ Component, pageProps }: AppProps) {
         onClick={e => { e.currentTarget.hash = window.location.hash; }}>{en ? "Русский" : "English"}</a>
     )} />
     <Component {...pageProps} />
+    <footer className="site-footer">EventHub</footer>
   </>;
 }

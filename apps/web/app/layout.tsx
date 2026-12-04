@@ -18,5 +18,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return <html lang={lang} data-eventhub-theme=""><body>
     <SiteHeader lang={lang} origin={accountApiOrigin(request.get("host") ?? undefined)} />
     {children}
+    <footer className="site-footer">EventHub</footer>
   </body></html>;
 }

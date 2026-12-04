@@ -26,10 +26,12 @@ const { chromium } = require('/opt/node_modules/playwright-core');
         assert.deepEqual(available, [staff ? 200 : 403, staff]);
         const form = page.getByRole('heading', { name: 'Платная запись' });
         if (staff) {
+          await page.getByRole('button', { name: 'Записаться' }).click();
           await form.waitFor();
           await page.getByRole('button', { name: 'Добавить участника' }).click();
           await page.getByRole('group', { name: 'Участник 2' }).waitFor();
         } else {
+          assert.equal(await page.getByRole('button', { name: 'Записаться' }).count(), 0);
           assert.equal(await form.count(), 0);
           const denied = await page.evaluate(async url => {
             const r = await fetch(url + '/paid-checkout', {

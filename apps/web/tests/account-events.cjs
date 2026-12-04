@@ -65,6 +65,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     await confirmAccount(owner);
     await page.goto(card);
     await login(owner, card);
+    await page.getByRole("button", { name: "Записаться" }).click();
     await page.getByLabel("Имя", { exact: true }).fill("Коллега");
     await page.getByLabel("Email").fill(colleague);
     await page.getByRole("button", { name: "Подтвердить запись" }).click();

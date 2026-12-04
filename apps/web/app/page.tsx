@@ -21,10 +21,12 @@ export default async function Home({ searchParams }: {
   const [events, all] = await Promise.all([results, filtered ? catalog(undefined, lang) : results]);
   const alternate = new URLSearchParams(params);
   alternate.set("lang", en ? "ru" : "en");
+  const selection = new URLSearchParams(params);
+  if (langQuery) selection.set("lang", lang);
   return <main><nav aria-label={en ? "Language" : "Язык"}><a href={`/?${alternate}`} lang={en ? "ru" : "en"} hrefLang={en ? "ru" : "en"}>{en ? "Русский" : "English"}</a></nav>
     <h1 className="font-serif">{en ? "Events" : "Мероприятия"}</h1>
     <CatalogFilters lang={lang} langQuery={langQuery} params={params.toString()} options={all ?? events ?? []} />
-    {events?.length ? <EventPosters events={events} lang={lang} langQuery={langQuery} /> :
+    {events?.length ? <EventPosters events={events} lang={lang} langQuery={filtered ? `?${selection}` : langQuery} /> :
       <PosterMessage state={events === null ? "error" : filtered ? "noMatches" : "unpublished"} lang={lang} />}
   </main>;
 }

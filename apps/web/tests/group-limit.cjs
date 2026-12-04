@@ -61,6 +61,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     const page = await ctx.newPage();
     page.setDefaultTimeout(8000);
     await page.goto(`${web}${path}`);
+    await page.getByRole("button", { name: "Записаться" }).click();
     await page.getByRole("button", { name: "Добавить участника" }).click();
     const row = i => page.getByRole("group", { name: `Участник ${i}`, exact: true });
     const newEmails = [randomUUID(), randomUUID()].map(id => `${id}@example.invalid`);
