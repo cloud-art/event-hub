@@ -56,6 +56,9 @@ export function Login({ apiOrigin, returnPath, lang }: { apiOrigin: string | nul
             {message}
           </div>
         )}
+        <a className="inline-flex min-h-11 items-center underline" href={`/register?${new URLSearchParams({ lang, returnTo: returnPath })}`}>
+          {en ? "Create an account" : "Создать аккаунт"}
+        </a>
       </div>
     </main>
   );

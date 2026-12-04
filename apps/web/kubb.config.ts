@@ -3,7 +3,7 @@ import { pluginOas } from "@kubb/plugin-oas";
 import { pluginTs } from "@kubb/plugin-ts";
 import { pluginClient } from "@kubb/plugin-client";
 
-const exclude = [{ type: "operationId" as const, pattern: /^(createAccount|confirmEmail|withdrawUnpaidHold|refreshBrowser|.*TokenClient)$/ }];
+const exclude = [{ type: "operationId" as const, pattern: /^(confirmEmail|withdrawUnpaidHold|refreshBrowser|.*TokenClient)$/ }];
 
 export default defineConfig({
   input: { path: "../../docs/architecture/account-api.yaml" },

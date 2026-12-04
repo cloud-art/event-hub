@@ -1,5 +1,6 @@
 export { cancelOrganizerRegistration } from "./cancelOrganizerRegistration.ts";
 export { cancelRegistration } from "./cancelRegistration.ts";
+export { createAccount } from "./createAccount.ts";
 export { createExport } from "./createExport.ts";
 export { createFreeRegistration } from "./createFreeRegistration.ts";
 export { createPaidCheckout } from "./createPaidCheckout.ts";
