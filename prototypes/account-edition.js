@@ -5,6 +5,9 @@ function booking(id,status,action='',detail=''){
   return `<article class="booking"><img src="press.svg" alt=""><div><time>${day} марта 2027 · ${time} <small>${zone}</small></time><h2><a href="event-edition.html?catalog=2#${id}">${title}</a></h2><p class="meta">${city}, ${venue} · ${id==='print-studio'?'Бесплатно':'125 ₽'}</p></div><div class="result"><span class="state">${status}</span>${detail}${action}</div></article>`;
 }
 let previous;
+function memberLabel(m){
+  const label=document.createElement('small');label.textContent=`${m.name} · ${m.email}`;return label.outerHTML;
+}
 function render(){
   const record=paidRecord.read(),id='print-studio-repeat';
   const historyView=location.hash==='#history';
@@ -22,14 +25,19 @@ function render(){
     let action='';
     if(['held','gateway'].includes(record.state))action='<a class="btn accent" href="paid-edition.html">Продолжить оплату</a>';
     if(record.state==='confirmed')action=paidRecord.refund()===null?'<small>До начала меньше 30 минут. Отмена недоступна.</small>':'<button class="btn outlined" id="cancel-paid">Отменить запись</button>';
-    content+=booking(id,paidRecord.labels[record.state],action);
+    if(record.members?.length>1 && record.state==='confirmed'){
+      record.members.forEach((m,i)=>{
+        if(!m.cancelled)content+=booking(id,paidRecord.labels.confirmed,action.replace('id="cancel-paid"',`data-cancel-member="${i}"`),memberLabel(m));
+      });
+    }else content+=booking(id,paidRecord.labels[record.state],action,record.members?.length>1?`<small>Участников: ${record.members.length} · Итого ${record.members.length*125} ₽</small>`:'');
   }
   if(historyView){
   for(const stamp of freeHistory)content+=booking('print-studio','Запись отменена','',`<small>Отменено: ${new Date(stamp).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} UTC+3</small>`);
   if(record.state==='expired')content+=booking(id,paidRecord.labels.expired);
   for(const c of record.cancellations||[]){
+    if(c.unpaid){content+=booking(id,'Бронь отменена','','<small>Без оплаты</small>');continue;}
     const refund=!c.refundAt?'Без возврата':Date.now()<c.refundAt?'Возврат в процессе · 125 ₽':'Возвращено 125 ₽ · Демонстрационная операция';
-    content+=booking(id,'Запись отменена','',`<small>${refund}</small>`);
+    content+=booking(id,'Запись отменена','',`${c.email?memberLabel(c):''}<small>${refund}</small>`);
   }
   for(const deadline of record.expired||[])content+=booking(id,paidRecord.labels.expired,'',`<small>${new Date(deadline).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} UTC+3</small>`);
   }
@@ -39,7 +47,7 @@ function render(){
   records.innerHTML=content;
 }
 records.onclick=e=>{
-  const trigger=e.target.closest('#cancel-paid,#cancel-free');
+  const trigger=e.target.closest('#cancel-paid,#cancel-free,[data-cancel-member]');
   if(!trigger)return;
   const free=trigger.id==='cancel-free',dialog=document.querySelector('#cancel-dialog');
   const [day,city,time,,title]=rows.find(row=>row[7]===(free?'print-studio':'print-studio-repeat'));
@@ -51,7 +59,11 @@ records.onclick=e=>{
     const notice=document.querySelector('#cancel-notice');
     notice.hidden=false;notice.querySelector('a').focus();
   }
-  if(!free){openPaidCancellation(completed);return;}
+  if(!free){
+    const index=trigger.hasAttribute('data-cancel-member')?Number(trigger.dataset.cancelMember):undefined;
+    if(index!==undefined)dialog.querySelector('strong+p').textContent+=` · ${paidRecord.read().members[index].email}`;
+    openPaidCancellation(completed,index);return;
+  }
   const terms=dialog.querySelector('[role=status]'),confirm=dialog.querySelector('[data-confirm]');
   function checkTime(){
     confirm.hidden=Date.now()>freeCutoff;

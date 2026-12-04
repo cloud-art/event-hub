@@ -38,6 +38,42 @@ if (!row) {
     <section><h2>${edition ? (studio?'Ведущая':'Ведущий') : 'Спикер'}</h2><p>${studio?'Анна Белова':'Олег Лапин'}</p></section></div>`;
   if(edition && id==='print-studio-repeat'){
     const box=article.querySelector('.terms');
+    const dialog=document.querySelector('#participation'),form=dialog.querySelector('#party');
+    const peers=form.querySelector('#colleagues'),add=form.querySelector('#add-colleague');
+    function total(){
+      const count=1+peers.childElementCount;
+      form.querySelector('#party-total').textContent=`Итого: ${count} × 125 ₽ = ${count*125} ₽`;
+      add.disabled=count>=10;
+    }
+    dialog.querySelector('.dismiss').onclick=()=>dialog.close();
+    function addPeer(member){
+      const fields=document.createElement('fieldset');
+      fields.innerHTML='<legend>Коллега</legend><label>Имя<input required name="name" maxlength="100"></label><label>Email<input required type="email" name="email" maxlength="254"></label><button type="button" class="btn ghost">Убрать коллегу</button>';
+      fields.querySelector('button').onclick=()=>{fields.remove();total();add.focus();};
+      if(member){fields.querySelector('[name=name]').value=member.name;fields.querySelector('[name=email]').value=member.email;}
+      peers.append(fields);total();if(!member)fields.querySelector('input').focus();
+    };
+    add.onclick=()=>addPeer();
+    form.oninput=e=>{if(e.target.setCustomValidity)e.target.setCustomValidity('');};
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const members=[{name:'Вы',email:'guest@example.test'}];
+      for(const field of peers.children){
+        const name=field.querySelector('[name=name]'),email=field.querySelector('[name=email]');
+        if(!name.value.trim()){name.setCustomValidity('Укажите имя коллеги');name.reportValidity();return;}
+        if(members.some(m=>m.email.toLowerCase()===email.value.trim().toLowerCase())){
+          email.setCustomValidity('Этот участник уже в записи');email.reportValidity();return;
+        }
+        members.push({name:name.value.trim(),email:email.value.trim()});
+      }
+      try{
+        if(!paidRecord.reserve(members)){
+          const alert=dialog.querySelector('[role=alert]');alert.textContent='Новая бронь недоступна.';alert.hidden=false;return;
+        }
+        location.assign('paid-edition.html'+location.search);
+      }
+      catch{dialog.querySelector('[role=alert]').hidden=false;}
+    };
     paidRecord.watch(state=>{
       const reserve=['start','expired','cancelled'].includes(state);
       const confirmed=state==='confirmed';
@@ -46,16 +82,25 @@ if (!row) {
       action.className=`btn ${confirmed?'outlined':'accent'}`;
       const checkout='paid-edition.html'+location.search;
       if(reserve){
-        action.textContent=state==='start'?'Забронировать место':'Забронировать снова';
+        if(!paidRecord.bookingOpen()){box.querySelector('span').textContent='Бронирование закрыто за 15 минут до начала.';return;}
+        action.textContent=state==='start'?'Записаться':'Забронировать снова';
         action.onclick=()=>{
-          try{paidRecord.reserve();location.assign(checkout);}
-          catch{box.querySelector('span').textContent='Не удалось сохранить бронь в этой вкладке.';}
+          if(!paidRecord.bookingOpen()){action.disabled=true;box.querySelector('span').textContent='Бронирование закрыто.';return;}
+          dialog.querySelector('h2').textContent='Участники записи';
+          dialog.querySelector('h3').textContent=title;
+          dialog.querySelector('#confirm-when').textContent=`${day} марта · ${time} ${zone} · ${city}`;
+          dialog.querySelector('.confirm-terms').hidden=true;dialog.querySelector('.confirm').hidden=true;
+          dialog.querySelector('[role=alert]').hidden=true;
+          form.hidden=false;peers.replaceChildren();
+          if(state==='expired'||paidRecord.read().withdrawn)for(const m of paidRecord.read().members?.slice(1)||[])addPeer(m);
+          total();dialog.showModal();
         };
       }else{
         action.href=confirmed?'account-edition.html':checkout;
         action.textContent=confirmed?'Моя запись':state==='waiting'?'Статус оплаты':'Продолжить оплату';
       }
       box.append(action);
+      if(resume && reserve && !dialog.open)action.click();
     });
   }
   if(edition && id==='print-studio'){

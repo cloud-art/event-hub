@@ -147,7 +147,7 @@ function render() {
   }
   let studioAvailable=false;
   try { studioAvailable=sessionStorage.getItem('eh-prototype-list')!=='yes'; } catch {}
-  const paidAvailable=moreFilters && ['start','expired','cancelled'].includes(paidRecord.read().state);
+  const paidAvailable=moreFilters && paidRecord.bookingOpen() && ['start','expired','cancelled'].includes(paidRecord.read().state);
   const matches = rows.filter(([d,c,,,title,venue,label,id,,t=label]) =>
     (!value || (range ? range[0] <= `2027-03-${d}` && `2027-03-${d}` <= range[1] : `2027-03-${d}`.startsWith(value))) && (!city.value || city.value === c) &&
     (!topic.value || topic.value === t) && (!open.checked || (studioAvailable && id === 'print-studio') || (paidAvailable && id === 'print-studio-repeat')) &&
