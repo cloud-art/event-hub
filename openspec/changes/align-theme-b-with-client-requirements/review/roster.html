@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- Производный файл. Источники и команда сборки: build-roster.cjs. -->
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Список участников | EventHub</title>
+<link rel="stylesheet" href="../../../../prototypes/catalog-reference.css">
+<link rel="stylesheet" href="../../../../prototypes/organizer-edition.css">
+<link rel="stylesheet" href="../../../../prototypes/themes/b/theme.css">
+<link rel="stylesheet" href="card.css">
+<style>html:lang(en) .scroll td:nth-child(4)::before{content:none}@media(max-width:680px){html:lang(en) .scroll td:nth-child(4)::before{content:'Registration date: '}}</style>
+<script src="../../../../prototypes/reference-events.js"></script><script src="language.js"></script>
+</head><body><a class="skip" href="#main">К участникам</a>
+<header><div class="wrap top edition-bar"><a class="brand" id="home">EventHub</a><nav><a id="back">Мои мероприятия</a><a id="language"></a></nav></div></header>
+<main class="wrap" id="main"><div class="mast"><h1>Список участников</h1></div>
+<details class="examples"><summary>Условия просмотра</summary><label>Проверка прав <select id="access"><option value="ok">Доступ разрешён</option><option value="denied">Нет доступа</option><option value="unavailable">Не удалось проверить права</option></select></label></details>
+<p id="notice" role="status"></p><section id="roster" hidden><label for="meeting">Мероприятие</label><select id="meeting"></select>
+<div class="session"><img src="../../../../prototypes/themes/b/press.svg" alt=""><div><strong id="when"></strong><p id="where" class="meta"></p></div><b id="occupied"></b></div>
+<div class="tools"><label>Поиск участников<input type="search" id="query" placeholder="Имя или email"></label>
+<label class="check"><input type="checkbox" id="cancelled">Включить отменённые</label>
+<button id="export" class="btn outlined">Подготовить CSV</button></div>
+<p id="feedback" role="status"></p><p id="result" aria-live="polite"></p>
+<div class="scroll"><table hidden><caption>Участники выбранного мероприятия</caption><thead><tr><th>Имя</th><th>Email</th><th>Статус</th><th>Дата записи</th></tr></thead><tbody></tbody></table></div>
+<button id="more" class="btn outlined" hidden>Показать ещё</button>
+</section></main><footer><div class="wrap footer-bar">EventHub</div></footer>
+<script src="roster.js"></script><script>
+const pageSize=100;
+let limit=pageSize,shown=[],signature,url,job;
+function showPage(){
+  const end=Math.min(limit,shown.length),tbody=document.querySelector('tbody');
+  for(const p of shown.slice(tbody.rows.length,end)){
+    const tr=tbody.insertRow();for(const value of p)tr.insertCell().textContent=value||'—';
+  }
+  const cancelled=el('cancelled').checked?`, из них отменённых: ${shown.filter(p=>p[2]==='Запись отменена').length}`:'';
+  el('result').textContent=shown.length?`Показано ${end} из ${shown.length}${cancelled}`:el('query').value.trim()?'Никого не найдено.':'Участников нет.';
+  el('more').hidden=end>=shown.length;
+}
+el('more').onclick=()=>{limit+=pageSize;showPage();};
+function clearExport(){
+  clearTimeout(job);if(url)URL.revokeObjectURL(url);url=null;
+  el('export').textContent='Подготовить CSV';el('feedback').textContent='';
+}
+
+function render(){
+  if(!allowed()){
+    clearExport();shown=[];signature=null;el('roster').hidden=true;
+    document.querySelector('tbody').replaceChildren();document.querySelector('table').hidden=true;
+    el('notice').textContent=tr(el('access').value==='unavailable'?'Не удалось проверить права':'Нет доступа');return;
+  }
+  el('notice').textContent='';el('roster').hidden=false;
+  const {event,list}=entries(),[day,city,time,zone,,venue]=event;
+  const occupied=list.filter(p=>p[2]!=='Запись отменена').length;
+  const query=el('query').value.trim().toLowerCase();
+  shown=list.filter(([name,email,status])=>(el('cancelled').checked||status!=='Запись отменена')&&[name,email].some(s=>s.toLowerCase().includes(query)));
+  const next=JSON.stringify([el('meeting').value,query,el('cancelled').checked,shown,occupied]);if(signature===next)return;
+  signature=next;clearExport();
+  el('when').textContent=`${day} марта 2027 · ${time} ${zone}`;el('where').textContent=`${city}, ${venue}`;
+  el('occupied').textContent=`Занято мест: ${occupied}`;
+  el('export').disabled=!shown.length;
+  const tbody=document.querySelector('tbody');tbody.replaceChildren();document.querySelector('table').hidden=!shown.length;
+  showPage();
+}
+el('query').oninput=el('cancelled').onchange=()=>{limit=pageSize;signature=null;render();};
+el('meeting').onchange=()=>{el('query').value='';el('cancelled').checked=false;limit=pageSize;render();};
+el('export').onclick=()=>{
+  render();if(!allowed()||!shown.length)return;
+  if(url){const a=document.createElement('a');a.href=url;a.download=`${el('meeting').value}-participants.csv`;a.click();return;}
+  el('feedback').textContent='Готовим файл…';el('export').disabled=true;
+  const current=signature;
+  job=setTimeout(()=>{
+    render();if(!allowed()||current!==signature)return;
+    const csv=[['Имя','E-mail','Статус','Дата записи'].map(tr),...shown.map(localRow)].map(row=>row.map(v=>{
+      const safe=/^[\s]*[=+@-]|^[\t\r\n]/.test(v)?"'"+v:v;
+      return '"'+safe.replaceAll('"','""')+'"';
+    }).join(';')).join('\r\n');
+    url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
+    el('feedback').textContent='Файл готов.';el('export').disabled=false;el('export').textContent='Скачать CSV';
+  },350);
+};
+
+start();
+</script></body></html>

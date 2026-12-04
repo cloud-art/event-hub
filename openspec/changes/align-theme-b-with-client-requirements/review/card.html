@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Карточка и запись | Сверка EventHub</title>
+<link rel="stylesheet" href="../../../../prototypes/catalog-reference.css">
+<link rel="stylesheet" href="../../../../prototypes/event-reference.css">
+<link rel="stylesheet" href="../../../../prototypes/event-edition.css">
+<link rel="stylesheet" href="../../../../prototypes/themes/b/theme.css">
+<link rel="stylesheet" href="card.css"><script defer src="../../../../prototypes/themes/b/focus.js"></script><script defer src="../../../../prototypes/reference-events.js"></script><script defer src="language.js"></script><script defer src="card.js"></script>
+</head><body>
+<a class="skip" href="#content">На главную часть страницы</a>
+<header><div class="wrap top edition-bar"><a class="brand" href="journey.html"><i aria-hidden="true"></i>EventHub</a>
+<nav aria-label="Разделы сайта"><a aria-current="location" href="journey.html">Каталог</a><a id="my-events" href="journey.html?view=account">Мои мероприятия</a><a id="language"></a></nav></div></header>
+<main class="wrap" id="content" tabindex="-1">
+<details class="examples"><summary>Условия просмотра</summary>
+<label>Сеанс <select id="session"><option>Второй, 125 ₽</option><option>Первый, бесплатно</option></select></label>
+<label>Карточка <select id="state"><option>Запись открыта</option><option>Загрузка</option><option>Остаток неизвестен</option><option>Ещё не открыта</option><option>В зале нет мест</option><option>Запись закрыта</option><option>Не найдено (404)</option><option>Снято с публикации (410), посторонний</option><option>Источник недоступен</option></select></label>
+<label>Допуск <select id="access"><option>Подтверждённый заказчик</option><option>Гость</option><option>Email не подтверждён</option></select></label>
+<label>Ответ при оформлении <select id="answer"><option>Группа оформлена</option><option>Недостаточно мест в зале</option><option>Превышен суммарный предел 10</option><option>Ответ потерян</option><option>Сервис перегружен, команда отклонена</option><option>Email уже записан</option></select></label>
+<label>Действующие места заказчика <input id="existing" type="number" value="0" min="0" max="10"></label>
+<label>Открытие записи <input id="example-opening" type="datetime-local"></label>
+<label>До начала, секунд <input id="seconds" type="number" step="1"></label>
+<label>Формат <select id="format"><option value="hybrid">Гибридный</option><option value="hall">Очный</option><option value="online">Онлайн</option></select></label>
+</details>
+<nav><a class="btn ghost" href="journey.html">‹ К расписанию</a> <a class="btn ghost" id="private-account" hidden></a></nav>
+<h1 id="failure" hidden></h1>
+<button id="retry" class="btn outlined" hidden>Повторить попытку</button>
+<article id="event" class="print-edition"><div class="event-lead"><div class="event-facts">
+<h1 id="name"></h1><p class="intro">Открытая встреча о ручной печати: от эскиза до первого оттиска.</p>
+<dl><div><dt>Тема</dt><dd>Печать</dd></div><div><dt>Когда</dt><dd id="when"></dd></div>
+<div><dt>Где</dt><dd>Казань<span>Мастерская на набережной</span></dd></div>
+<div><dt>Формат</dt><dd id="event-format"></dd></div>
+<div id="opening" hidden><dt>Открытие записи</dt><dd id="opening-time"></dd></div></dl>
+<div class="terms"><div><b id="price"></b><span role="status" tabindex="-1" id="status"></span></div><button class="btn accent" id="open" aria-haspopup="dialog">Записаться</button></div></div>
+<img class="event-art" alt="" src="../../../../prototypes/themes/b/press.svg"></div>
+<div class="reading"><section><h2>Программа</h2><ol><li>Знакомство с мастерской</li><li>Показ печатных техник</li></ol></section><section><h2>Ведущая</h2><p>Анна Белова</p></section></div></article>
+</main>
+<dialog id="participation" aria-labelledby="confirm-title"><h2 id="confirm-title" tabindex="-1" autofocus>Участники записи</h2><button class="btn ghost dismiss" type="button" aria-label="Закрыть">×</button>
+<p id="meeting"></p><form id="party">
+<label><input id="self" type="checkbox" checked> Я участвую</label>
+<label id="self-name-label" hidden>Имя<input id="self-name" autocomplete="name"></label>
+<label id="self-mode">Мой формат <select><option>Зал</option><option>Онлайн</option></select></label>
+<div id="people"></div><button type="button" class="btn outlined" id="add">Добавить коллегу</button>
+<output id="total"></output><button class="btn accent" id="submit"></button></form>
+<p id="result" tabindex="-1" role="status"></p><a id="next-view" class="btn outlined" hidden></a></dialog>
+<template id="person"><fieldset><legend>Коллега</legend><label>Имя<input required autocomplete="off"></label>
+<label>Email<input type="email" required autocomplete="off"></label><label>Формат <select><option>Зал</option><option>Онлайн</option></select></label>
+<button type="button" class="btn ghost">Убрать коллегу</button></fieldset></template>
+<footer><div class="wrap footer-bar">EventHub</div></footer>
+</body></html>

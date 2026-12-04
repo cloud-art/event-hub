@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Состояния темы B | EventHub</title>
+<meta name="description" content="Расписание встреч EventHub: темы, города, даты и свободные места.">
+<meta property="og:title" content="Расписание встреч | EventHub"><meta property="og:description" content="Мероприятия по выбранным условиям поиска."><meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../prototypes/catalog-reference.css">
+<link rel="stylesheet" href="../../../../prototypes/catalog-edition.css">
+<link rel="stylesheet" href="../../../../prototypes/paid-edition.css">
+<link rel="stylesheet" href="../../../../prototypes/themes/b/theme.css">
+<link rel="stylesheet" href="card.css">
+<script defer src="../../../../prototypes/reference-events.js"></script><script defer src="language.js"></script><script defer src="journey.js"></script>
+<script defer src="../../../../prototypes/themes/b/focus.js"></script>
+</head><body>
+<a class="skip" href="#content">На главную часть страницы</a>
+<header><div class="wrap top edition-bar"><a class="brand" href="?view=catalog"><i aria-hidden="true"></i>EventHub</a>
+<nav aria-label="Разделы сайта"><a href="?view=catalog">Каталог</a><a href="?view=account">Мои мероприятия</a><a id="language"></a></nav></div></header>
+<main class="wrap" id="content" tabindex="-1">
+<details class="examples"><summary>Условия просмотра</summary>
+<label>Пример <select id="example"></select></label>
+<label id="zones-label" hidden>Местные сутки <select id="zones"><option value="">Основной набор</option><option value="zones">Проверка часовых поясов</option></select></label>
+<label id="role-label" hidden>Роль в примере <select id="role"><option value="">Гость</option><option value="participant">Участник</option><option value="invited">Приглашённый</option><option value="owner">Заказчик без места</option><option value="staff">Организатор</option><option value="admin">Администратор</option><option value="combined">Совмещённые роли</option></select></label>
+<label id="boundary-label" hidden>До начала, секунд <input id="boundary" type="number" step="1" value="86400"></label>
+<label id="response-label" hidden>Внешнее событие в примере <select id="response"></select></label>
+</details>
+<section id="catalog" hidden><div class="mast"><h1>Расписание встреч</h1></div>
+<form role="search" id="filters"><label>Поиск по названию и описанию<input type="search" name="q"></label>
+<input type="hidden" name="lang"><label>Дата с<input type="date" name="day"></label><label>Дата по<input type="date" name="until"></label><label>Город<select name="city"><option value="">Все города</option><option>Казань</option><option>Екатеринбург</option><option>Онлайн</option></select></label>
+<label>Тема<select name="topic"><option value="">Все темы</option><option>Печать</option><option>История</option></select></label>
+<label><input type="checkbox" name="available"> Есть места</label><button class="btn outlined">Применить</button></form>
+<div class="status"><output id="count" aria-live="polite"></output><a class="btn ghost" href="?view=catalog">Сбросить фильтры</a></div><div id="matches"></div></section>
+<section id="detail" class="checkout" hidden><aside><img src="../../../../prototypes/themes/b/press.svg" alt=""><h2>Студия печатной графики: второй сеанс</h2><p>20 марта 2027, 14:00 UTC+3</p><p>Казань, Мастерская на набережной</p></aside>
+<section><h1 id="heading" tabindex="-1"></h1><p id="message" role="status"></p><form id="identity" hidden>
+<label>Email<input type="email" required autocomplete="off" placeholder="guest@example.test"></label>
+<button class="btn accent">Продолжить</button></form><div id="actions"></div></section></section>
+</main><footer><div class="wrap footer-bar">EventHub</div></footer></body></html>

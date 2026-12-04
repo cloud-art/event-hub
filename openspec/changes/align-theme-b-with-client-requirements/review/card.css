@@ -1,0 +1,28 @@
+/* Hallmark: дополнение к принятой печатной афише B, без замены её токенов. */
+/* На телефоне сохранены нижний диалог и доступ к последней строке. */
+html,body{overflow-x:clip}
+[hidden],#party[hidden]{display:none!important}
+.examples{margin-block:12px;border-bottom:1px solid var(--rule);padding-bottom:8px}
+.examples summary{cursor:pointer;color:var(--muted)}
+.examples label,#party fieldset label{display:block;margin-block:8px}
+.examples select,#party select{max-width:100%;min-height:44px;background:var(--white);color:var(--ink);border:1px solid var(--dark);border-radius:var(--radius)}
+#party input{border-color:var(--dark)}
+#party input[type=checkbox]{width:20px;min-height:20px;vertical-align:middle}
+#party{gap:12px}
+#party fieldset button{margin-top:4px}
+#result:not(:empty){border-left:3px solid var(--accent);padding:10px 12px;background:var(--mint)}
+#event h1{overflow-wrap:break-word;min-width:0}
+#detail p,#actions{margin-block:16px}
+#actions{display:flex;flex-wrap:wrap;gap:8px}
+#filters input:not([type=checkbox]),#filters select,#identity input{border:1px solid var(--dark);min-height:44px;max-width:100%}
+#identity{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#detail:has(aside[hidden]){grid-template-columns:minmax(0,1fr)}
+#filters{align-items:end}
+#filters select[multiple]{height:auto;padding:3px 6px}
+#filters label:has([type=checkbox]){display:flex;align-items:center;gap:8px;min-height:44px}
+#filters input[type=checkbox]{width:20px;height:20px;flex:none;margin:0}
+#detail li{overflow-wrap:anywhere;margin-block:8px}
+@media(max-width:680px){
+  #filters label:first-child,#filters button{grid-column:1/-1}
+  #catalog .mast h1{max-width:none}
+}
