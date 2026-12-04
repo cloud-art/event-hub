@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Групповая запись | EventHub</title>
+<link rel="stylesheet" href="../../catalog-reference.css"><link rel="stylesheet" href="../../paid-edition.css"><link rel="stylesheet" href="../../cancel-dialog.css">
+<style>
+.checkout{grid-template-columns:minmax(0,320px) minmax(0,620px)}
+#participants{display:block;border:0}fieldset{margin:0 0 16px;padding:12px 0;border:0;border-bottom:1px solid var(--rule)}
+legend{font-weight:650}fieldset label{display:block;margin:6px 0}fieldset input{display:block;width:100%;padding:8px;border:1px solid var(--rule);border-radius:4px;min-height:44px}
+#groups article{border-top:1px solid var(--rule);padding:14px 0;overflow-wrap:anywhere}#groups ul{padding-left:20px}#groups li{margin:8px 0}
+#cancel-dialog form{border:0}#error{color:#943b38}
+@media(max-width:680px){.checkout{grid-template-columns:minmax(0,1fr)}}
+</style><link rel="stylesheet" href="theme.css"><script defer src="focus.js"></script><script defer src="../../paid-record.js"></script><script defer src="../../group-edition.js"></script><script defer src="../../edition-header.js"></script></head><body>
+<header><div class="wrap top" data-section="catalog"><a class="brand" href="catalog-edition.html"><i aria-hidden="true"></i>EventHub</a></div></header>
+<main class="wrap"><nav class="group-links"><a class="btn ghost" href="catalog-edition.html">‹ К расписанию</a><a class="btn ghost" href="#groups">Мои группы</a></nav>
+<div class="checkout"><aside><img src="press.svg" alt=""><h2>Студия печатной графики: второй сеанс</h2><p>20 марта 2027, 14:00 UTC+3</p><p>Казань · 125 ₽ за место</p></aside>
+<section><h1>Групповая запись</h1>
+<form id="participants"><div id="people"></div><button class="btn outlined" type="button" id="add">Добавить участника</button>
+<div class="amount"><span>Итого</span><b id="total"></b></div><button class="btn accent">Забронировать группу</button></form>
+<p id="error" role="alert"></p><section id="groups" tabindex="-1"><h2>Мои группы</h2><div id="orders"></div></section>
+<small>Демонстрационная запись. Деньги не списываются, письма не отправляются.</small></section></div></main>
+<dialog id="cancel-dialog" aria-labelledby="group-cancel-title"><h2 id="group-cancel-title">Подтвердить отмену?</h2><strong id="subject"></strong><p id="terms"></p><form method="dialog"><button class="btn outlined" autofocus>Оставить запись</button><button type="button" class="btn" data-confirm>Подтвердить отмену</button></form></dialog>
+<footer><div class="wrap footer-bar">EventHub</div></footer>
+</body></html>

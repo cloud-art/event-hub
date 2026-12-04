@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Список участников | EventHub</title>
+<link rel="stylesheet" href="../../catalog-reference.css"><link rel="stylesheet" href="../../organizer-edition.css">
+<script defer src="../../reference-events.js"></script><script defer src="../../paid-record.js"></script><script defer src="../../edition-header.js"></script><script defer src="../../organizer-edition.js"></script><script defer src="../roster.js"></script>
+<link rel="stylesheet" href="theme.css">
+<script defer src="focus.js"></script>
+</head><body>
+<a class="skip" href="#main">К участникам</a>
+<header><div class="wrap top" data-section="organizer"><a class="brand" href="catalog-edition.html"><i aria-hidden="true"></i>EventHub</a></div></header>
+<main class="wrap" id="main"><div class="mast"><h1>Список участников</h1></div>
+<section id="signin"><a class="btn accent" href="guest-access.html?account=1&amp;organizer=1#login">Войти как организатор</a></section>
+<section id="roster" hidden><label for="meeting">Мероприятие</label><select id="meeting"></select>
+<div class="session"><img src="press.svg" alt=""><div><strong id="when"></strong><p id="where" class="meta"></p></div><b id="occupied"></b></div>
+<div class="tools"><label>Поиск участников<input type="search" id="query" placeholder="Имя или email"></label>
+<label class="check"><input type="checkbox" id="cancelled">Включить отменённые</label>
+<button id="export" class="btn outlined">Подготовить CSV</button></div>
+<p id="feedback" role="status"></p><p id="result" aria-live="polite"></p>
+<div class="scroll"><table hidden><caption>Участники выбранного мероприятия</caption><thead><tr><th>Имя</th><th>Email</th><th>Статус</th><th>Дата записи</th></tr></thead><tbody></tbody></table></div>
+<button id="more" class="btn outlined" hidden>Показать ещё</button>
+</section></main>
+<footer><div class="wrap footer-bar">EventHub</div></footer>
+</body></html>

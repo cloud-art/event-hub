@@ -1,0 +1,44 @@
+/* Общие элементы экранов EventHub. */
+:root {
+  --ok:#235c45; --ok-bg:#e1f1e7; --cancel:#7f3544; --cancel-bg:#f8e9e9;
+  --disabled-bg:#eeeef0; --disabled-ink:#666570;
+}
+header{background:var(--white);border-top:0}
+.edition-bar nav a{border:0;align-self:center;border-radius:var(--radius);min-height:44px}
+.edition-bar nav a[aria-current]{background:var(--mint)}
+a:hover,button:hover,summary:hover{text-decoration:none}
+.posters .poster-banner{
+  background-color:var(--cover);color:var(--cover-ink);
+  border-radius:var(--radius);min-height:184px;padding-inline:32px;
+}
+.poster-banner strong{font-family:var(--display);font-weight:var(--head-weight);max-width:22ch}
+.poster-banner small{color:inherit}
+.posters .archive{background-color:var(--archive);background-image:url("../plan.svg");color:var(--ink)}
+.entry{padding-block:var(--row)}
+.entry img,.session img{border-radius:var(--radius)}
+.admission{color:var(--accent)}
+.btn{border-radius:var(--radius);transition:background-color .12s,color .12s}
+.btn.default{--btn-bg:var(--mint);--btn-hover:var(--rule)}
+.btn.ghost{--btn-hover:var(--mint)}
+.btn.accent{--btn-hover:var(--link-hover)}
+.btn.outlined{border-color:var(--dark);--btn-hover:var(--mint)}
+.btn:disabled,.btn:disabled:hover{background:var(--disabled-bg);color:var(--disabled-ink);border-color:var(--rule);cursor:not-allowed}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input:hover:not(:disabled),select:hover:not(:disabled){border-color:var(--dark)}
+#event,#event.print-edition{--wash:var(--mint);--print:var(--accent)}
+.terms .btn{min-width:132px}
+.terms [role=status] b{color:var(--ok)}
+.session b{font-variant-numeric:tabular-nums}
+th{background:var(--mint);color:var(--accent)}
+td{padding-block:var(--table-row)}
+.roster-status{display:inline-block;padding:3px 8px;border-radius:var(--radius);font:550 14px/1.35 var(--sans);color:var(--accent);background:var(--mint)}
+.roster-status.confirmed{color:var(--ok);background:var(--ok-bg)}
+.roster-status.cancelled{color:var(--cancel);background:var(--cancel-bg)}
+@media(max-width:620px){
+  .mast .picker{margin-inline-start:auto}
+  .posters .poster-banner{min-height:142px;padding:12px;background-size:auto 90%;background-position:right -60px center}
+  .poster-banner strong{max-width:11ch}
+  .top.edition-bar{padding-bottom:4px}
+  .roster-status{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.btn{transition:none}}

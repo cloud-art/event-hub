@@ -1,0 +1,95 @@
+/* Hallmark: печатная афиша, абрикосовая бумага и терракотовая краска. */
+@import url("../controls.css");
+:root {
+  --paper:#fffefa; --white:#fff; --ink:#302327; --muted:#66575a; --rule:#e8d6ca;
+  --accent:#a64630; --link-hover:#803526; --focus:#275a99; --dark:#9c6856;
+  --mint:#faebdc; --cover:#f2bf91; --cover-ink:#4b302b; --archive:#e1eadb;
+  --sans:system-ui,sans-serif; --number:var(--sans); --display:Georgia,"Times New Roman",serif;
+  --head-weight:500; --row:16px; --table-row:11px; --radius:4px;
+  --veil:rgb(48 35 39 / 38%); --dialog-shadow:0 12px 48px rgb(48 35 39 / 16%);
+}
+.edition-bar nav{column-gap:4px}
+.mast h1,.event-facts h1,.entry h4,.date strong,.reading h2{font-family:var(--display);font-weight:500}
+.entry h4{font-size:26px}.entry h4 a{color:var(--ink)}.entry h4 a:hover{color:var(--accent)}
+.date strong{color:var(--accent);line-height:.95}.clock{font-variant-numeric:tabular-nums}
+.posters .poster-banner:not(.archive){background-image:url("press.svg")}
+.day{border-top:1px solid var(--dark)}.city h3::before{display:none}
+.event-facts .intro{color:var(--muted)}
+.reading section+section p{font-family:var(--display)}
+.checkout h1,#entry h1,.booking h2,.empty h2,dialog h2,.guest-layout aside h2,.checkout aside h2{
+  font-family:var(--display);font-weight:500;line-height:1.12
+}
+.btn{padding:10px 16px;min-height:44px}
+.btn.accent{padding-inline:20px}
+.btn.ghost{padding-inline:12px}
+:is(input,select,button,.btn):focus-visible{outline:2px solid var(--focus);outline-offset:0}
+:is(input,select,textarea,button,.btn)[data-pointer-focus]:focus{outline:none}
+:is(input,select,textarea)[data-pointer-focus]:focus{--rule:var(--dark);border-color:var(--dark)}
+.btn:not(:disabled):active{transform:translateY(1px)}
+.posters .poster-banner{min-height:272px;margin-top:16px;padding:24px 40px;gap:8px}
+.poster-banner strong{font-size:44px;max-width:22ch}
+.posters .poster-banner.archive{background-size:auto 100%}
+.session,.tools{padding-block:16px}
+.guest-layout,.checkout{column-gap:48px;padding-block:28px 40px}
+.guest-layout aside img,.checkout aside img,.booking img{border-radius:var(--radius)}
+.amount b,.booking time{font-variant-numeric:tabular-nums}
+.group-links{display:flex;justify-content:space-between}
+.group-links a:last-child{margin:0}
+body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+body>main{flex:1 0 auto;min-width:0}
+body>footer{display:block;padding:0;background:var(--white)}
+.footer-bar{padding-block:20px;color:var(--ink);font-weight:600}
+.record-views a{margin:0;border-bottom-width:2px}
+.booking .state{background:var(--mint);padding:3px 8px;border-radius:var(--radius);font-size:14px}
+.booking .state.confirmed{color:var(--ok);background:var(--ok-bg)}
+.invite-origin b{padding:0;background:none;color:inherit;font-weight:400}
+.booking .result button.ghost{--btn-ink:var(--muted);font-weight:500}
+input[type=search],.guest-layout input{font-weight:400}
+:is(#withdraw,#participation,#cancel-dialog){
+  width:min(464px,calc(100% - 32px));max-width:none;max-height:88dvh;overflow:auto;
+  margin:auto;padding:28px;border:1px solid var(--rule);border-radius:8px;
+  color:var(--ink);background:var(--white);box-shadow:var(--dialog-shadow);overscroll-behavior:contain
+}
+#participation:has(#party:not([hidden])){width:min(560px,calc(100% - 32px))}
+:is(#withdraw,#participation,#cancel-dialog)::backdrop{background:var(--veil)}
+body:has(dialog[open]){overflow:hidden}
+dialog h2,#participation h2{font-size:28px}
+dialog h2+p{margin-top:12px}
+#withdraw form,#cancel-dialog form{gap:8px;justify-content:flex-end;margin-top:20px;padding:0}
+#cancel-dialog [data-confirm]{background:var(--accent);color:var(--white)}
+#cancel-dialog [data-confirm]:hover{background:var(--link-hover)}
+#party fieldset{margin-block:12px;padding:12px 16px;border-radius:var(--radius)}
+#party label+label{margin-top:8px}
+.calendar,.identity-panel{transform-origin:top right}
+@keyframes edition-dialog-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes edition-fade-in{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+  dialog[open]{animation:edition-dialog-in 160ms ease-out}
+  dialog[open]::backdrop,details[open]>.calendar,details[open]>.identity-panel{animation:edition-fade-in 140ms ease-out}
+}
+@media(min-width:681px){
+  .mast{padding-block:32px 20px}.day{grid-template-columns:152px minmax(0,1fr);padding-block:20px 32px}
+  .date strong{font-size:82px}.mast h1,.event-facts h1{font-size:58px}
+  .event-lead{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+  .guest-layout,.checkout{grid-template-columns:minmax(0,300px) minmax(0,480px)}
+  .checkout:has(#participants){grid-template-columns:minmax(0,300px) minmax(0,576px)}
+}
+@media(max-width:680px){
+  .entry h4{font-size:21px}.date{background:none;padding-inline:0;color:var(--accent)}
+  .event-facts h1{font-size:38px}.mast h1{font-size:30px}
+  .posters .poster-banner{min-height:192px;margin-top:12px;padding:14px 16px;gap:4px}
+  .posters .poster-banner.archive{position:relative;background-image:none;padding-right:42%;overflow:hidden}
+  .posters .poster-banner.archive::after{
+    content:"";position:absolute;inset:0 0 0 62%;pointer-events:none;
+    background:url("plan.svg") 58% center / cover no-repeat
+  }
+  .poster-banner strong{font-size:27px;max-width:11ch}
+  .guest-layout,.checkout{gap:20px;padding-block:16px 32px}
+  .edition-bar nav a{padding-inline:8px;font-size:14px}
+  .tools{gap:8px 12px}
+  .record-views{padding-block:4px}
+  :is(#withdraw,#participation,#cancel-dialog),#participation:has(#party:not([hidden])){
+    width:100%;margin:auto 0 0;padding:24px 20px max(20px,env(safe-area-inset-bottom));border-radius:8px 8px 0 0
+  }
+  #withdraw form,#cancel-dialog form{display:grid;grid-template-columns:minmax(0,1fr)}
+}
