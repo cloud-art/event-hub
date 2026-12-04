@@ -50,24 +50,29 @@ final class AccountController
 
     public function page(): Response
     {
-        // Секрет во фрагменте не попадает в журнал HTTP; простое открытие ссылки не погашает её.
         $nonce = base64_encode(random_bytes(18));
         return new Response(<<<HTML
             <!doctype html><html lang="ru"><meta charset="utf-8"><title>Подтверждение email</title>
-            <button type="button">Подтвердить email</button><p role="status"></p>
+            <p role="status"></p><button type="button" hidden>Попробовать ещё раз</button>
             <script nonce="$nonce">
             const token = location.hash.slice(1);
             history.replaceState(null, '', location.pathname);
-            document.querySelector('button').onclick = async function () {
-                this.disabled = true;
-                const status = document.querySelector('[role=status]');
+            const retry = document.querySelector('button');
+            const status = document.querySelector('[role=status]');
+            async function confirmEmail() {
+                retry.hidden = true;
+                status.textContent = 'Подтверждаем email…';
                 try {
                     const r = await fetch('/api/v1/accounts/confirm-email', {method:'POST',
-                        headers:{'Content-Type':'application/json'}, body:JSON.stringify({token})});
+                        headers:{'Content-Type':'application/json'}, body:JSON.stringify({token}),
+                        signal:AbortSignal.timeout(10000)});
                     if (r.status !== 204 && r.status !== 400) throw Error();
                     status.textContent = r.status === 204 ? 'Email подтверждён.' : 'Ссылка недействительна.';
-                } catch { this.disabled = false; status.textContent = 'Не удалось подтвердить email. Попробуйте ещё раз.'; }
-            };
+                } catch { retry.hidden = false; status.textContent = 'Не удалось подтвердить email. Попробуйте ещё раз.'; }
+            }
+            retry.onclick = confirmEmail;
+            if (/^[0-9a-f]{64}$/.test(token)) confirmEmail();
+            else status.textContent = 'Ссылка недействительна.';
             </script></html>
             HTML, 200, ['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer',
                 'Content-Security-Policy' => "default-src 'none'; script-src 'nonce-$nonce'; connect-src 'self'; frame-ancestors 'none'"]);
