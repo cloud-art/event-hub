@@ -8,6 +8,7 @@ export { getAccountEvent } from "./getAccountEvent.ts";
 export { getAvailability } from "./getAvailability.ts";
 export { getExport } from "./getExport.ts";
 export { getPublicEvent } from "./getPublicEvent.ts";
+export { getSessionNavigation } from "./getSessionNavigation.ts";
 export { listAccountEvents } from "./listAccountEvents.ts";
 export { listOrganizerEvents } from "./listOrganizerEvents.ts";
 export { listParticipants } from "./listParticipants.ts";

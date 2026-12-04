@@ -14,14 +14,17 @@ final class OrganizerController
                 static function ($db,$account) use ($request,$operation,$id,$job) {
                     $user = (int)$account['id'];
                     $service = new Participants($db);
+                    if ($operation === 'navigation' || $operation === 'events') {
+                        $role = $db->prepare("SELECT FROM staff_roles,organizer_source WHERE account_id=? AND checked_at>clock_timestamp()-interval '60 seconds'");
+                        $role->execute([$user]);
+                        $allowed = $role->fetch() !== false;
+                        if ($operation === 'navigation') return new JsonResponse(['organizer'=>$allowed]);
+                        if ($allowed) return new JsonResponse(['events'=>$service->events($user)]);
+                        $service->audit($user,$id,$job,'events.denied');
+                        return new JsonResponse(['error'=>'forbidden'],403);
+                    }
                     $events = $service->events($user,$id);
-                    if ($operation === 'events' && $events) return new JsonResponse(['events'=>$events]);
                     if (!$events) {
-                        if ($operation === 'events') {
-                            $role = $db->prepare("SELECT FROM staff_roles,organizer_source WHERE account_id=? AND checked_at>clock_timestamp()-interval '60 seconds'");
-                            $role->execute([$user]);
-                            if ($role->fetch() !== false) return new JsonResponse(['events'=>[]]);
-                        }
                         $service->audit($user,$id,$job,$operation.'.denied');
                         return new JsonResponse(['error'=>'forbidden'],403);
                     }

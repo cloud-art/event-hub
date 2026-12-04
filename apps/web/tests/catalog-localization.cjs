@@ -130,7 +130,7 @@ async function run() {
       const card = '/events/city-archive?lang=en&from=catalog#program';
       await open(page, card, 'en');
       assert.equal(await session(page), 401);
-      const login = page.getByRole('link', { name: 'Sign in', exact: true });
+      const login = page.locator('main').getByRole('link', { name: 'Sign in', exact: true });
       await page.waitForFunction(path => [...document.querySelectorAll('a[href]')].some(a =>
         new URL(a.href).searchParams.get('returnTo') === path), card);
       await login.click();

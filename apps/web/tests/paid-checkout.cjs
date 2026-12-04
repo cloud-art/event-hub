@@ -23,6 +23,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || '/opt/node_modules/p
       const reply = (json, status = 200) => route.fulfill({ json, status, headers });
       if (method === 'OPTIONS') return route.fulfill({ status: 204, headers });
       if (method === 'GET' && path === `/events/${id}/availability`) return reply({ remaining: 5 });
+      if (method === 'GET' && path === '/me/navigation') return signedIn ? reply({ organizer: false }) : reply({}, 401);
       if (method === 'GET' && path === `/events/${id}/registration-access`) {
         if (!signedIn) return reply({ error: 'authentication_required' }, 401);
         return reply(free ? { available: true, format: 'hybrid' }
@@ -59,7 +60,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || '/opt/node_modules/p
 
     await page.goto(card);
     await page.waitForFunction(() => document.querySelector('a[href*="returnTo"]')?.href.includes('%23group'));
-    await page.getByRole('link', { name: 'Войти', exact: true }).click();
+    await page.locator('main').getByRole('link', { name: 'Войти', exact: true }).click();
     await page.getByLabel('Email').fill('booker@example.invalid');
     await page.getByLabel('Пароль').fill('тест');
     await page.getByRole('button', { name: 'Войти', exact: true }).click();

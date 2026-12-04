@@ -9,7 +9,7 @@ const { chromium } = require('/opt/node_modules/playwright-core');
         const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
         const card = base + '/events/print-studio?lang=ru&from=catalog#program';
         await page.goto(card);
-        const link = page.getByRole('link', { name: 'Войти', exact: true });
+        const link = page.locator('main').getByRole('link', { name: 'Войти', exact: true });
         await page.waitForFunction(() => document.querySelector('a[href*="returnTo"]')?.href.includes('%23program'));
         await link.click();
         let result = 401;

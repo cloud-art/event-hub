@@ -25,7 +25,7 @@ const { chromium } = require('/opt/node_modules/playwright-core');
       return route.fulfill({ headers, json: { status: 'confirmed', groupId: 'group-test' } });
     });
     await page.goto(base + card);
-    await page.getByRole('link', { name: 'Войти' }).click();
+    await page.locator('main').getByRole('link', { name: 'Войти' }).click();
     await page.getByLabel('Email').fill('booker@example.invalid');
     await page.getByLabel('Пароль').fill('тест');
     await page.getByRole('button', { name: 'Войти' }).click();

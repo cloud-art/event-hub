@@ -6,6 +6,7 @@ import type { AccountEvent as Summary, GetAccountEvent200 as Details } from "@/l
 import { browserConfig } from "@/lib/transport";
 import { Button } from "@/components/ui/button";
 import type { PublicLang } from "../../../app/events";
+import { cardReturnPath } from "../../login/model/return-path";
 
 const paymentLabels = {
   ru: { checking: "Проверяем оплату", refunding: "Возврат в процессе", refunded: "Оплата возвращена",
@@ -52,6 +53,12 @@ export function AccountEvents({ origin, id, lang }: { origin: string | null; id:
   const [notice, setNotice] = useState("");
   const cancellation = useRef<AbortController | null>(null);
   const path = `/me/events${id ? `/${encodeURIComponent(id)}` : ""}${en ? "?lang=en" : ""}`;
+  useEffect(() => {
+    if (view === "login") {
+      const returnTo = cardReturnPath(location.pathname + location.search + location.hash);
+      location.replace(`/login?${new URLSearchParams({ lang, returnTo })}`);
+    }
+  }, [view, lang]);
   useEffect(() => {
     if (leaving) return;
     let active: AbortController | undefined;
@@ -140,7 +147,6 @@ export function AccountEvents({ origin, id, lang }: { origin: string | null; id:
     {id && <Link className="mb-3 inline-block text-[.9375rem]" href={en ? "/me/events?lang=en" : "/me/events"}>{en ? "My events" : "Мои мероприятия"}</Link>}
     <h1 className={`border-b-2 border-foreground pb-4 [font-family:Georgia,serif] ${id ? "mb-6 text-balance" : "mb-0"}`}>{detail?.title ?? (id ? (en ? "Event" : "Мероприятие") : (en ? "My events" : "Мои мероприятия"))}</h1>
     {view === "loading" && <p role="status">{en ? "Loading…" : "Загрузка…"}</p>}
-    {view === "login" && <Link href={{ pathname: "/login", query: { returnTo: path, lang } }}>{en ? "Sign in" : "Войти"}</Link>}
     {view === "error" && <><p role="alert">{en ? "Could not load data." : "Не удалось загрузить данные."}</p>
       <Button type="button" variant="outline" onClick={() => setAttempt(attempt + 1)}>{en ? "Retry" : "Повторить"}</Button></>}
     {notice && view !== "login" && <p role="status">{notice}</p>}

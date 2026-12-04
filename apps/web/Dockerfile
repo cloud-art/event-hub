@@ -8,5 +8,5 @@ COPY pages pages
 COPY features features
 COPY lib lib
 COPY components components
-COPY postcss.config.mjs tsconfig.json proxy.ts ./
+COPY next.config.mjs postcss.config.mjs tsconfig.json proxy.ts ./
 CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0"]

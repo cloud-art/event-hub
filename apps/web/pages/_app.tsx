@@ -11,7 +11,7 @@ export default function App({ Component, pageProps }: AppProps) {
   if (switchUrl) switchUrl.searchParams.set("lang", en ? "ru" : "en");
   return <>
     <Head><title>{en ? "EventHub | Events" : "EventHub | Мероприятия"}</title></Head>
-    <SiteHeader lang={en ? "en" : "ru"} languageSwitch={switchUrl && (
+    <SiteHeader origin={pageProps.origin ?? pageProps.apiOrigin ?? null} lang={en ? "en" : "ru"} languageSwitch={switchUrl && (
       <a href={switchUrl.pathname + switchUrl.search} lang={en ? "ru" : "en"} hrefLang={en ? "ru" : "en"}
         onClick={e => { e.currentTarget.hash = window.location.hash; }}>{en ? "Русский" : "English"}</a>
     )} />

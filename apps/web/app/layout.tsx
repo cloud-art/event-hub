@@ -3,6 +3,7 @@ import "./globals.css";
 import { SiteHeader } from "../features/navigation";
 import { headers } from "next/headers";
 import { publicLang } from "./events";
+import { accountApiOrigin } from "../lib/account-api-origin";
 
 export async function generateMetadata() {
   const en = (await headers()).get("x-eventhub-catalog-lang") === "en";
@@ -12,9 +13,10 @@ export async function generateMetadata() {
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const lang = publicLang((await headers()).get("x-eventhub-catalog-lang"));
+  const request = await headers();
+  const lang = publicLang(request.get("x-eventhub-catalog-lang"));
   return <html lang={lang} data-eventhub-theme=""><body>
-    <SiteHeader lang={lang} />
+    <SiteHeader lang={lang} origin={accountApiOrigin(request.get("host") ?? undefined)} />
     {children}
   </body></html>;
 }

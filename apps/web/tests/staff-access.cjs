@@ -11,7 +11,7 @@ const { chromium } = require('/opt/node_modules/playwright-core');
       try {
         const page = await context.newPage();
         await page.goto(card);
-        await page.getByRole('link', { name: 'Войти', exact: true }).click();
+        await page.locator('main').getByRole('link', { name: 'Войти', exact: true }).click();
         await page.getByLabel('Email').fill(email);
         await page.getByLabel('Пароль').fill(process.env.TEST_PASSWORD);
         const access = page.waitForResponse(r => r.url() === endpoint + '/registration-access' && r.request().method() === 'GET');

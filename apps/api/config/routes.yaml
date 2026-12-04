@@ -80,6 +80,11 @@ browser_preflight:
     requirements: {suffix: '/refresh|'}
     defaults: {client: browser, operation: preflight, suffix: ''}
     methods: [OPTIONS]
+session_navigation:
+    path: /api/v1/me/navigation
+    controller: App\Organizer\OrganizerController::handle
+    defaults: {operation: navigation}
+    methods: [GET, OPTIONS]
 organizer_events:
     path: /api/v1/organizer/events
     controller: App\Organizer\OrganizerController::handle

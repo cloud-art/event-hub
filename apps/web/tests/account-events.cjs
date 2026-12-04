@@ -55,7 +55,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
       await page.bringToFront();
     };
     const login = async (address, returnUrl) => {
-      await page.getByRole("link", { name: "Войти", exact: true }).click();
+      if (returnUrl === card) await page.locator("main").getByRole("link", { name: "Войти", exact: true }).click();
       await page.getByLabel("Email").fill(address);
       await page.getByLabel("Пароль").fill(password);
       await page.getByRole("button", { name: "Войти" }).click();
@@ -74,7 +74,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     await page.getByRole("button", { name: "Выйти" }).waitFor();
     assert.equal(await page.getByRole("link", { name: "Перейти к трансляции" }).count(), 0);
     await page.getByRole("button", { name: "Выйти" }).click();
-    await page.waitForURL(list);
+    await page.waitForURL(u => u.pathname === "/login");
     await confirmAccount(colleague);
     await page.goto(detail);
     await login(colleague, detail);
@@ -82,7 +82,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     await page.getByText(/Ваше время:.*16:00/).waitFor();
     await page.getByText(/12:00 \(Москва\)/).waitFor();
     await page.getByRole("button", { name: "Выйти" }).click();
-    await page.waitForURL(list);
+    await page.waitForURL(u => u.pathname === "/login");
     await confirmAccount(other);
     await login(other, list);
     await page.getByText("У вас пока нет мероприятий.").waitFor();

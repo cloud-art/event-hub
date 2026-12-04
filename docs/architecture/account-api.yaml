@@ -72,6 +72,15 @@ paths:
         '403': *error
         '404': *error
         '409': *error
+  /me/navigation:
+    get:
+      operationId: getSessionNavigation
+      security: *session
+      responses:
+        '200': { description: Доступ текущего аккаунта к кабинету организатора, headers: *privateHeaders, content: { application/json: { schema: { type: object, required: [organizer], properties: { organizer: { type: boolean } } } } } }
+        '401': *error
+        '403': *error
+        '503': *error
   /organizer/events:
     get:
       operationId: listOrganizerEvents

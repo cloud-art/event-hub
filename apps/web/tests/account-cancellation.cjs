@@ -58,7 +58,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     await page.reload();
     await select(rows[0].email);
     await button("Подтвердить отмену").click();
-    await page.getByRole("link", { name: "Войти", exact: true }).waitFor();
+    await page.waitForURL(u => u.pathname === "/login" && u.searchParams.get("returnTo") === "/me/events/lesson");
     assert.equal(await page.getByText(rows[0].email).count(), 0);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

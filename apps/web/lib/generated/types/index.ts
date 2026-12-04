@@ -13,6 +13,7 @@ export type { GetAccountEventPathParams, GetAccountEvent200, GetAccountEvent401,
 export type { GetAvailabilityPathParams, GetAvailability200, GetAvailability404, GetAvailability410, GetAvailabilityQueryResponse, GetAvailabilityQuery } from "./GetAvailability.ts";
 export type { GetExportPathParams, GetExport200, GetExport400, GetExport401, GetExport403, GetExport404, GetExport503, GetExportQueryResponse, GetExportQuery } from "./GetExport.ts";
 export type { GetPublicEventPathParams, GetPublicEventQueryParamsLangEnum, GetPublicEventQueryParams, GetPublicEvent200, GetPublicEvent400, GetPublicEvent404, GetPublicEvent410, GetPublicEventQueryResponse, GetPublicEventQuery } from "./GetPublicEvent.ts";
+export type { GetSessionNavigation200, GetSessionNavigation401, GetSessionNavigation403, GetSessionNavigation503, GetSessionNavigationQueryResponse, GetSessionNavigationQuery } from "./GetSessionNavigation.ts";
 export type { ParticipantsModeEnum, Group } from "./Group.ts";
 export type { ListAccountEvents200, ListAccountEvents401, ListAccountEvents403, ListAccountEventsQueryResponse, ListAccountEventsQuery } from "./ListAccountEvents.ts";
 export type { ListOrganizerEvents200, ListOrganizerEvents401, ListOrganizerEvents403, ListOrganizerEvents503, ListOrganizerEventsQueryResponse, ListOrganizerEventsQuery } from "./ListOrganizerEvents.ts";
