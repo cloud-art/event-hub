@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход | EventHub</title>
+  <link rel="stylesheet" href="catalog-reference.css">
+  <link rel="stylesheet" href="guest-access.css">
+  <script defer src="reference-events.js"></script><script defer src="guest-access.js"></script>
+</head>
+<body>
+<a class="skip" href="#entry">К форме</a>
+<header><div class="wrap top"><a class="brand" id="brand" href="catalog-edition.html"><i aria-hidden="true"></i>EventHub</a></div></header>
+<main class="wrap">
+  <nav><a class="btn ghost" id="back" href="event-edition.html#print-studio">‹ К мероприятию</a></nav>
+  <div class="guest-layout">
+    <aside aria-label="Выбранная встреча"><img src="press.svg" alt=""><div><h2 id="meeting"></h2><p id="when"></p><p id="where"></p></div></aside>
+    <section id="entry" tabindex="-1">
+      <h1 tabindex="-1">Вход</h1>
+      <p class="intro"></p>
+      <form hidden autocomplete="off">
+        <label>Email<input id="email" type="email" required value="guest@example.test" autocomplete="off"></label>
+        <label>Пароль<input id="password" type="password" required value="eventhub-demo" autocomplete="off"></label>
+        <p role="alert" hidden>Используйте тестовые данные: guest@example.test и eventhub-demo.</p>
+        <button class="btn accent" type="submit">Войти</button>
+      </form>
+      <div class="secondary"></div>
+      <small>Демоверсия. Используйте заполненные тестовые данные. Письма не отправляются.</small>
+      <noscript>Для демонстрационного входа нужен JavaScript.</noscript>
+    </section>
+  </div>
+</main></body></html>

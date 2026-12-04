@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru" data-type="service">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Журнал встреч | EventHub</title>
+  <link rel="stylesheet" href="journal.css">
+  <script defer src="journal.js"></script>
+</head>
+<body>
+  <header><a href="directions.html#issue">Все направления</a><b>EventHub</b><a href="#mine">Мои мероприятия</a></header>
+  <main tabindex="-1">
+    <section id="catalog">
+      <div class="mast"><h1>Журнал встреч</h1><p>Март<br><strong>2027</strong></p></div>
+      <div class="bar"><span>Содержание выпуска</span><label>Город <select id="city"><option>Все города</option><option>Казань</option><option>Екатеринбург</option></select></label></div>
+      <div class="spread">
+        <article data-city="Казань"><a class="story" href="#studio" data-step="studio">
+          <div class="plate"><img src="press.svg" alt="" width="600" height="340"><span aria-hidden="true">01</span></div>
+          <p class="meta">20 марта / Казань</p><h2>Студия печатной графики</h2>
+        </a><p>Открытая встреча о ручной печати: от эскиза до первого оттиска.</p></article>
+        <article data-city="Екатеринбург"><a class="story" href="#archive">
+          <div class="plate"><img src="plan.svg" alt="" width="600" height="340"><span aria-hidden="true">02</span></div>
+          <p class="meta">27 марта / Екатеринбург</p><h2>Как читать городской архив</h2>
+        </a><p>Встреча о том, что планы и фотографии рассказывают об истории улиц.</p></article>
+      </div>
+    </section>
+    <section id="page" hidden></section>
+  </main>
+  <footer><span>EventHub / Журнал встреч</span><span>Март 2027</span></footer>
+</body>
+</html>

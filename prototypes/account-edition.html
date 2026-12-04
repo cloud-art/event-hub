@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мои мероприятия | EventHub</title>
+  <link rel="stylesheet" href="catalog-reference.css"><link rel="stylesheet" href="cancel-dialog.css"><link rel="stylesheet" href="account-edition.css">
+  <script defer src="reference-events.js"></script><script defer src="paid-record.js"></script><script defer src="account-edition.js"></script>
+</head><body>
+<a class="skip" href="#main">К записям</a>
+<header><div class="wrap top"><a class="brand" href="catalog-edition.html"><i aria-hidden="true"></i>EventHub</a><a class="btn ghost" href="catalog-edition.html">Каталог</a><span class="active account" aria-current="page">Мои мероприятия</span></div></header>
+<main class="wrap" id="main"><div class="mast"><h1 tabindex="-1">Мои мероприятия</h1></div>
+  <nav class="record-views" aria-label="Разделы записей"><a href="#current">Актуальные</a><a href="#history">История</a></nav>
+  <div id="cancel-notice" hidden><span>Запись отменена</span><a class="btn ghost" href="#history">Посмотреть в истории</a></div>
+  <div id="records" aria-live="polite"></div></main>
+<dialog id="cancel-dialog" aria-labelledby="cancel-title">
+  <h2 id="cancel-title">Отменить запись?</h2>
+  <strong>Студия печатной графики: второй сеанс</strong><p>20 марта · 14:00 · Казань</p>
+  <p role="status"></p><small>Демонстрационная операция. Деньги не переводятся.</small>
+  <form method="dialog"><button class="btn outlined" autofocus>Оставить запись</button><button type="button" class="btn" data-confirm>Подтвердить отмену</button></form>
+</dialog></body></html>

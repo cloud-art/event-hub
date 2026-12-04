@@ -1,0 +1,60 @@
+/* Hallmark: городской указатель; крупные названия мест, отдельная колонка событий. */
+/* На узком экране каждая площадка остаётся рядом со своей программой. */
+:root {
+  --paper: #fcfcf8; --ink: #192b32; --blue: #194993; --ice: #e7f0fa;
+  --mint: #e1efdf; --line: #9babaf; --white: #fff; --focus: #ae4028;
+  --sans: system-ui, sans-serif; --serif: Georgia, serif;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+html, body { overflow-x: clip }
+body { margin: 0; color: var(--ink); background: var(--paper); font: 16px/1.5 var(--sans) }
+.wrap { width: min(1120px, calc(100% - 48px)); margin-inline: auto }
+header { border-bottom: 1px solid var(--ink) }
+.bar, .mast, .tools { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap }
+.bar { min-height: 60px }
+.bar b { font-size: 23px }
+a, button { color: var(--blue); text-underline-offset: 4px }
+a, .link { padding-block: 10px }
+button, select { font: inherit; cursor: pointer }
+button { background: none; border: 0; padding: 0; text-align: left }
+button:hover, a:hover { text-decoration: underline }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px }
+.mast { padding: 40px 0 24px; align-items: baseline; border-bottom: 3px solid var(--blue) }
+h1, h2, h3 { margin: 0; min-width: 0; overflow-wrap: break-word; line-height: 1.12 }
+h1 { font: 500 62px/1.05 var(--serif); color: var(--blue) }
+.mast p { margin: 0; font-size: 20px }
+.tools { padding: 16px 0 }
+select { min-height: 44px; margin-left: 6px; border: 1px solid var(--line); background: var(--white); color: var(--ink); padding: 6px }
+.link { text-decoration: underline }
+article { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--blue) }
+article:last-child { border-bottom: 1px solid var(--blue) }
+.place, .listing { padding: 24px 28px }
+.place { background: var(--ice); display: flex; gap: 18px; align-items: baseline }
+article:nth-of-type(2) .place { background: var(--mint) }
+.index { color: var(--blue); font-variant-numeric: tabular-nums; border-top: 2px solid currentColor }
+.place h2 { font: 500 38px/1.2 var(--serif) }
+.place p { margin: 4px 0 }
+.listing { align-self: center }
+time { font-variant-numeric: tabular-nums }
+h3 button { font-size: 23px; font-weight: 650; min-height: 44px; line-height: 1.25; text-decoration: underline; text-decoration-thickness: 1px }
+main { padding-bottom: 60px }
+.back { margin: 18px 0 }
+.memo { border-left: 4px solid var(--blue); background: var(--ice); padding: 14px 20px; width: fit-content }
+.primary { background: var(--blue); color: var(--white); padding: 12px 20px; border-radius: 3px }
+.primary:active { transform: translateY(1px) }
+.program { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; border-top: 1px solid var(--line); margin-top: 28px; padding-top: 24px }
+.program img { width: 100%; height: auto }
+ol { padding-left: 26px }
+li { padding: 7px 0; border-bottom: 1px solid var(--line) }
+#receipt { margin-top: 24px }
+@media (max-width: 760px) {
+  .wrap { width: calc(100% - 32px) }
+  h1 { font-size: 40px }
+  .mast { padding-top: 26px }
+  article, .program { grid-template-columns: minmax(0, 1fr) }
+  .place, .listing { padding: 16px }
+  .place h2 { font-size: 30px }
+  .tools { gap: 4px 16px }
+  .program img { max-width: 360px }
+}

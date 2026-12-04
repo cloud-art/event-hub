@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru" data-type="software">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <title>Диспетчерская | EventHub</title>
+  <link rel="stylesheet" href="dispatch.css">
+  <script defer src="dispatch.js"></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <a class="brand" href="#catalog" aria-label="EventHub, каталог">EventHub</a>
+    <nav aria-label="Разделы"><a href="#catalog">Каталог</a><a href="#account">Мои мероприятия</a></nav>
+  </div></header>
+  <main class="wrap">
+    <section id="catalog">
+      <div class="mast">
+        <div><h1 tabindex="-1">Диспетчерская</h1><p class="month">Март <span>2027</span></p></div>
+        <div class="calendar" aria-hidden="true"></div>
+      </div>
+      <div class="tools"><h2>Расписание</h2><label>Город <select id="city"><option>Все города</option><option>Казань</option><option>Екатеринбург</option></select></label></div>
+      <article class="row" data-city="Казань">
+        <time datetime="2027-03-20T10:00:00+03:00"><b>20</b> марта</time>
+        <div><h3><a href="#print-studio" data-step="studio">Студия печатной графики</a></h3><p>Казань</p></div>
+        <div class="clock">10:00 <small>UTC+3</small></div>
+        <img src="press.svg" alt="">
+      </article>
+      <article class="row" data-city="Екатеринбург">
+        <time datetime="2027-03-27T16:00:00+05:00"><b>27</b> марта</time>
+        <div><h3><a href="#city-archive">Как читать городской архив</a></h3><p>Екатеринбург</p></div>
+        <div class="clock">16:00 <small>UTC+5</small></div>
+        <img src="plan.svg" alt="">
+      </article>
+    </section>
+    <section id="screen" hidden></section>
+  </main>
+  <footer class="wrap"><a href="directions.html#dispatch">К направлениям дизайна</a><span>EventHub / Диспетчерская</span></footer>
+</body>
+</html>

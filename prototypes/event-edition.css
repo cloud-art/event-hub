@@ -1,0 +1,30 @@
+#event { --print:#255143; --wash:#dfede6 }
+#event.print-edition { --print:#853621; --wash:#ffe3d8 }
+.intro { margin:16px 0 24px; max-width:42ch; font-size:21px; line-height:1.45 }
+.reading { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); max-width:none; padding-top:30px }
+.reading section { display:block; padding:0; border:0 }
+.reading section:first-child { padding-right:32px }
+.reading section+section { padding-left:28px; border-left:1px solid var(--rule) }
+.reading h2 { font-size:22px; margin-bottom:18px }
+.reading ol { padding:0; list-style:none; counter-reset:step }
+.reading li { display:flex; align-items:baseline; gap:14px; counter-increment:step; font-size:19px }
+.reading li+li { margin-top:12px }
+.reading li::before { content:counter(step,decimal-leading-zero); flex:none; padding:3px 8px; border-radius:3px; font:600 16px/1.5 var(--number); background:var(--wash); color:var(--print) }
+.reading section+section p { font:500 32px/1.15 Georgia,serif }
+@media(max-width:680px){
+  .intro { font-size:18px; margin:12px 0 16px }
+  .reading { grid-template-columns:minmax(0,1fr); gap:26px; padding-top:20px }
+  .reading h2 { margin-bottom:12px }
+  .reading section:first-child,.reading section+section { border:0; padding:0 }
+  .reading li { gap:10px; font-size:17px }
+  .reading section+section p { font-size:26px }
+}
+#participation{width:min(440px,calc(100% - 32px));max-height:90dvh;box-sizing:border-box;margin:auto;padding:28px;border:1px solid var(--rule);border-radius:8px;color:var(--ink);background:var(--white)}
+#participation::backdrop{background:rgb(24 34 49 / 44%)}
+body:has(#participation[open]){overflow:hidden}
+#participation .dismiss{position:absolute;right:8px;top:8px;width:44px;font-size:24px}
+#participation h2{padding-right:28px;font-size:24px}#participation h3{margin:20px 0 6px;font-size:20px}
+.confirm-terms{margin:18px 0;border-block:1px solid var(--rule);padding:12px 0}.confirm-terms span{display:block;color:var(--muted);font-size:14px}
+#participation .confirm{width:100%}
+@media(max-width:680px){#participation{width:100%;max-width:none;max-height:90dvh;margin:auto 0 0;padding:24px 16px max(16px,env(safe-area-inset-bottom));border-radius:8px 8px 0 0}}
+#confirm-title:focus{outline:none}

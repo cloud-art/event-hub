@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мероприятие | EventHub</title>
+  <link rel="stylesheet" href="catalog-reference.css"><link rel="stylesheet" href="event-reference.css">
+  <link rel="stylesheet" href="event-edition.css">
+  <script defer src="paid-record.js"></script><script defer src="reference-events.js"></script><script defer src="event-reference.js"></script>
+</head>
+<body>
+<a class="skip" href="#content" onclick="event.preventDefault();document.querySelector('main').focus()">К мероприятию</a>
+<header><div class="wrap top">
+  <a class="brand to-catalog" href="catalog-reference.html"><i aria-hidden="true"></i>EventHub</a>
+  <a class="account btn ghost" href="account-edition.html">Мои мероприятия</a>
+</div></header>
+<main class="wrap" tabindex="-1" id="content">
+  <nav aria-label="Навигация"><a class="to-catalog btn ghost" href="catalog-reference.html">‹ К расписанию</a></nav>
+  <article id="event" data-edition="2"></article>
+</main>
+<dialog id="participation" aria-labelledby="confirm-title">
+  <h2 id="confirm-title" tabindex="-1" autofocus>Подтвердить участие</h2>
+  <button type="button" class="btn ghost dismiss" aria-label="Закрыть">×</button>
+  <h3 id="confirm-event"></h3>
+  <p id="confirm-when"></p><p id="confirm-where"></p>
+  <div class="confirm-terms"><b>Очно · Бесплатно</b><span>Вы ещё не записаны. Демонстрационная запись.</span></div>
+  <p role="alert" hidden>Не удалось сохранить демозапись в этой вкладке.</p>
+  <button type="button" class="btn accent confirm">Подтвердить запись</button>
+</dialog>
+</body></html>

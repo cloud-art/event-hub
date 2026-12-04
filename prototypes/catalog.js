@@ -33,8 +33,17 @@ function catalog(){main.innerHTML=`<small>Март / 2027</small><h1>${name}</h1
  f.onsubmit=e=>e.preventDefault();f.onreset=e=>{e.preventDefault();Object.assign(filters,{query:'',city:'',day:'',topic:'',places:false});catalog();main.querySelector('input').focus()};
  for(const b of main.querySelectorAll('[data-day]'))b.onclick=()=>{filters.day=b.dataset.day;for(const x of main.querySelectorAll('[data-day]'))x.setAttribute('aria-pressed',String(x===b));results()};results()}
 function route(){const [view,id]=location.hash.slice(1).split('/'),e=events.find(i=>i.id===id);
- if(view==='account'){main.innerHTML=`<small>Личный кабинет</small><h1>Мои мероприятия</h1>${booked?`<section class="summary"><strong>Запись подтверждена</strong><h2><a href="#event/print-studio">${events[0].title}</a></h2><p>20 марта · 10:00 · Казань</p><p>Очно · Мастерская на набережной</p></section><button id="restart">Сбросить демонстрационную запись</button>`:'<p>Вы пока никуда не записаны.</p>'}<p><a href="#catalog">К мероприятиям</a></p>`;
- const b=document.querySelector('#restart');if(b)b.onclick=()=>{save(false);route()}}
+ if(view==='account'){
+ const state=typeof paidRecord!=='undefined'?paidRecord.read().state:'start';
+ const paidTitle='<h2><a href="event-edition.html?catalog=2#print-studio-repeat">Студия печатной графики: второй сеанс</a></h2><p>20 марта · 14:00 · Казань</p>';
+ const history=typeof paidRecord==='undefined'?[]:paidRecord.read().cancellations||[];
+ const paid=(!['start','cancelled'].includes(state)?`<section class="summary"><strong>${paidRecord.labels[state]}</strong>${paidTitle}<p>Очно · 125 ₽</p>${['held','gateway','waiting'].includes(state)?`<a href="paid-edition.html">${state==='waiting'?'Статус оплаты':'Продолжить оплату'}</a>`:''}${state==='confirmed'?'<button type="button" id="cancel-paid">Отменить запись</button>':''}</section>`:'')+history.map(c=>`<section class="summary"><strong>Запись отменена</strong>${paidTitle}<p role="status" data-refund="${Number(c.refundAt)||0}"></p></section>`).join('');
+ main.innerHTML=`<small>Личный кабинет</small><h1>Мои мероприятия</h1>${booked?`<section class="summary"><strong>Запись подтверждена</strong><h2><a href="#event/print-studio">${events[0].title}</a></h2><p>20 марта · 10:00 · Казань</p><p>Очно · Мастерская на набережной</p></section><button id="restart">Сбросить демонстрационную запись</button>`:paid?'':'<p>Вы пока никуда не записаны.</p>'}${paid}<p><a href="${paid?'catalog-edition.html':'#catalog'}">К мероприятиям</a></p>`;
+ const b=document.querySelector('#restart');if(b)b.onclick=()=>{save(false);route()}
+ const cancel=main.querySelector('#cancel-paid');
+ if(cancel)cancel.onclick=()=>openPaidCancellation(route);
+ if(typeof paidRecord!=='undefined') updateRefunds();
+ }
  else if(view==='register'&&e===events[0]&&!booked){main.innerHTML=`<a href="#event/${id}">← К мероприятию</a><h1>Подтвердить запись</h1><section class="summary"><h2>${e.title}</h2><p>${e.day} марта · ${e.time} (${e.zone}) · ${e.city}</p><p>Одно очное место · Бесплатно</p><p>Демонстрационная запись без отправки данных.</p><button class="action" id="confirm">Подтвердить участие</button></section>`;document.querySelector('#confirm').onclick=()=>{save(true);location.hash='account'}}
  else if(view==='event'&&e){main.innerHTML=`<a href="#catalog">← ${name}</a><div class="detail"><div><small>${e.topic} / ${e.city}</small><h1>${e.title}</h1><p>${e.intro}</p>${mode==='poster'?art(e):''}<h2>Программа</h2><ol>${e.program.map(p=>`<li>${p}</li>`).join('')}</ol><h2>Спикер</h2><p>${e.speaker}</p></div><aside><small>Когда и где</small><h2>${e.day} марта</h2><p>${e.time} (${e.zone}) · 2027</p><p>${e.venue}, ${e.city}</p><hr><p>${remaining(e)}</p>${e===events[0]?`<a class="action" href="${booked?'#account':'#register/'+id}">${booked?'Моя запись':'Записаться очно'}</a>`:''}</aside></div>`;paint()}
  else catalog();
@@ -42,3 +51,13 @@ function route(){const [view,id]=location.hash.slice(1).split('/'),e=events.find
  const h=main.querySelector('h1');h.tabIndex=-1;h.focus({preventScroll:true});scrollTo(0,0)}
 function save(v){booked=v;try{sessionStorage.setItem(key,v?'yes':'no')}catch{}}
 window.addEventListener('hashchange',route);route();
+if(typeof paidRecord!=='undefined') paidRecord.watch(()=>{if(location.hash==='#account')route();});
+function updateRefunds(){
+ for(const p of main.querySelectorAll('[data-refund]')){
+   const at=Number(p.dataset.refund),text=!at?'Без возврата':Date.now()<at?'Возврат в процессе · 125 ₽':'Возвращено 125 ₽ · Демонстрационная операция';
+   if(p.textContent!==text)p.textContent=text;
+ }
+ const cancel=main.querySelector('#cancel-paid');
+ if(cancel && paidRecord.refund()===null){cancel.disabled=true;cancel.textContent='Отмена недоступна: до начала меньше 30 минут';}
+}
+if(typeof paidRecord!=='undefined')setInterval(()=>{if(location.hash==='#account')updateRefunds();},500);

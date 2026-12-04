@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Расписание встреч | EventHub</title>
+  <link rel="stylesheet" href="catalog-reference.css">
+  <script defer src="reference-events.js"></script>
+  <script defer src="catalog-reference.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">К расписанию</a>
+<header><div class="wrap top">
+  <a class="brand" href="catalog-reference.html"><i aria-hidden="true"></i>EventHub</a>
+  <span class="active">Каталог</span>
+  <a class="account btn ghost" href="city-schedule.html#account">Мои мероприятия</a>
+</div></header>
+<main id="main">
+  <section class="posters" aria-label="Афиши мероприятий">
+    <a class="poster-banner" href="event-edition.html#print-studio"><span>20 марта · Казань</span><strong>Студия печатной графики</strong><small>10:00 UTC+3</small></a>
+    <a class="poster-banner archive" href="event-edition.html#city-archive"><span>27 марта · Екатеринбург</span><strong>Как читать городской архив</strong><small>16:00 UTC+5</small></a>
+  </section>
+  <div class="wrap">
+  <div class="mast"><h1>Расписание встреч</h1>
+    <details class="picker"><summary class="btn outlined" title="Выбрать дату"><span id="period">Март 2027</span></summary>
+      <div class="calendar" role="group" aria-label="Выбор даты">
+        <div class="modes" role="group" aria-label="Точность даты"><button type="button" aria-pressed="true" data-mode="dates">Даты</button><button type="button" aria-pressed="false" data-mode="month">Месяц</button><button type="button" aria-pressed="false" data-mode="year">Год</button></div>
+        <div class="paging"><button type="button" id="prev" aria-label="Назад">‹</button><b id="page-month"></b><button type="button" id="next" aria-label="Вперёд">›</button></div>
+        <div id="dates-pane"><div class="days" id="days"></div></div>
+        <div class="period-cells" id="month-pane" hidden></div>
+        <div class="period-cells" id="year-pane" hidden></div>
+        <button class="btn default" type="button" data-day="">Все даты</button>
+      </div>
+    </details>
+  </div>
+  <form role="search" aria-label="Подбор мероприятий">
+    <label class="query">Поиск<input type="search" name="q" placeholder="Название или площадка"></label>
+    <label>Город<select name="city" aria-label="Город"><option value="">Все города</option><option>Казань</option><option>Екатеринбург</option></select></label>
+    <input type="hidden" name="day">
+    <label>Тема<select name="topic" aria-label="Тема"><option value="">Все темы</option><option>Печать</option><option>История</option></select></label>
+    <label class="check"><input name="open" type="checkbox">Есть места</label>
+  </form>
+  <div class="status"><output aria-live="polite"></output><button type="button" class="btn ghost" id="reset" hidden>Сбросить фильтры</button></div>
+  <div id="schedule"></div>
+  <noscript>Для интерактивного каталога нужен JavaScript. <a href="city-schedule.html">Открыть текстовое расписание</a></noscript>
+  </div>
+</main>
+<footer class="wrap"><b>EventHub</b><a class="btn ghost" href="directions.html#hybrid">К вариантам дизайна</a></footer>
+</body></html>

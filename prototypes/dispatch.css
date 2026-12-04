@@ -1,0 +1,87 @@
+/* Hallmark: мартовское табло, парные даты, календарная сетка. */
+/* Композиция: крупный месяц задаёт масштаб, строки сохраняют общий ритм. */
+:root {
+  --paper: #f9faf7; --ink: #172424; --green: #165746; --mint: #d3ebe1;
+  --muted: #52635c; --line: #bacbc1; --white: #fff; --focus: #a53e17;
+  --sans: system-ui, sans-serif; --mono: ui-monospace, Consolas, monospace;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+html, body { overflow-x: clip }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--sans) }
+a { color: inherit; text-underline-offset: 4px }
+a:hover { color: var(--green) }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px }
+.wrap { width: min(1120px, calc(100% - 48px)); margin-inline: auto }
+header { border-bottom: 1px solid var(--line) }
+.bar, nav, .tools, footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap }
+.bar { padding-block: 10px }
+.brand { font-size: 24px; font-weight: 800 }
+nav a, .brand, footer a { display: inline-flex; align-items: center; min-height: 44px }
+nav a, .brand { text-decoration: none }
+nav a[aria-current], nav a:hover { text-decoration: underline; text-decoration-thickness: 2px }
+main { padding-block: 28px 48px }
+h1, h2, h3, p { margin: 0; min-width: 0; overflow-wrap: break-word }
+.mast { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; background: var(--mint); color: var(--green); border-top: 5px solid var(--green); padding: 28px 32px }
+.mast h1 { font-size: 21px }
+.month { font-size: 84px; font-weight: 650; line-height: 1.14 }
+.month span { font-weight: 300 }
+.calendar { display: grid; grid-template-columns: repeat(7, 26px); text-align: center; font: 13px/23px var(--mono) }
+.calendar strong { background: var(--green); color: var(--white) }
+.calendar small { font: inherit; color: var(--muted); border-bottom: 1px solid var(--line) }
+.tools { padding: 28px 0 16px }
+h2 { font-size: 24px }
+select, button { font: inherit; cursor: pointer }
+select { margin-inline-start: 6px; min-height: 44px; padding: 4px 8px; border: 1px solid var(--line); background: var(--white); color: var(--ink) }
+.row { position: relative; display: grid; grid-template-columns: 134px minmax(0,1fr) 100px 120px; gap: 24px; align-items: center; border-top: 1px solid var(--line); padding-block: 22px }
+.row:last-child { border-bottom: 1px solid var(--line) }
+time { color: var(--green) }
+time b { font: 64px/1 var(--mono) }
+h3 { font-size: 25px; line-height: 1.2 }
+.row a { text-decoration: none }
+.row a::after { content: ""; position: absolute; inset: 0 }
+.row:hover h3 { text-decoration: underline; text-underline-offset: 4px }
+.row p, small, footer { color: var(--muted) }
+.row p { margin-top: 6px }
+.clock { font: 24px/1.3 var(--mono) }
+.clock small { display: block; font-size: 14px }
+.row img { width: 100%; aspect-ratio: 1.8; object-fit: cover }
+footer { border-top: 1px solid var(--line); padding-block: 12px; font-size: 14px }
+.back { display: inline-block; padding-block: 10px; margin-bottom: 15px }
+.detail { display: grid; grid-template-columns: 148px minmax(0,1fr); gap: 28px; border-top: 5px solid var(--green); padding-block: 24px }
+.stamp { background: var(--mint); color: var(--green); padding: 16px; height: fit-content }
+.stamp b { display: block; font: 76px/1.1 var(--mono) }
+.content { max-width: 760px }
+.content > * + *, #screen > p, #screen > .action { margin-top: 16px }
+#screen h1 { font-size: 36px; line-height: 1.15 }
+.action { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 18px; border: 0; border-radius: 4px; background: var(--green); color: var(--white); text-decoration: none; font-weight: 650 }
+.action:hover { background: var(--ink); color: var(--white) }
+.action:active { transform: translateY(1px) }
+ol { padding-left: 32px; border-top: 1px solid var(--line) }
+li { border-bottom: 1px solid var(--line); padding: 10px 4px }
+li::marker { font-family: var(--mono); color: var(--green) }
+@media (max-width: 760px) {
+  .row { grid-template-columns: 100px minmax(0,1fr) 74px; gap: 12px }
+  .row img { display: none }
+  time b { font-size: 42px }
+  .month { font-size: 54px }
+}
+@media (max-width: 580px) {
+  .wrap { width: calc(100% - 32px) }
+  .bar, nav { gap: 6px 12px }
+  nav { font-size: 14px }
+  main { padding-block: 16px 32px }
+  .mast { grid-template-columns: 1fr; gap: 16px; padding: 18px }
+  .calendar { grid-template-columns: repeat(7,1fr) }
+  .month { font-size: 44px }
+  .row { grid-template-columns: 66px minmax(0,1fr); align-items: start; gap: 4px 12px }
+  time b { display: block }
+  .clock { grid-column: 2; font-size: 18px }
+  .clock small { display: inline }
+  h3 { font-size: 21px }
+  .tools { gap: 8px; padding-top: 20px }
+  .detail { grid-template-columns: 1fr; gap: 16px }
+  .stamp b { display: inline; font-size: 36px }
+  #screen h1 { font-size: 29px }
+  footer { gap: 4px 16px }
+}

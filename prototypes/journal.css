@@ -1,0 +1,62 @@
+/* Hallmark: мартовский разворот, две неравные полосы, номера на полях оттисков. */
+/* Обложка задаёт масштаб каталога; бланк записи оставляет только текст и действие. */
+:root {
+  --paper:#fffaf6; --ink:#2e2527; --wine:#762842; --line:#ccbcb9; --white:#fff;
+  --serif:Georgia,"Times New Roman",serif; --sans:system-ui,sans-serif;
+}
+* { box-sizing:border-box }
+html,body { overflow-x:clip }
+body { margin:auto; width:min(100% - 48px,1180px); color:var(--ink); background:var(--paper); font:17px/1.5 var(--sans) }
+a { color:inherit; text-underline-offset:4px }
+a:hover { color:var(--wine) }
+:focus-visible { outline:3px solid var(--wine); outline-offset:3px }
+main:focus:not(:focus-visible) { outline:none }
+header,footer,.bar,.mast { display:flex; align-items:center; justify-content:space-between; gap:16px }
+header { border-bottom:3px double var(--wine); min-height:64px; font-size:15px }
+header b { font: bold 23px var(--serif) }
+.mast { color:var(--wine); padding:25px 0 20px; border-bottom:2px solid }
+h1,h2,h3 { margin:0; min-width:0; overflow-wrap:break-word; font-family:var(--serif); font-weight:normal; line-height:1.04 }
+.mast h1 { font-size:96px }
+.mast p { padding-left:20px; border-left:1px solid; margin:0; font:italic 24px/1.15 var(--serif) }
+.bar { padding:10px 0; border-bottom:1px solid var(--line); font-size:15px }
+select { max-width:100%; min-height:44px; color:inherit; font:inherit; background:var(--paper); border:0; border-bottom:1px solid; cursor:pointer }
+.spread { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(0,1fr); gap:28px; margin:24px 0 42px }
+.spread article+article { border-left:1px solid var(--line); padding:38px 0 0 28px }
+.story { text-decoration:none; display:block }
+.story:hover h2 { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:6px }
+.plate { position:relative; overflow:hidden }
+img { display:block; width:100%; height:auto }
+.plate img { transition:transform .24s }
+.story:hover img { transform:scale(1.02) }
+.plate span { position:absolute; left:0; bottom:0; background:var(--paper); padding:0 12px 0 0; color:var(--wine); font:italic 40px/1.1 var(--serif) }
+.meta { color:var(--wine); font-size:15px; margin:16px 0 8px }
+.spread h2 { font-size:50px }
+.spread article+article h2 { font-size:38px }
+article>p { max-width:48ch; margin:12px 0 }
+#page { min-height:65vh; padding:24px 0 42px }
+#page h1 { color:var(--wine); font-size:58px; max-width:20ch; margin:24px 0 15px }
+#page h2 { font-size:30px; margin:24px 0 8px }
+.detail { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); align-items:start; gap:36px }
+.detail img { margin-top:28px }
+.detail p,.form { max-width:54ch }
+.action { display:inline-block; padding:12px 18px; border:0; background:var(--wine); color:var(--white); font:inherit; cursor:pointer; text-decoration:none }
+.action:hover { color:var(--white); background:var(--ink) }
+ol { padding-left:1.6em }
+li { border-bottom:1px solid var(--line); padding:7px }
+.record { border-block:1px solid var(--line); padding:18px 0; display:flex; align-items:center; gap:20px }
+.record img { width:min(28%,180px) }
+footer { border-top:3px double var(--wine); padding:14px 0 22px; font-size:14px }
+@media(prefers-reduced-motion:no-preference) { .mast { animation:enter .35s ease-out } @keyframes enter { from { transform:translateY(4px); opacity:.7 } } }
+@media(prefers-reduced-motion:reduce) { .plate img,.story:hover img { transition:none; transform:none } }
+@media(max-width:740px) {
+  body { width:calc(100% - 32px) }
+  header { gap:8px; flex-wrap:wrap; padding-block:8px }
+  header b { order:-1 }
+  .mast h1 { font-size:54px }
+  .mast p { font-size:18px; padding-left:10px }
+  .spread,.detail { grid-template-columns:minmax(0,1fr) }
+  .spread article+article { padding:24px 0 0; border-left:0; border-top:1px solid var(--line) }
+  .spread h2,#page h1 { font-size:40px }
+  .detail { gap:0 }
+  .bar,footer { flex-wrap:wrap }
+}

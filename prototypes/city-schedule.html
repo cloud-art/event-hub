@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Расписание по городам | EventHub</title>
+  <link rel="stylesheet" href="dispatch.css">
+  <style>
+    .mast { grid-template-columns:minmax(0,1fr) auto }
+    .day { display:grid; grid-template-columns:170px minmax(0,1fr); gap:28px; border-top:3px solid var(--green); padding-block:16px }
+    .day h2 { font-size:26px; color:var(--green) }
+    .day h2 span { display:block; font-size:16px; font-weight:400 }
+    .group h3 { font-size:19px; color:var(--green); padding:4px 0 8px }
+    .group + .group { margin-top:14px }
+    .slot { display:grid; grid-template-columns:82px minmax(0,1fr) 85px; align-items:start; gap:16px; border-top:1px solid var(--line); padding:12px 0 }
+    .slot time { font:21px/1.3 var(--mono) }
+    .slot small { display:block; font:14px/1.4 var(--sans) }
+    .slot a,.slot summary { font-size:19px; font-weight:650; cursor:pointer }
+    .slot img { width:100%; aspect-ratio:1.9; object-fit:cover }
+    .slot p { color:var(--muted) }
+    @media(max-width:600px){.day{grid-template-columns:minmax(0,1fr);gap:10px}.day h2 span{display:inline}.slot{grid-template-columns:66px minmax(0,1fr);gap:10px}.slot img,.mast .calendar{display:none}.mast{display:block}}
+  </style>
+  <script defer src="dispatch.js"></script>
+</head>
+<body>
+<header><div class="wrap bar"><a class="brand" href="#catalog">EventHub</a><nav aria-label="Разделы"><a href="#catalog">Каталог</a><a href="#account">Мои мероприятия</a></nav></div></header>
+<main class="wrap"><section id="catalog">
+  <div class="mast"><div><h1 tabindex="-1">Расписание по городам</h1><p class="month">Март <span>2027</span></p></div><div class="calendar" aria-hidden="true"></div></div>
+  <div class="tools"><label>Город <select id="city"><option>Все города</option><option>Казань</option><option>Екатеринбург</option></select></label></div>
+  <section class="day"><h2><time datetime="2027-03-20">20 марта</time> <span>Суббота</span></h2><div>
+    <section class="group" data-city="Казань"><h3>Казань</h3>
+      <article class="slot"><time datetime="2027-03-20T10:00:00+03:00">10:00<small>UTC+3</small></time><div><a href="#print-studio" data-step="studio">Студия печатной графики</a><p>Мастерская на набережной</p></div><img src="press.svg" alt=""></article>
+      <article class="slot"><time datetime="2027-03-20T14:00:00+03:00">14:00<small>UTC+3</small></time><div><details><summary>Студия печатной графики: второй сеанс</summary><p>Знакомство с мастерской и показ печатных техник. Запись на этот пример не открывается.</p></details><p>Мастерская на набережной</p><small>Демонстрационный сеанс</small></div></article>
+    </section>
+    <section class="group" data-city="Екатеринбург"><h3>Екатеринбург</h3>
+      <article class="slot"><time datetime="2027-03-20T16:00:00+05:00">16:00<small>UTC+5</small></time><div><details><summary>Как читать городской архив: дополнительная встреча</summary><p>Разбор архивных планов и обсуждение находок. Запись на этот пример не открывается.</p></details><p>Читальный зал</p><small>Демонстрационный сеанс</small></div></article>
+    </section>
+  </div></section>
+  <section class="day"><h2><time datetime="2027-03-27">27 марта</time> <span>Суббота</span></h2><div>
+    <section class="group" data-city="Екатеринбург"><h3>Екатеринбург</h3>
+      <article class="slot"><time datetime="2027-03-27T16:00:00+05:00">16:00<small>UTC+5</small></time><div><a href="#city-archive">Как читать городской архив</a><p>Читальный зал</p></div><img src="plan.svg" alt=""></article>
+    </section>
+  </div></section>
+</section><section id="screen" hidden></section></main>
+<footer class="wrap"><a href="directions.html#hybrid">К направлениям дизайна</a><span>EventHub / Расписание по городам</span></footer>
+<script>
+  document.querySelector('#city').addEventListener('change', ({target}) => {
+    for (const day of document.querySelectorAll('.day')) {
+      for (const group of day.querySelectorAll('.group')) {
+        group.hidden = target.selectedIndex !== 0 && group.dataset.city !== target.value;
+        group.querySelector('h3').hidden = target.selectedIndex !== 0;
+      }
+      day.hidden = !day.querySelector('.group:not([hidden])');
+    }
+  });
+</script>
+</body></html>

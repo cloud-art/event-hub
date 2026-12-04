@@ -1,0 +1,18 @@
+.record-views{display:flex;gap:6px;border-bottom:1px solid var(--rule)}
+.record-views a{padding:10px 14px;border-bottom:3px solid transparent;font-weight:600}
+.record-views [aria-current]{color:var(--accent);border-bottom-color:currentColor}
+#cancel-notice{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--mint);padding:4px 12px}
+#records{padding-bottom:32px}
+.booking{display:grid;grid-template-columns:112px minmax(0,1fr) minmax(180px,auto);align-items:center;gap:24px;padding:24px 0;border-bottom:1px solid var(--rule)}
+.booking h2{font-size:22px;line-height:1.2;color:var(--accent);margin:5px 0}
+.booking h2 a:hover{color:var(--link-hover)}
+.booking img{width:112px;height:86px;object-fit:cover}
+.booking .result{display:grid;justify-items:start;gap:6px}
+.booking .state{color:var(--accent);font-weight:650}
+.booking time{font-weight:600}.booking time small{font-weight:400;color:var(--muted)}
+#records .empty{border:0}.empty .btn{margin-top:16px}
+#cancel-dialog form{border:0;padding:0}
+@media(max-width:680px){
+  .booking{grid-template-columns:56px minmax(0,1fr);align-items:start;gap:8px 12px;padding:18px 0}
+  .booking img{width:56px;height:68px}.booking h2{font-size:18px}.booking .result{grid-column:2}
+}

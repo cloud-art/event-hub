@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru" data-type="software">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <title>Атлас площадок | EventHub</title>
+  <link rel="stylesheet" href="atlas.css">
+  <script defer src="atlas.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <b>EventHub</b><a href="directions.html#atlas">К направлениям</a>
+</div></header>
+<main class="wrap">
+  <div id="catalog">
+    <div class="mast"><h1>Атлас площадок</h1><p>Март 2027</p></div>
+    <div class="tools">
+      <label>Город <select id="city">
+        <option>Все города</option><option>Казань</option><option>Екатеринбург</option>
+      </select></label>
+      <button type="button" class="link" data-view="account">Мои мероприятия</button>
+    </div>
+    <article data-city="Казань">
+      <div class="place"><span class="index" aria-hidden="true">01</span><div><h2>Казань</h2><p>Мастерская на набережной</p></div></div>
+      <div class="listing"><time datetime="2027-03-20T10:00:00+03:00">20 марта, 10:00 UTC+3</time>
+        <h3><button data-view="studio" data-step="studio">Студия печатной графики</button></h3></div>
+    </article>
+    <article data-city="Екатеринбург">
+      <div class="place"><span class="index" aria-hidden="true">02</span><div><h2>Екатеринбург</h2><p>Читальный зал</p></div></div>
+      <div class="listing"><time datetime="2027-03-27T16:00:00+05:00">27 марта, 16:00 UTC+5</time>
+        <h3><button data-view="archive">Как читать городской архив</button></h3></div>
+    </article>
+  </div>
+  <div id="inner" hidden>
+    <button class="link back" data-view="catalog">К каталогу</button>
+    <section id="studio" hidden>
+      <h1>Студия печатной графики</h1>
+      <p class="memo">Казань / Мастерская на набережной<br>20 марта 2027, 10:00 UTC+3</p>
+      <button class="primary" data-step="register" data-view="register">Демонстрационная запись</button>
+      <div class="program"><div><h2>Программа</h2>
+        <p>Открытая встреча о ручной печати: от эскиза до первого оттиска.</p>
+        <ol><li>Знакомство с мастерской</li><li>Показ печатных техник</li></ol><p>Спикер: Анна Белова</p></div>
+        <img src="press.svg" width="600" height="340" alt=""></div>
+    </section>
+    <section id="archive" hidden>
+      <h1>Как читать городской архив</h1>
+      <p class="memo">Екатеринбург / Читальный зал<br>27 марта 2027, 16:00 UTC+5</p>
+      <div class="program"><div><h2>Программа</h2>
+        <p>Встреча о том, что планы и фотографии рассказывают об истории улиц.</p>
+        <ol><li>Разбор архивных планов</li><li>Обсуждение находок</li></ol><p>Спикер: Олег Лапин</p></div></div>
+    </section>
+    <section id="booking" hidden>
+      <h1></h1>
+      <div id="receipt"><h2>Студия печатной графики</h2>
+        <p class="memo">Казань / Мастерская на набережной<br>20 марта 2027, 10:00 UTC+3</p>
+      </div>
+      <form id="register" hidden>
+        <p>Один участник. Демонстрационная оплата. Деньги не списываются.</p>
+        <button class="primary" data-step="pending">Оформить демонстрационную запись</button>
+      </form>
+      <div id="pending" hidden>
+        <p>Демонстрационная запись создана. Подтверждение оплаты ещё не получено.</p>
+        <button class="primary" data-step="confirm">Завершить демонстрационное подтверждение</button>
+      </div>
+      <div id="confirmed" hidden>
+        <p>Демонстрационная запись подтверждена. Оплаты не было.</p>
+        <button class="primary" data-step="account" data-view="account">Мои мероприятия</button>
+      </div>
+      <div id="account" hidden><p></p><button class="link" data-view="pending" hidden>Вернуться к подтверждению</button></div>
+    </section>
+  </div>
+  <noscript>Для просмотра программы и демонстрационной записи включите JavaScript.</noscript>
+</main>
+</body>
+</html>

@@ -1,1 +1,8 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Список · EventHub</title><link rel="stylesheet" href="style.css"><body class="list"><script src="catalog.js"></script></body></html>
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Список · EventHub</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="cancel-dialog.css"><body class="list">
+<dialog id="cancel-dialog" aria-labelledby="cancel-title">
+  <h2 id="cancel-title">Отменить запись?</h2>
+  <strong>Студия печатной графики: второй сеанс</strong><p>20 марта · 14:00 · Казань</p>
+  <p role="status"></p><small>Демонстрационная операция. Деньги не переводятся.</small>
+  <form method="dialog"><button autofocus>Оставить запись</button><button type="button" data-confirm>Подтвердить отмену</button></form>
+</dialog>
+<script src="paid-record.js"></script><script src="catalog.js"></script></body></html>
