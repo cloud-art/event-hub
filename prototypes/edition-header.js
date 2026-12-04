@@ -13,6 +13,12 @@
   function showIdentity(){
     let email='';
     try{if(sessionStorage.getItem('eventhub-demo-guest-login')==='yes')email=sessionStorage.getItem('eh-account-email')||'guest@example.test';}catch{}
+    nav.querySelector('[data-staff]')?.remove();
+    if(email==='organizer@example.test'){
+      const staff=document.createElement('a');staff.dataset.staff='';staff.href='organizer-edition.html';staff.textContent='Участники';
+      if(bar.dataset.section==='organizer')staff.setAttribute('aria-current','page');
+      nav.append(staff);
+    }
     const identity=document.createElement(email?'details':'a');
     identity.className='header-identity';
     if(email){

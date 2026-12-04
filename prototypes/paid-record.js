@@ -60,7 +60,7 @@ function openPaidCancellation(onComplete,memberIndex){
       const member=record.members?.[memberIndex];
       if(member?.cancelled||(!paidRecord.owner && member?.email.toLowerCase()!==paidRecord.viewer)){dialog.close();return;}
       const members=record.members?.map((m,i)=>i===memberIndex?{...m,cancelled:true}:m);
-      try{paidRecord.save({...record,members,state:member && members.some(m=>!m.cancelled)?'confirmed':'cancelled',cancellations:[{name:member?.name,email:member?.email,inviter:paidRecord.inviter(record),refundAt:refund?now+8000:0},...(record.cancellations||[])]});}
+      try{paidRecord.save({...record,members,state:member && members.some(m=>!m.cancelled)?'confirmed':'cancelled',cancellations:[{name:member?.name,email:member?.email,inviter:paidRecord.inviter(record),registeredAt:record.deadline?record.deadline-900000:null,refundAt:refund?now+8000:0},...(record.cancellations||[])]});}
       catch{terms.textContent='Не удалось сохранить отмену в этой вкладке.';return;}
     }
     dialog.close();onComplete();

@@ -40,7 +40,7 @@ function render(){
     }else if(owner)content+=booking(id,paidRecord.labels[record.state],action,record.members?.length>1?`<small>Участников: ${record.members.length} · Итого ${record.members.length*125} ₽</small>`:'');
   }
   if(historyView){
-  if(owner)for(const stamp of freeHistory)content+=booking('print-studio','Запись отменена','',`<small>Отменено: ${new Date(stamp).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} UTC+3</small>`);
+  if(owner)for(const stamp of freeHistory)content+=booking('print-studio','Запись отменена','',`<small>Отменено: ${new Date(stamp.cancelledAt||stamp).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} UTC+3</small>`);
   if(owner&&record.state==='expired')content+=booking(id,paidRecord.labels.expired);
   for(const c of record.cancellations||[]){
     if(!owner && c.email?.toLowerCase()!==viewer)continue;
@@ -94,7 +94,7 @@ records.onclick=e=>{
       if(invited){sessionStorage.setItem('eh-demo-invite-cancelled','yes');dialog.close();completed();return;}
       if(sessionStorage.getItem('eh-prototype-list')!=='yes'){dialog.close();render();return;}
       const history=JSON.parse(sessionStorage.getItem('eh-free-cancellations')||'[]');
-      sessionStorage.setItem('eh-free-cancellations',JSON.stringify([Date.now(),...history]));
+      sessionStorage.setItem('eh-free-cancellations',JSON.stringify([{cancelledAt:Date.now(),registeredAt:Number(sessionStorage.getItem('eh-free-registered-at'))},...history]));
       sessionStorage.removeItem('eh-prototype-list');
     }catch{terms.textContent='Не удалось сохранить отмену в этой вкладке.';return;}
     dialog.close();completed();

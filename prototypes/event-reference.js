@@ -128,7 +128,7 @@ if (!row) {
       dialog.querySelector('.dismiss').onclick=()=>dialog.close();
       dialog.addEventListener('close',()=>{(trigger.isConnected?trigger:article.querySelector('.terms a')).focus({preventScroll:true});});
       dialog.querySelector('.confirm').onclick=()=>{
-        try{sessionStorage.setItem('eh-prototype-list','yes');}
+        try{sessionStorage.setItem('eh-free-registered-at',String(Date.now()));sessionStorage.setItem('eh-prototype-list','yes');}
         catch{dialog.querySelector('[role=alert]').hidden=false;return;}
         showBooked();dialog.close();
       };

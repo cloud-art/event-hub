@@ -3,6 +3,7 @@ const card=document.querySelector('#back');
 card.search=location.search;
 const filters=new URLSearchParams(location.search);
 const accountLogin=filters.has('account');
+const organizerLogin=filters.has('organizer');
 const brand=document.querySelector('#brand');
 if(filters.get('catalog')!=='2') brand.href='catalog-reference.html';
 filters.delete('catalog');
@@ -28,6 +29,13 @@ if(accountLogin){
   alertBox.textContent='Проверьте email участника и демонстрационный пароль.';
   document.querySelector('#entry small').textContent='Демоверсия. Пароль заполнен. Для входа заказчика используйте guest@example.test.';
 }
+if(organizerLogin){
+  brand.href='catalog-edition.html';card.href='organizer-edition.html';card.textContent='‹ К списку участников';
+  views.login[1]='Вход в кабинет организатора.';
+  form.querySelector('#email').defaultValue='organizer@example.test';
+  alertBox.textContent='Проверьте данные демонстрационного организатора.';
+  document.querySelector('#entry small').textContent='Демонстрационный аккаунт организатора. Данные для входа заполнены.';
+}
 function render(focus){
   const [name,intro,submit,target,secondary]=views[location.hash.slice(1)]||views.login;
   heading.textContent=name;document.title=`${name} | EventHub`;
@@ -41,10 +49,12 @@ form.addEventListener('submit',e=>{
   e.preventDefault();
   const email=form.querySelector('#email').value.trim().toLowerCase(),record=paidRecord.read();
   const invited=accountLogin && [...(record.members||[]),...(record.cancellations||[])].some(m=>m.email?.toLowerCase()===email);
-  if((email!=='guest@example.test'&&!invited)||form.querySelector('#password').value!=='eventhub-demo'){alertBox.hidden=false;return;}
+  const organizer=(accountLogin||organizerLogin)&&email==='organizer@example.test';
+  if((organizerLogin?!organizer:email!=='guest@example.test'&&!invited&&!organizer)||form.querySelector('#password').value!=='eventhub-demo'){alertBox.hidden=false;return;}
   if(location.hash==='#create'){location.hash='verify';return;}
   try {sessionStorage.setItem('eh-account-email',email);sessionStorage.setItem('eventhub-demo-guest-login','yes');}
   catch {document.querySelector('.intro').textContent='Для демонстрационного входа разрешите хранение данных вкладки.';return;}
+  if(organizer){location.replace('organizer-edition.html');return;}
   if(accountLogin){location.replace('account-edition.html');return;}
   const resume=new URL(card.href);
   resume.searchParams.set('confirm','1');
