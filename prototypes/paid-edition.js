@@ -1,4 +1,6 @@
-// Изолированный платёжный стенд: один участник, цена места 125 ₽.
+window.addEventListener('pageshow',()=>{if(!paidRecord.owner)location.replace('account-edition.html');});
+if(!paidRecord.owner)location.replace('account-edition.html');
+else {
 if(location.search) document.querySelector('main nav a').search=location.search;
 let payment=paidRecord.read();
 const heading=document.querySelector('#heading'), body=document.querySelector('#body');
@@ -83,3 +85,4 @@ document.querySelector('#release').onclick=()=>{
   if(save())render(true);
 };
 render();setInterval(refresh,500);
+}

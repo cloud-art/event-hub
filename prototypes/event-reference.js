@@ -1,5 +1,6 @@
 const article = document.querySelector('#event');
 const edition = article.dataset.edition === '2';
+if(edition)window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 const row = rows.find(item => item[7] === (location.hash.slice(1) || (edition ? 'print-studio' : '')));
 const selection=new URLSearchParams(location.search);
 const resume=edition && selection.get('confirm')==='1';
@@ -36,7 +37,10 @@ if (!row) {
     <div class="reading">${edition?'':`<section><h2>О встрече</h2><p>${intro}</p></section>`}
     <section><h2>Программа</h2><ol>${program.map(text=>`<li>${text}</li>`).join('')}</ol></section>
     <section><h2>${edition ? (studio?'Ведущая':'Ведущий') : 'Спикер'}</h2><p>${studio?'Анна Белова':'Олег Лапин'}</p></section></div>`;
-  if(edition && id==='print-studio-repeat'){
+  if(edition && !paidRecord.owner && ['print-studio','print-studio-repeat'].includes(id)){
+    const box=article.querySelector('.terms');
+    box.innerHTML=`<div><b>${id==='print-studio'?'Бесплатно':'125 ₽'}</b><span>Очно</span></div><a class="btn outlined" href="account-edition.html">Мои мероприятия</a>`;
+  }else if(edition && id==='print-studio-repeat'){
     const box=article.querySelector('.terms');
     const dialog=document.querySelector('#participation'),form=dialog.querySelector('#party');
     const peers=form.querySelector('#colleagues'),add=form.querySelector('#add-colleague');
@@ -103,8 +107,7 @@ if (!row) {
       if(resume && reserve && !dialog.open)action.click();
     });
   }
-  if(edition && id==='print-studio'){
-    window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
+  if(edition && paidRecord.owner && id==='print-studio'){
     const action=article.querySelector('.terms a');
     let signedIn=false,booked=false;
     try { signedIn=sessionStorage.getItem('eventhub-demo-guest-login')==='yes'; booked=sessionStorage.getItem('eh-prototype-list')==='yes'; } catch {}

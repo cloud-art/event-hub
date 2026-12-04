@@ -3,9 +3,12 @@
 .record-views [aria-current]{color:var(--accent);border-bottom-color:currentColor}
 #cancel-notice{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--mint);padding:4px 12px}
 #records{padding-bottom:32px}
-.booking{display:grid;grid-template-columns:112px minmax(0,1fr) minmax(180px,auto);align-items:center;gap:24px;padding:24px 0;border-bottom:1px solid var(--rule)}
+.booking{display:grid;grid-template-columns:112px minmax(0,1fr) minmax(180px,auto);align-items:center;gap:24px;padding:24px 0}
+.booking+.booking{border-top:1px solid var(--rule)}
 .booking h2{font-size:22px;line-height:1.2;color:var(--accent);margin:5px 0}
 .booking h2 a:hover{color:var(--link-hover)}
+.invite-origin{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:6px 0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.invite-origin b{padding:2px 7px;border-radius:4px;background:var(--mint);color:var(--accent);font-weight:600}
 .booking img{width:112px;height:86px;object-fit:cover}
 .booking .result{display:grid;justify-items:start;gap:6px}
 .booking .state{color:var(--accent);font-weight:650}

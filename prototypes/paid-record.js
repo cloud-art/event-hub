@@ -1,5 +1,12 @@
 // Состояние одного платного сеанса в пределах вкладки прототипа.
 const paidRecord = {
+  get viewer(){return sessionStorage.getItem('eh-account-email')||'guest@example.test';},
+  get owner(){return this.viewer==='guest@example.test';},
+  inviter(record){
+    const payer=record.members?.find(m=>m.email.toLowerCase()==='guest@example.test');
+    const name=payer?.name?.trim();
+    return name && name!=='Вы'?name:payer?.email||'guest@example.test';
+  },
   read() {
     let record;
     try { record=JSON.parse(sessionStorage.getItem('eventhub-paid-edition-1')); } catch {}
@@ -17,7 +24,7 @@ const paidRecord = {
   reserve(members) {
     const record=this.read();
     const now=Date.now();
-    if(!this.bookingOpen(now)||!['start','expired','cancelled'].includes(record.state))return false;
+    if(!this.owner||!this.bookingOpen(now)||!['start','expired','cancelled'].includes(record.state))return false;
     this.save({state:'held',deadline:now+900000,members,cancellations:record.cancellations,
       expired:record.state==='expired'?[record.deadline,...(record.expired||[])]:record.expired});
     return true;
@@ -41,7 +48,8 @@ function openPaidCancellation(onComplete,memberIndex){
   let refund=paidRecord.refund();
   const terms=dialog.querySelector('[role=status]'),confirm=dialog.querySelector('[data-confirm]');
   function showTerms(){
-    terms.textContent=refund===null?'До начала меньше 30 минут. Отмена недоступна.':refund?'Место освободится сразу. Возврат: 125 ₽ тем же способом оплаты.':'Место освободится сразу. До начала меньше 24 часов: 125 ₽ не возвращаются.';
+    const consequence=paidRecord.owner?'Место освободится сразу.':'Вы отменяете только своё участие.';
+    terms.textContent=refund===null?'До начала меньше 30 минут. Отмена недоступна.':`${consequence} ${refund?'Плательщику вернутся 125 ₽ тем же способом оплаты.':'До начала меньше 24 часов: 125 ₽ не возвращаются.'}`;
     confirm.hidden=refund===null;
   }
   showTerms();
@@ -50,9 +58,9 @@ function openPaidCancellation(onComplete,memberIndex){
     if(current!==refund||current===null){refund=current;showTerms();return;}
     if(record.state==='confirmed'){
       const member=record.members?.[memberIndex];
-      if(member?.cancelled){dialog.close();return;}
+      if(member?.cancelled||(!paidRecord.owner && member?.email.toLowerCase()!==paidRecord.viewer)){dialog.close();return;}
       const members=record.members?.map((m,i)=>i===memberIndex?{...m,cancelled:true}:m);
-      try{paidRecord.save({...record,members,state:member && members.some(m=>!m.cancelled)?'confirmed':'cancelled',cancellations:[{name:member?.name,email:member?.email,refundAt:refund?now+8000:0},...(record.cancellations||[])]});}
+      try{paidRecord.save({...record,members,state:member && members.some(m=>!m.cancelled)?'confirmed':'cancelled',cancellations:[{name:member?.name,email:member?.email,inviter:paidRecord.inviter(record),refundAt:refund?now+8000:0},...(record.cancellations||[])]});}
       catch{terms.textContent='Не удалось сохранить отмену в этой вкладке.';return;}
     }
     dialog.close();onComplete();

@@ -63,3 +63,19 @@ button{cursor:pointer;background:none;border:0;min-height:44px;padding:4px}
   .day{grid-template-columns:minmax(0,1fr);gap:14px;padding:14px 0 24px}.date{background:var(--mint);padding:6px 10px;flex-direction:row;align-items:baseline;gap:6px}.date strong{font-size:26px}.date span{font-size:18px}.date small{margin-left:4px}
   .entry{grid-template-columns:57px minmax(0,1fr) 44px;gap:8px;align-items:start}.entry:not(:has(img)){grid-template-columns:57px minmax(0,1fr)}.entry img{height:44px}.entry h4,.entry summary,.city h3{font-size:18px}.clock{font-size:17px}
 }
+.top.edition-bar{display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:24px}
+.edition-bar nav{align-self:stretch;display:flex}
+.edition-bar nav a{padding:10px 12px;border-bottom:3px solid transparent;color:var(--muted);font-weight:600}
+.edition-bar nav a:hover{background:var(--mint);color:var(--accent)}
+.edition-bar nav a[aria-current]{color:var(--accent);border-bottom-color:currentColor}
+.edition-bar .header-identity{display:block;align-content:center;justify-self:end;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--accent);font-weight:600}
+.edition-bar details.header-identity{position:relative;overflow:visible}
+.header-identity summary{display:block;cursor:pointer;line-height:44px;overflow:hidden;text-overflow:ellipsis}
+.header-identity summary::-webkit-details-marker{display:none}
+.identity-panel{position:absolute;z-index:5;right:0;top:100%;width:min(280px,calc(100vw - 32px));display:grid;gap:4px;padding:14px;background:var(--white);border:1px solid var(--rule);border-radius:6px;box-shadow:0 6px 20px #27272916;color:var(--ink);white-space:normal;overflow-wrap:anywhere}
+.identity-panel small{color:var(--muted);margin-top:6px}.identity-panel button{justify-self:start;margin-top:8px}
+@media(max-width:680px){
+  .top.edition-bar{grid-template-columns:auto minmax(0,1fr);gap:0 12px}
+  .edition-bar nav{grid-row:2;grid-column:1/-1}
+  .edition-bar .header-identity{grid-column:2;grid-row:1}
+}
