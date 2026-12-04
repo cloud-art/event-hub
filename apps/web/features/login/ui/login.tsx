@@ -4,8 +4,10 @@ import { browserConfig } from "@/lib/transport";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { PublicLang } from "../../../app/events";
 
-export function Login({ apiOrigin, returnPath }: { apiOrigin: string | null; returnPath: string }) {
+export function Login({ apiOrigin, returnPath, lang }: { apiOrigin: string | null; returnPath: string; lang: PublicLang }) {
+  const en = lang === "en";
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -21,19 +23,21 @@ export function Login({ apiOrigin, returnPath }: { apiOrigin: string | null; ret
         window.location.replace(returnPath);
         return;
       }
-      setError(response.status === 401 ? "Проверьте email, пароль и подтверждение адреса." : "Не удалось войти. Попробуйте ещё раз.");
+      setError(response.status === 401
+        ? (en ? "Check your email, password and email verification." : "Проверьте email, пароль и подтверждение адреса.")
+        : (en ? "Could not sign in. Please try again." : "Не удалось войти. Попробуйте ещё раз."));
     } catch {
-      setError("Не удалось войти. Попробуйте ещё раз.");
+      setError(en ? "Could not sign in. Please try again." : "Не удалось войти. Попробуйте ещё раз.");
     }
     setPending(false);
   }
-  const message = apiOrigin ? error : "Вход временно недоступен.";
+  const message = apiOrigin ? error : (en ? "Sign-in is temporarily unavailable." : "Вход временно недоступен.");
   return (
     <main>
-      <Head><title>Вход | EventHub</title></Head>
+      <Head><title>{en ? "Sign in | EventHub" : "Вход | EventHub"}</title></Head>
       <div className="mx-auto max-w-sm">
-        <a href={returnPath} className="inline-flex min-h-11 items-center underline">Назад</a>
-        <h1>Вход</h1>
+        <a href={returnPath} className="inline-flex min-h-11 items-center underline">{en ? "Back" : "Назад"}</a>
+        <h1>{en ? "Sign in" : "Вход"}</h1>
         {apiOrigin && (
           <form className="grid gap-5" method="post" onSubmit={submit}>
             <label className="grid gap-2">
@@ -41,10 +45,10 @@ export function Login({ apiOrigin, returnPath }: { apiOrigin: string | null; ret
               <Input type="email" name="email" autoComplete="username" required />
             </label>
             <label className="grid gap-2">
-              <span className="text-sm font-semibold">Пароль</span>
+              <span className="text-sm font-semibold">{en ? "Password" : "Пароль"}</span>
               <Input type="password" name="password" autoComplete="current-password" required />
             </label>
-            <Button disabled={pending} type="submit">{pending ? "Входим…" : "Войти"}</Button>
+            <Button disabled={pending} type="submit">{pending ? (en ? "Signing in…" : "Входим…") : (en ? "Sign in" : "Войти")}</Button>
           </form>
         )}
         {message && (

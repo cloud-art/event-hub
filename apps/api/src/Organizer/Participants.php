@@ -2,30 +2,41 @@
 
 namespace App\Organizer;
 
+use App\Seats\SeatInventory;
+
 final class Participants
 {
     public function __construct(private \PDO $db) {}
 
     public function events(int $account, ?string $event = null): array
     {
-        $sql = "SELECT e.id,e.content->>'title' AS title FROM organizer_assignments a
-            JOIN events e ON e.id=a.event_id CROSS JOIN organizer_source s
+        $sql = "SELECT events.id,content->>'title' AS title,
+            EXISTS (SELECT FROM staff_roles admin_role WHERE admin_role.account_id=? AND admin_role.role='admin') AS can_cancel,
+            CASE WHEN content->>'format' IN ('hybrid','onsite')
+              AND (".SeatInventory::HALL_BALANCE_SQL.") < 0 THEN true ELSE false END AS over_capacity
+            FROM organizer_assignments a
+            JOIN events ON events.id=a.event_id CROSS JOIN organizer_source s
             WHERE s.checked_at > clock_timestamp()-interval '60 seconds'
               AND EXISTS (SELECT FROM staff_roles r WHERE r.account_id=?
                   AND (r.role='admin' OR r.account_id=a.account_id))";
-        $args = [$account];
+        $args = [$account, $account];
         if ($event !== null) {
-            $sql .= ' AND e.id=?';
+            $sql .= ' AND events.id=?';
             $args[] = $event;
         }
-        $query = $this->db->prepare($sql.' ORDER BY title,e.id');
+        $query = $this->db->prepare($sql.' ORDER BY title,events.id');
         $query->execute($args);
-        return $query->fetchAll(\PDO::FETCH_ASSOC);
+        return array_map(static fn (array $row): array => [
+            'id' => $row['id'],
+            'title' => $row['title'],
+            'overCapacity' => $row['over_capacity'] === true || $row['over_capacity'] === 't',
+            'canCancel' => $row['can_cancel'] === true || $row['can_cancel'] === 't',
+        ], $query->fetchAll(\PDO::FETCH_ASSOC));
     }
 
     public function rows(string $event, bool $cancelled, int $limit, int $offset): \PDOStatement
     {
-        $sql = "SELECT r.name,r.email,CASE WHEN r.cancelled_at IS NULL THEN 'Подтверждена' ELSE 'Отменена' END AS status,
+        $sql = "SELECT r.id,r.name,r.email,CASE WHEN r.cancelled_at IS NULL THEN 'Подтверждена' ELSE 'Отменена' END AS status,
             to_char(r.registered_at AT TIME ZONE (e.content->>'timezone'),'DD.MM') AS date
             FROM registrations r JOIN registration_groups g ON r.group_id=g.id JOIN events e ON e.id=g.event_id
             WHERE e.id=?".($cancelled ? '' : ' AND r.cancelled_at IS NULL').' ORDER BY r.registered_at,r.id LIMIT ? OFFSET ?';

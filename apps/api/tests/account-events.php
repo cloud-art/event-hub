@@ -240,7 +240,18 @@ try {
     $groupEvent['price'] = '99.00';
     $projection->import([$groupEvent]);
     $dayBefore = strtotime($groupEvent['startsAt'])-86400;
-    assert($drop($other,$owner,$dayBefore) === 204);
+    $staffPath = "organizer/events/paid-group/registrations/$other";
+    $adminDrop = fn ($at) => $call($staffPath,'DELETE',$stranger+['REQUEST_TIME_FLOAT'=>$at])->getStatusCode();
+    $staffId = $db->query("SELECT id FROM accounts WHERE email='colleague@example.invalid'")->fetchColumn();
+    $db->prepare("INSERT INTO staff_roles VALUES (?,'organizer')")->execute([$staffId]);
+    $db->prepare("INSERT INTO organizer_assignments VALUES ('paid-group',?) ON CONFLICT(event_id) DO UPDATE SET account_id=excluded.account_id")->execute([$staffId]);
+    $db->exec("UPDATE organizer_source SET checked_at=now()");
+    assert($adminDrop($dayBefore) === 403);
+    $db->prepare("INSERT INTO staff_roles VALUES (?,'admin')")->execute([$staffId]);
+    assert($adminDrop($dayBefore+86400-1799) === 409);
+    assert($adminDrop($dayBefore) === 204 && $adminDrop($dayBefore+1) === 204);
+    $db->exec("DELETE FROM staff_roles WHERE role='admin'");
+    assert($adminDrop($dayBefore) === 403);
     assert($drop($other,$owner,$dayBefore+1) === 204);
     $shares = $db->prepare("SELECT f.request_body::json->'amount'->>'value' FROM payment_refunds f
         JOIN paid_payment_attempts p ON p.gateway_payment_id=f.payment_id WHERE p.hold_id=?");
@@ -255,6 +266,39 @@ try {
     assert($seats() === [$account['email']=>'no_refund','second@example.invalid'=>'refunding']);
     $db->prepare('UPDATE payment_refunds SET refund_id=gen_random_uuid() WHERE registration_id=?')->execute([$other]);
     assert($seats()['second@example.invalid'] === 'refunded');
+    // Один аккаунт с двумя видами сессий; тестовый домен доступен только внутри этого процесса.
+    putenv('CONTENT_SOURCE=bitrix');
+    putenv('REGISTRATION_EMPLOYEE_DOMAINS=staff.example.invalid');
+    $staffCreds = $create('token@staff.example.invalid');
+    $staffToken = $bearer($staffCreds);
+    $staffCookie = $call('sessions/browser','POST',$origin,body:$staffCreds)->headers->getCookies()[0];
+    $staffJar = [$staffCookie->getName() => $staffCookie->getValue()];
+    $features = array_map(fn ($name) => ['name'=>$name,'enabled'=>true,'strategies'=>[
+        ['name'=>'default','parameters'=>(object)[]]]], ['free-registration-staff','paid-registration-staff']);
+    $db->prepare('INSERT INTO registration_flag_snapshot VALUES(true,?) ON CONFLICT(singleton) DO UPDATE SET config=excluded.config')
+        ->execute([json_encode(['version'=>1,'features'=>$features])]);
+    $projection->import([$batch['lesson'],$paid]);
+    foreach (['lesson','paid'] as $eventId) {
+        $access = "events/$eventId/registration-access";
+        assert($read($access,$staffToken)['available'] === true);
+        assert($read($access,$origin,jar:$staffJar) === $read($access,$staffToken));
+        assert($read($access,$owner,403) === $read($access,$origin,403,$jar));
+    }
+    $command = ['participants'=>[['name'=>'Сотрудник','email'=>$staffCreds['email'],'mode'=>'online']]];
+    $key = ['HTTP_IDEMPOTENCY_KEY'=>'token-test'];
+    $counts = fn () => $db->query('SELECT (SELECT count(*) FROM paid_hold_requests),
+        (SELECT count(*) FROM seat_allocations),(SELECT count(*) FROM paid_payment_attempts)')->fetch(PDO::FETCH_NUM);
+    $before = $counts();
+    assert($call('events/paid/paid-checkout','POST',$owner+$key,body:$command)->getStatusCode() === 403);
+    assert($call('events/paid/paid-checkout','POST',$origin+$key,$jar,$command)->getStatusCode() === 403);
+    assert($before === $counts());
+    assert($call('events/lesson/registrations','POST',$key,body:$command)->getStatusCode() === 401);
+    assert($call('events/lesson/registrations','POST',$staffToken+$key,body:$command)->getStatusCode() === 200);
+    $created = $read($detail,$origin,jar:$staffJar)['registrations'];
+    assert(count($created) === 1 && $created[0]['email'] === $staffCreds['email']);
+    assert($cancel($created[0]['id'],$stranger,$edge) === 404);
+    assert($cancel($created[0]['id'],$staffToken,$edge) === 204);
+    $read($detail,$origin,404,$staffJar);
     // Существующая сессия не даёт доступ без актуального подтверждения адреса.
     $db->exec("UPDATE accounts SET verified_at=NULL WHERE email='Colleague@example.invalid'");
     $read($detail, $origin, 401, $jar);

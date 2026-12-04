@@ -1,3 +1,4 @@
+export { cancelOrganizerRegistration } from "./cancelOrganizerRegistration.ts";
 export { cancelRegistration } from "./cancelRegistration.ts";
 export { createExport } from "./createExport.ts";
 export { createFreeRegistration } from "./createFreeRegistration.ts";

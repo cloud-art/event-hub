@@ -1,7 +1,8 @@
 import Link from "next/link";
+import Head from "next/head";
 import { useEffect, useState } from "react";
 import type { GetServerSidePropsContext, InferGetServerSidePropsType } from "next";
-import { availability, detail, publicLang, startTime, type PublicLang } from "../../app/events";
+import { availability, detail, eventTime, publicLang, startTime, type PublicLang } from "../../app/events";
 import { Registration } from "../../features/registration";
 
 export async function getServerSideProps({ params, query, res, resolvedUrl }: GetServerSidePropsContext<{ id: string }>) {
@@ -65,7 +66,18 @@ export default function EventPage({ event, time, remaining, resolvedUrl, apiOrig
   if (!event) return <main className="border-t-2 border-primary py-6"><p role="alert">{en ? "Could not load the event." : "Не удалось загрузить мероприятие."}</p>{catalogLink}</main>;
   const content = (field: string, value: string) => en && event.fallbackFields?.includes(field)
     ? <><span lang="ru">{value}</span> <small>(in Russian)</small></> : value;
+  const price = event.price !== null && event.price !== undefined && /^\d+(?:\.\d{1,2})?$/.test(event.price)
+    ? Number(event.price) : null;
+  const termsTime = event.registrationOpensAt ? eventTime(event, event.registrationOpensAt, lang) : null;
   return <main>
+    <Head>
+      <title>{`${event.title} | EventHub`}</title>
+      <meta name="description" content={event.description} />
+      <meta property="og:title" content={event.title} />
+      <meta property="og:description" content={event.description} />
+      <meta property="og:type" content="website" />
+      <meta property="og:locale" content={en ? "en_GB" : "ru_RU"} />
+    </Head>
     {catalogLink}
     <div className="mt-5 mb-8 bg-primary p-8 text-primary-foreground [@media(max-width:48rem)]:p-5">
       <h1 className="m-0 mb-4 text-balance [font:500_3.25rem/1.08_Georgia,serif] [@media(max-width:48rem)]:text-[2.25rem]">{content("title", event.title)}</h1>
@@ -75,6 +87,14 @@ export default function EventPage({ event, time, remaining, resolvedUrl, apiOrig
     <section className="col-start-2 row-start-1 min-w-0 border-t-2 border-primary [&>a]:inline-flex [&>a]:min-h-[44px] [&>a]:items-center" aria-label={en ? "Participation" : "Участие"}>
     <p><time className="font-[650]" dateTime={event.startsAt}>{time}</time> ({event.format === "online" ? (en ? "Moscow time" : "Московское время") : event.timezone})</p>
     <p>{content("city", event.city)} · {content("venue", event.venue)}</p>
+    {(event.theme || price !== null || termsTime) && <div className="my-4 border-y border-border py-3" aria-label={en ? "Event terms" : "Условия участия"}>
+      {event.theme && <p className="m-0">{en ? "Theme" : "Тема"}: {content("theme", event.theme)}</p>}
+      {price !== null && <p className="m-0">{price === 0
+        ? (en ? "Free participation" : "Бесплатное участие")
+        : `${en ? "Price" : "Стоимость"}: ${price.toLocaleString(en ? "en-GB" : "ru-RU", { style: "currency", currency: "RUB" })}`}</p>}
+      {termsTime && <p className="m-0">{en ? "Registration opens" : "Запись открывается"}: <time dateTime={event.registrationOpensAt!}>{termsTime}</time>
+        {" "}({event.format === "online" ? (en ? "Moscow time" : "Московское время") : event.timezone})</p>}
+    </div>}
     {event.hallCapacity != null && <p>{en ? "Hall capacity" : "Вместимость зала"}: {event.hallCapacity}</p>}
     <HallAvailability key={event.id} id={event.id} initial={remaining} lang={lang} />
     {apiOrigin ? <Registration key={event.id} origin={apiOrigin} id={event.id}

@@ -90,6 +90,11 @@ organizer_participants:
     controller: App\Organizer\OrganizerController::handle
     defaults: {operation: participants}
     methods: [GET, OPTIONS]
+organizer_cancel_registration:
+    path: /api/v1/organizer/events/{id}/registrations/{registration}
+    controller: App\Registration\RegistrationCancellationController::cancelAsAdmin
+    methods: [DELETE, OPTIONS]
+    requirements: {registration: '[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}'}
 organizer_export:
     path: /api/v1/organizer/events/{id}/exports
     controller: App\Organizer\OrganizerController::handle

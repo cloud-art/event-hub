@@ -13,4 +13,12 @@ export type OrganizerEvent = {
      * @type string
     */
     title: string;
+    /**
+     * @type boolean
+    */
+    overCapacity: boolean;
+    /**
+     * @type boolean
+    */
+    canCancel: boolean;
 };

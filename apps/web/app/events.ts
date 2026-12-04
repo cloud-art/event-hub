@@ -36,3 +36,9 @@ export function startTime(event: EventItem, lang: PublicLang = "ru") {
     timeZone: event.format === "online" ? "Europe/Moscow" : event.timezone, dateStyle: "long", timeStyle: "short",
   }).format(new Date(event.startsAt));
 }
+
+export function eventTime(event: EventItem, value: string, lang: PublicLang = "ru") {
+  return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "ru-RU", {
+    timeZone: event.format === "online" ? "Europe/Moscow" : event.timezone, dateStyle: "long", timeStyle: "short",
+  }).format(new Date(value));
+}

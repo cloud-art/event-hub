@@ -13,6 +13,10 @@ export type ParticipantStatusEnum = (typeof participantStatusEnum)[keyof typeof 
 
 export type Participant = {
     /**
+     * @type string, uuid
+    */
+    id: string;
+    /**
      * @type string
     */
     name: string;

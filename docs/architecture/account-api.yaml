@@ -92,6 +92,17 @@ paths:
         '401': *error
         '403': *error
         '503': *error
+  /organizer/events/{id}/registrations/{registration}:
+    delete:
+      operationId: cancelOrganizerRegistration
+      security: *session
+      parameters: [*id, { name: registration, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '204': { description: Запись отменена или уже была отменена. }
+        '401': *error
+        '403': *error
+        '404': *error
+        '409': *error
   /organizer/events/{id}/exports:
     post:
       operationId: createExport
@@ -405,12 +416,12 @@ components:
         filterValues: { type: object, required: [city], properties: { city: *string, theme: { type: string, nullable: true } } }
     OrganizerEvent:
       type: object
-      required: [id,title]
-      properties: { id: *string, title: *string }
+      required: [id,title,overCapacity,canCancel]
+      properties: { id: *string, title: *string, overCapacity: { type: boolean }, canCancel: { type: boolean } }
     Participant:
       type: object
-      required: [name,email,status,date]
-      properties: { name: *string, email: { type: string, format: email }, status: { type: string, enum: [Подтверждена, Отменена] }, date: *string }
+      required: [id,name,email,status,date]
+      properties: { id: { type: string, format: uuid }, name: *string, email: { type: string, format: email }, status: { type: string, enum: [Подтверждена, Отменена] }, date: *string }
     ExportJob:
       type: object
       required: [id,state]

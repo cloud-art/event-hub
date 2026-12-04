@@ -10,19 +10,39 @@ final class RegistrationCancellationController
 {
     public function cancel(Request $request, string $id, string $registration): JsonResponse
     {
+        return $this->cancelFor($request, $id, $registration, false);
+    }
+
+    public function cancelAsAdmin(Request $request, string $id, string $registration): JsonResponse
+    {
+        return $this->cancelFor($request, $id, $registration, true);
+    }
+
+    private function cancelFor(Request $request, string $id, string $registration, bool $admin): JsonResponse
+    {
         $received = sprintf('%.6F', $request->server->get('REQUEST_TIME_FLOAT') ?? microtime(true));
-        return VerifiedSession::handle($request, 'DELETE', 'Authorization', static function ($db, $account) use ($id, $registration, $received) {
+        return VerifiedSession::handle($request, 'DELETE', 'Authorization', static function ($db, $account) use ($id, $registration, $received, $admin) {
             $db->beginTransaction();
             try {
+                if ($admin) {
+                    $role = $db->prepare("SELECT 1 FROM staff_roles, organizer_source, organizer_assignments
+                        WHERE staff_roles.account_id=? AND role='admin' AND event_id=?
+                        AND checked_at > clock_timestamp()-interval '60 seconds' FOR SHARE");
+                    $role->execute([$account['id'], $id]);
+                    if ($role->fetchColumn() === false) {
+                        $db->rollBack();
+                        return new JsonResponse(['error' => 'forbidden'], 403);
+                    }
+                }
                 $lock = $db->prepare("SELECT (content->>'startsAt')::timestamptz >= to_timestamp(?) + interval '30 minutes'
                     AS timely, (content->>'startsAt')::timestamptz AS starts_at FROM events WHERE id=? FOR UPDATE");
                 $lock->execute([$received, $id]);
                 $event = $lock->fetch();
                 $query = $db->prepare("SELECT r.email, r.group_id, r.cancelled_at, a.email AS booker_email FROM registrations r
                     JOIN registration_groups g ON g.id=r.group_id LEFT JOIN accounts a ON a.id::text=g.booker_id WHERE g.event_id=? AND r.id=?
-                    AND (g.booker_id=? OR regexp_replace(r.email, '@[^@]+$', '') || '@' ||
-                        lower(substring(r.email from '@([^@]+)$')) = ?)");
-                $query->execute([$id, $registration, $account['id'], $account['email']]);
+                    ".($admin ? '' : "AND (g.booker_id=? OR regexp_replace(r.email, '@[^@]+$', '') || '@' ||
+                        lower(substring(r.email from '@([^@]+)$')) = ?)"));
+                $query->execute($admin ? [$id, $registration] : [$id, $registration, $account['id'], $account['email']]);
                 $row = $query->fetch();
                 if (!$event || !$row) {
                     $db->rollBack();

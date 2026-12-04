@@ -5,8 +5,10 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { organizerApi, OrganizerRequestError, type OrganizerEvent } from "../api/organizer-events";
 import { Participants } from "./participants";
+import type { PublicLang } from "../../../app/events";
 
-export function OrganizerEvents({ origin }: { origin: string | null }) {
+export function OrganizerEvents({ origin, lang }: { origin: string | null; lang: PublicLang }) {
+  const en = lang === "en";
   const [events, setEvents] = useState<OrganizerEvent[]>([]);
   const [id, setId] = useState("");
   const [cancelled, setCancelled] = useState(false);
@@ -49,27 +51,30 @@ export function OrganizerEvents({ origin }: { origin: string | null }) {
     };
   }, [origin, attempt, onError]);
 
-  return <main><Head><title>Кабинет организатора | EventHub</title><meta name="robots" content="noindex" /></Head>
-    <h1 className="border-b-2 border-foreground pb-4 font-serif">Кабинет организатора</h1>
-    {state === "loading" && <p className="text-muted-foreground" role="status">Загружаем мероприятия…</p>}
-    {state === "login" && <Link className="inline-flex min-h-11 items-center font-semibold underline hover:text-primary-hover" href="/login?returnTo=/organizer/events">Войти</Link>}
+  return <main><Head><title>{en ? "Organizer dashboard | EventHub" : "Кабинет организатора | EventHub"}</title><meta name="robots" content="noindex" /></Head>
+    <h1 className="border-b-2 border-foreground pb-4 font-serif">{en ? "Organizer dashboard" : "Кабинет организатора"}</h1>
+    {state === "loading" && <p className="text-muted-foreground" role="status">{en ? "Loading events…" : "Загружаем мероприятия…"}</p>}
+    {state === "login" && <Link className="inline-flex min-h-11 items-center font-semibold underline hover:text-primary-hover" href={{ pathname: "/login", query: { returnTo: `/organizer/events${en ? "?lang=en" : ""}`, lang } }}>{en ? "Sign in" : "Войти"}</Link>}
     {(state === "denied" || state === "error") && <>
-      <p className="text-destructive" role="alert">{state === "denied" ? "Доступ закрыт." : "Не удалось получить данные."}</p>
-      <Button variant="outline" onClick={() => setAttempt(n => n + 1)}>Повторить</Button>
+      <p className="text-destructive" role="alert">{state === "denied" ? (en ? "Access denied." : "Доступ закрыт.") : (en ? "Could not load data." : "Не удалось получить данные.")}</p>
+      <Button variant="outline" onClick={() => setAttempt(n => n + 1)}>{en ? "Retry" : "Повторить"}</Button>
     </>}
-    {state === "ready" && (events.length === 0 ? <p className="text-muted-foreground">Нет доступных мероприятий.</p> : <>
+    {state === "ready" && (events.length === 0 ? <p className="text-muted-foreground">{en ? "No events available." : "Нет доступных мероприятий."}</p> : <>
+      {events.find(event => event.id === id)?.overCapacity && <p className="border-s-4 border-destructive bg-muted p-3 text-destructive" role="alert">
+        {en ? "This event is over capacity. Existing registrations remain unchanged." : "Мероприятие переполнено. Существующие записи не изменены."}
+      </p>}
       <label className="grid w-full max-w-md gap-1 text-sm font-medium text-foreground">
-        Мероприятие
+        {en ? "Event" : "Мероприятие"}
         <NativeSelect className="truncate" value={id} onChange={e => setId(e.target.value)}>
           {events.map(event => <option key={event.id} value={event.id}>{event.title}</option>)}
         </NativeSelect>
       </label>
-      <h2>Участники</h2>
+      <h2>{en ? "Participants" : "Участники"}</h2>
       <label className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 text-sm text-foreground">
         <input className="size-4 shrink-0 accent-primary" type="checkbox" checked={cancelled} onChange={e => setCancelled(e.target.checked)} />
-        Включить отменённые записи
+        {en ? "Include canceled registrations" : "Включить отменённые записи"}
       </label>
-      {origin && <Participants key={`${id}:${cancelled}`} origin={origin} id={id} cancelled={cancelled} onError={onError} />}
+      {origin && <Participants key={`${id}:${cancelled}`} origin={origin} id={id} cancelled={cancelled} canCancel={events.find(event => event.id === id)?.canCancel ?? false} onError={onError} lang={lang} />}
     </>)}
   </main>;
 }

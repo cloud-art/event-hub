@@ -7,15 +7,18 @@ const fs = require("node:fs/promises");
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium" });
   const base = process.env.WEB_URL || "http://web:3000";
   try {
-    // Метаданные сверены с серверным HTML до переноса каталога.
+    // Проверяем исходное описание ссылки без выполнения JavaScript.
     const raw = await browser.newPage({ javaScriptEnabled: false });
     for (const [url, title] of [
-      ["/?lang=ru", "EventHub | Мероприятия"], ["/?lang=en", "EventHub | Events"],
-      ["/events/print-studio?lang=en", "EventHub | Events"],
+      ["/?lang=ru", "EventHub | Мероприятия"], ["/?lang=en&seats=1", "EventHub | Events"],
+      ["/events/print-studio?lang=en", null],
     ]) {
       assert.equal((await raw.goto(new URL(url, base).href)).status(), 200);
-      assert.equal(await raw.title(), title);
-      assert.equal(await raw.locator("meta[name=description],meta[property^='og:'],meta[name=robots]").count(), 0);
+      const heading = await raw.locator("main h1").innerText();
+      assert.equal(await raw.title(), title ?? `${heading.replace(/\s*\(in Russian\)$/, "").trim()} | EventHub`);
+      const description = await raw.locator("meta[name=description]").getAttribute("content");
+      assert.ok(description);
+      assert.equal(await raw.locator("meta[property='og:description']").getAttribute("content"), description);
     }
     await raw.close();
     for (const width of [320, 390, 1280]) {
