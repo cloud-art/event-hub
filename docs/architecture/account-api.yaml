@@ -94,7 +94,15 @@ paths:
     get:
       operationId: listParticipants
       security: *session
-      parameters: [*id, &cancelled { name: includeCancelled, in: query, schema: { type: string, enum: ['0','1'] } }, { name: offset, in: query, schema: { type: integer, minimum: 0 } }]
+      parameters:
+        - *id
+        - &cancelled { name: includeCancelled, in: query, schema: { type: string, enum: ['0','1'] } }
+        - &participantSearch
+          name: q
+          in: query
+          description: Буквальная подстрока имени или электронной почты без учёта регистра. Крайние пробелы удаляются, пустая строка не ограничивает выборку.
+          schema: { type: string }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
       responses:
         '200': { description: До ста участников, content: { application/json: { schema: { type: object, required: [participants, hasMore], properties: { participants: { type: array, items: { $ref: '#/components/schemas/Participant' } }, hasMore: { type: boolean } } } } } }
         '400': *error
@@ -116,7 +124,7 @@ paths:
     post:
       operationId: createExport
       security: *session
-      parameters: [*id, *cancelled]
+      parameters: [*id, *cancelled, *participantSearch]
       responses:
         '202': &jobResponse { description: Задание выгрузки, content: { application/json: { schema: { $ref: '#/components/schemas/ExportJob' } } } }
         '400': *error
@@ -430,7 +438,7 @@ components:
     Participant:
       type: object
       required: [id,name,email,status,date]
-      properties: { id: { type: string, format: uuid }, name: *string, email: { type: string, format: email }, status: { type: string, enum: [Подтверждена, Отменена] }, date: *string }
+      properties: { id: { type: string, format: uuid }, name: *string, email: { type: string, format: email }, status: { type: string, enum: [Подтверждена, Отменена] }, date: { type: string, nullable: true } }
     ExportJob:
       type: object
       required: [id,state]

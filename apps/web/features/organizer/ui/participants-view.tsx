@@ -14,7 +14,7 @@ export function ParticipantsView({ rows, hasMore, loading, loadMore, lang, canCa
           <th key={label} scope="col" className="bg-muted px-3 py-2.5 text-start align-top whitespace-nowrap">{label}</th>)}
           {canCancel && <th scope="col" className="bg-muted px-3 py-2.5 text-start align-top whitespace-nowrap">{en ? "Action" : "Действие"}</th>}
         </tr></thead>
-        <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-top [&_td]:wrap-anywhere">{rows.map((row, i) => <tr key={i}>
+        <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-top [&_td]:wrap-anywhere">{rows.map(row => <tr key={row.id}>
           <td>{row.name}</td><td>{row.email}</td><td>{en ? (row.status === "Отменена" ? "Canceled" : "Confirmed") : row.status}</td><td>{row.date}</td>
           {canCancel && <td><Button type="button" variant="outline" disabled={canceling !== null}
             onClick={() => { if (window.confirm(en ? "Cancel this registration?" : "Отменить эту запись?")) cancelRegistration(row.id); }}>

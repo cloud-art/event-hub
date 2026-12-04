@@ -13,6 +13,7 @@ services:
     image: nginx:alpine
     depends_on: [api, web]
     volumes:
+      - ./infra/nginx/access.conf:/etc/nginx/conf.d/00-access.conf:ro
       - ./infra/login/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./.local-login/tls:/run/tls:ro
     networks:

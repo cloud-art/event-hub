@@ -17,7 +17,7 @@ function request(string $path,int $user=1,string $method='GET',int $expect=200) 
     global $kernel;
     $r = Request::create($path,$method,server:['HTTP_AUTHORIZATION'=>'Bearer '.hash('sha256','test-'.$user)]);
     $response = $kernel->handle($r);
-    if ($response->getStatusCode() !== $expect) throw new RuntimeException("$method $path: ".$response->getStatusCode()." вместо $expect");
+    if ($response->getStatusCode() !== $expect) throw new RuntimeException($method.' '.parse_url($path,PHP_URL_PATH).': '.$response->getStatusCode()." вместо $expect");
     $body = $response->getContent();
     return str_contains($response->headers->get('Content-Type'), 'json') ? json_decode($body,true,flags:JSON_THROW_ON_ERROR) : $body;
 }
@@ -42,8 +42,14 @@ case 'export':
     $group = $db->query("INSERT INTO registration_groups(event_id,booker_id,command_key,request_hash)
         VALUES ('print-studio','1','test','test') RETURNING id")->fetchColumn();
     $db->prepare("INSERT INTO registrations(group_id,name,email,mode,registered_at,cancelled_at)
-        SELECT ?,CASE WHEN n=1 THEN 'Анна; \"А\"' ELSE 'Имя' END,n||'@example.invalid','hall',
-            '2026-03-19 10:00:00Z', CASE WHEN n=15000 THEN now() END FROM generate_series(1,15000) n")->execute([$group]);
+        SELECT ?,CASE WHEN n=1 THEN 'Анна; \"А\"' WHEN n BETWEEN 201 AND 336 OR n=15000 THEN 'Поиск' ELSE 'Имя' END,
+            CASE WHEN n=336 THEN 'End%_136@Example.invalid' ELSE n||'@example.invalid' END,'hall',
+            timestamptz '2026-03-19 10:00:00Z' + n * interval '1 millisecond',
+            CASE WHEN n=15000 THEN now() END FROM generate_series(1,15000) n")->execute([$group]);
+    $other = $db->query("INSERT INTO registration_groups(event_id,booker_id,command_key,request_hash)
+        SELECT id,'1','other','other' FROM events WHERE id<>'print-studio' ORDER BY id LIMIT 1 RETURNING id")->fetchColumn();
+    assert($other !== false);
+    $db->prepare("INSERT INTO registrations(group_id,name,email,mode) VALUES (?,'Поиск','other@example.invalid','hall')")->execute([$other]);
     $list = request($event.'/participants');
     assert(count($list['participants'])===100 && $list['hasMore']);
     assert(count(request($event.'/participants?offset=14990')['participants'])===9);
@@ -58,16 +64,54 @@ case 'export':
     assert(substr_count($csv,"\r\n")===15001 && str_contains($csv,'"Анна; ""А"""') && str_contains($csv,';Отменена;19.03'));
     assert((int)$db->query("SELECT count(*) FROM participant_audit WHERE action='file.issued'
         AND account_id=1 AND event_id='print-studio' AND file_id IS NOT NULL AND occurred_at IS NOT NULL")->fetchColumn()===2);
-    request($event.'/exports',1,'POST',202);
+    assert(request($event.'/participants?q=%20%20') === $list);
+    $search = '?q='.rawurlencode('  оИС  ');
+    $first = request($event.'/participants'.$search);
+    $second = request($event.'/participants'.$search.'&offset=100');
+    assert(count($first['participants'])===100 && $first['hasMore']);
+    assert(count($second['participants'])===36 && !$second['hasMore']);
+    assert(request($event.'/participants'.$search.'&offset=35')['hasMore']);
+    assert(!request($event.'/participants'.$search.'&offset=36')['hasMore']);
+    assert(count(request($event.'/participants'.$search.'&includeCancelled=1&offset=100')['participants'])===37);
+    $emails = array_column([...$first['participants'],...$second['participants']],'email');
+    assert($emails === [...array_map(fn ($n) => "$n@example.invalid",range(201,335)),'End%_136@Example.invalid']);
+    $job = request($event.'/exports'.$search,1,'POST',202);
+    $saved = $db->prepare('SELECT search_query FROM participant_exports WHERE id=?');
+    $saved->execute([$job['id']]);
+    assert($saved->fetchColumn()==='оИС');
+    foreach (['%','_','d%_136@EXAMPLE'] as $literal) {
+        $result = request($event.'/participants?q='.rawurlencode($literal));
+        assert(array_column($result['participants'],'email')===['End%_136@Example.invalid'] && !$result['hasMore']);
+    }
+    assert(request($event.'/participants?q=absent')===['participants'=>[],'hasMore'=>false]);
+    request($event.'/participants?q%5B%5D=x',1,'GET',400);
+    request($event.'/participants'.$search,2,'GET',403);
+    request($event.'/exports'.$search,2,'POST',403);
+    assert($service->prepareNext());
+    $csv = request($event.'/exports/'.$job['id'].'/file');
+    $lines = explode("\r\n",rtrim($csv,"\r\n"));
+    array_shift($lines);
+    assert(array_map(fn ($line) => str_getcsv($line,';','"','')[1],$lines)===$emails);
+    $job = request($event.'/exports'.$search.'&includeCancelled=1',1,'POST',202);
+    assert($service->prepareNext());
+    $csv = request($event.'/exports/'.$job['id'].'/file');
+    assert(substr_count($csv,"\r\n")===138 && str_contains($csv,'15000@example.invalid;Отменена;'));
+
+    $legacy = $db->query("INSERT INTO participant_exports(event_id,account_id,include_cancelled)
+        VALUES ('print-studio',1,false) RETURNING id")->fetchColumn();
+    assert($service->prepareNext());
+    assert(substr_count(request($event.'/exports/'.$legacy.'/file'),"\r\n")===15000);
+    request($event.'/exports'.$search.'&includeCancelled=1',1,'POST',202);
     break;
 case 'replaced':
-    $id=$db->query("SELECT id FROM participant_exports WHERE state='ready'")->fetchColumn();
+    $id=$db->query("SELECT id FROM participant_exports WHERE state='ready' AND search_query IS NOT NULL")->fetchColumn();
     $response=request($event.'/exports/'.$id.'/file',1,'GET',403);
     assert($response===['error'=>'forbidden']);
     request($event.'/participants',1,'GET',403);
     request($event.'/participants',2);
     assert($service->prepareNext());
-    assert((int)$db->query("SELECT count(*) FROM participant_exports WHERE state='denied'")->fetchColumn()===1);
+    assert((int)$db->query("SELECT count(*) FROM participant_exports WHERE state='denied' AND search_query IS NOT NULL
+        AND include_cancelled AND csv IS NULL")->fetchColumn()===1);
     break;
 case 'revoked':
     request($event.'/participants',2,'GET',403);

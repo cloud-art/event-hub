@@ -1,21 +1,35 @@
 import { FileDown } from "lucide-react";
+import { QueryClient, QueryClientProvider, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { cancelOrganizerRegistration } from "@/lib/generated/clients";
-import { browserConfig } from "@/lib/transport";
-import { organizerApi, type ExportJob, type Participant } from "../api/organizer-events";
+import { organizerApi, OrganizerRequestError, type ExportJob } from "../api/organizer-events";
 import { ParticipantsView } from "./participants-view";
 import type { PublicLang } from "../../../app/events";
 
-export function Participants({ origin, id, cancelled, canCancel, onError, lang }: {
-  origin: string; id: string; cancelled: boolean; canCancel: boolean; onError: (error: unknown) => void; lang: PublicLang;
-}) {
+type ParticipantsProps = {
+  origin: string; id: string; cancelled: boolean; q: string; canCancel: boolean; onError: (error: unknown) => void; lang: PublicLang;
+};
+
+export function Participants(props: ParticipantsProps) {
+  const [client] = useState(() => new QueryClient());
+  return <QueryClientProvider client={client}><ParticipantList {...props} /></QueryClientProvider>;
+}
+
+function ParticipantList({ origin, id, cancelled, q, canCancel, onError, lang }: ParticipantsProps) {
   const en = lang === "en";
   const scope = useRef<AbortController | null>(null);
-  const [offset, setOffset] = useState(0);
-  const [rows, setRows] = useState<Participant[]>([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const client = useQueryClient();
+  const queryKey = ["participants", origin, id, cancelled, q];
+  const pages = useInfiniteQuery({
+    queryKey,
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) => organizerApi(origin, signal).participants(id, pageParam, cancelled, q || undefined),
+    getNextPageParam: (last, _pages, offset) => last.hasMore ? offset + 100 : undefined,
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  const loading = pages.isPending || pages.isFetching;
   const [job, setJob] = useState<ExportJob | null>(null);
   const [busy, setBusy] = useState(false);
   const [canceling, setCanceling] = useState<string | null>(null);
@@ -33,14 +47,8 @@ export function Participants({ origin, id, cancelled, canCancel, onError, lang }
   }, []);
 
   useEffect(() => {
-    const signal = scope.current!.signal;
-    organizerApi(origin, signal).participants(id, offset, cancelled).then(page => {
-      if (signal.aborted) return;
-      setRows(previous => [...previous, ...page.participants]);
-      setHasMore(page.hasMore);
-      setLoading(false);
-    }).catch(error => fail(signal, error));
-  }, [origin, id, cancelled, offset, fail]);
+    if (pages.isError) fail(scope.current!.signal, pages.error);
+  }, [pages.isError, pages.error, fail]);
 
   useEffect(() => {
     if (job?.state !== "queued") return;
@@ -70,7 +78,7 @@ export function Participants({ origin, id, cancelled, canCancel, onError, lang }
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 0);
       } else {
-        const next = await api.start(id, cancelled);
+        const next = await api.start(id, cancelled, q || undefined);
         if (signal.aborted) return;
         setJob(next);
       }
@@ -79,36 +87,37 @@ export function Participants({ origin, id, cancelled, canCancel, onError, lang }
   }
   async function cancelRegistration(registration: string) {
     if (canceling) return;
+    const signal = scope.current!.signal;
     setCanceling(registration);
     setNotice("");
     try {
-      const response = await cancelOrganizerRegistration(encodeURIComponent(id), encodeURIComponent(registration),
-        browserConfig(origin, AbortSignal.timeout(10000)));
-      if (response.status === 403) {
-        setNotice(en ? "Access denied." : "Доступ закрыт.");
+      const response = await organizerApi(origin, signal).cancel(id, registration);
+      if (signal.aborted) return;
+      if (response.status === 401 || response.status === 403) {
+        fail(signal, new OrganizerRequestError(response.status));
       } else if (response.status === 409) {
         setNotice(en ? "The cancellation deadline has passed." : "Срок отмены записи истёк.");
       } else if (response.status === 404) {
         setNotice(en ? "Registration is unavailable." : "Запись недоступна.");
       } else if (response.status === 204) {
-        setRows(current => cancelled
-          ? current.map(row => row.id === registration ? { ...row, status: "Отменена" } : row)
-          : current.filter(row => row.id !== registration));
+        await client.invalidateQueries({ queryKey, exact: true });
+        if (signal.aborted) return;
         setNotice(en ? "Registration canceled." : "Запись отменена.");
       } else {
         throw new Error();
       }
     } catch {
-      setNotice(en ? "Could not cancel registration. Please try again." : "Не удалось отменить запись. Повторите попытку.");
+      if (!signal.aborted) setNotice(en ? "Could not cancel registration. Please try again." : "Не удалось отменить запись. Повторите попытку.");
     } finally {
-      setCanceling(null);
+      if (!signal.aborted) setCanceling(null);
     }
   }
+  if (pages.isError) return null;
   return <>
     {notice && <p className="my-4 text-destructive" role="alert">{notice}</p>}
-    <ParticipantsView rows={rows} hasMore={hasMore} loading={loading} lang={lang} canCancel={canCancel} canceling={canceling}
+    <ParticipantsView rows={pages.data?.pages.flatMap(page => page.participants) ?? []} hasMore={pages.hasNextPage} loading={loading} lang={lang} canCancel={canCancel} canceling={canceling}
       cancelRegistration={cancelRegistration}
-      loadMore={() => { setLoading(true); setOffset(offset + 100); }} />
+      loadMore={() => { void pages.fetchNextPage({ cancelRefetch: false }); }} />
     <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
       {job?.state === "queued" && <p role="status">{en ? "Preparing file…" : "Готовим файл…"}</p>}
       {job?.state === "ready" && <p role="status">{en ? "File ready." : "Файл готов."}</p>}

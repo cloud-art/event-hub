@@ -31,13 +31,21 @@ final class OrganizerController
                     $cancelled = $request->query->get('includeCancelled','0');
                     $offset = filter_var($request->query->get('offset','0'),FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
                     if (!in_array($cancelled,['0','1'],true) || $offset === false) return new JsonResponse(['error'=>'invalid_filter'],400);
+                    if ($operation === 'participants' || $operation === 'create') {
+                        $search = $request->query->all()['q'] ?? '';
+                        if (!is_string($search) || str_contains($search,"\0") || preg_match('//u',$search) !== 1) {
+                            return new JsonResponse(['error'=>'invalid_filter'],400);
+                        }
+                        $search = trim($search);
+                        if ($search === '') $search = null;
+                    }
                     if ($operation === 'participants') {
-                        $rows = $service->rows($id,$cancelled === '1',101,$offset)->fetchAll(\PDO::FETCH_ASSOC);
+                        $rows = $service->rows($id,$cancelled === '1',101,$offset,$search)->fetchAll(\PDO::FETCH_ASSOC);
                         return new JsonResponse(['participants'=>array_slice($rows,0,100),'hasMore'=>count($rows)>100]);
                     }
                     if ($operation === 'create') {
-                        $query = $db->prepare('INSERT INTO participant_exports(event_id,account_id,include_cancelled) VALUES (?,?,?) RETURNING id,state');
-                        $query->execute([$id,$user,$cancelled === '1' ? 'true' : 'false']);
+                        $query = $db->prepare('INSERT INTO participant_exports(event_id,account_id,include_cancelled,search_query) VALUES (?,?,?,?) RETURNING id,state');
+                        $query->execute([$id,$user,$cancelled === '1' ? 'true' : 'false',$search]);
                         return new JsonResponse($query->fetch(\PDO::FETCH_ASSOC),202);
                     }
                     $cols = $operation === 'file' ? 'id,state,csv' : 'id,state';

@@ -8,6 +8,7 @@ services:
   tls:
     image: nginx:alpine
     volumes:
+      - ../../nginx/access.conf:/etc/nginx/conf.d/00-access.conf:ro
       - ./tls.conf:/etc/nginx/conf.d/default.conf:ro
       - ${TEST_STATE:?}/tls:/run/tls:ro
     networks:

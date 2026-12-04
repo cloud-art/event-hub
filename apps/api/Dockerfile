@@ -15,5 +15,6 @@ COPY public public
 COPY bin bin
 COPY migrations migrations
 COPY tests tests
-RUN if [ "$PHP_RUNTIME" = fpm ]; then mkdir -p var && chown www-data:www-data var && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"; fi
+RUN if [ "$PHP_RUNTIME" = fpm ]; then mkdir -p var && chown www-data:www-data var && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && cp config/fpm-access.conf /usr/local/etc/php-fpm.d/zz-eventhub-access.conf; fi
 CMD ["sh", "bin/start.sh"]

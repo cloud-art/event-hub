@@ -31,5 +31,5 @@ export type Participant = {
     /**
      * @type string
     */
-    date: string;
+    date: string | null;
 };

@@ -34,14 +34,19 @@ final class Participants
         ], $query->fetchAll(\PDO::FETCH_ASSOC));
     }
 
-    public function rows(string $event, bool $cancelled, int $limit, int $offset): \PDOStatement
+    public function rows(string $event, bool $cancelled, int $limit, int $offset, ?string $search): \PDOStatement
     {
         $sql = "SELECT r.id,r.name,r.email,CASE WHEN r.cancelled_at IS NULL THEN 'Подтверждена' ELSE 'Отменена' END AS status,
             to_char(r.registered_at AT TIME ZONE (e.content->>'timezone'),'DD.MM') AS date
             FROM registrations r JOIN registration_groups g ON r.group_id=g.id JOIN events e ON e.id=g.event_id
-            WHERE e.id=?".($cancelled ? '' : ' AND r.cancelled_at IS NULL').' ORDER BY r.registered_at,r.id LIMIT ? OFFSET ?';
-        $query = $this->db->prepare($sql);
-        $query->execute([$event,$limit,$offset]);
+            WHERE e.id=?".($cancelled ? '' : ' AND r.cancelled_at IS NULL');
+        $args = [$event];
+        if ($search !== null) {
+            $sql .= ' AND (strpos(lower(r.name),lower(?)) > 0 OR strpos(lower(r.email),lower(?)) > 0)';
+            array_push($args,$search,$search);
+        }
+        $query = $this->db->prepare($sql.' ORDER BY r.registered_at,r.id LIMIT ? OFFSET ?');
+        $query->execute([...$args,$limit,$offset]);
         return $query;
     }
 
@@ -70,7 +75,7 @@ final class Participants
                 fwrite($file,"\xEF\xBB\xBF");
                 fputcsv($file,['Имя','E-mail','Статус','Дата записи'],';','"','',"\r\n");
                 $count = 0;
-                foreach ($this->rows($event,$job['include_cancelled'],15001,0) as $row) {
+                foreach ($this->rows($event,$job['include_cancelled'],15001,0,$job['search_query']) as $row) {
                     if (++$count > 15000) break;
                     $fields = [];
                     foreach (['name','email','status','date'] as $key) {

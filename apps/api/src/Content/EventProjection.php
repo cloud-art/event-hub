@@ -40,6 +40,7 @@ final class EventProjection
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/023_rescheduled_holds.sql'));
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/024_registration_refunds.sql'));
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/025_organizer.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/026_participant_export_search.sql'));
     }
 
     public function import(array $events, ?string $checkedAt = null): void

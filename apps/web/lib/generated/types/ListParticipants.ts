@@ -26,6 +26,11 @@ export type ListParticipantsQueryParams = {
     */
     includeCancelled?: ListParticipantsQueryParamsIncludeCancelledEnum;
     /**
+     * @description Буквальная подстрока имени или электронной почты без учёта регистра. Крайние пробелы удаляются, пустая строка не ограничивает выборку.
+     * @type string | undefined
+    */
+    q?: string;
+    /**
      * @minLength 0
      * @type integer | undefined
     */

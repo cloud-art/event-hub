@@ -1,4 +1,5 @@
-import { listOrganizerEvents, listParticipants, createExport, getExport, downloadExport } from "../../../lib/generated/clients/index.ts";
+import { listOrganizerEvents, listParticipants, createExport, getExport, downloadExport, cancelOrganizerRegistration } from "../../../lib/generated/clients/index.ts";
+import { parseParticipantsPage } from "../model/participants-page.ts";
 import { browserConfig } from "../../../lib/transport.ts";
 import type { ExportJob } from "../../../lib/generated/types/index.ts";
 export type { OrganizerEvent, Participant, ExportJob } from "../../../lib/generated/types/index.ts";
@@ -22,13 +23,16 @@ export function organizerApi(origin: string, signal: AbortSignal) {
       if (!response.ok) throw new OrganizerRequestError(response.status);
       return response.json();
     },
-    async participants(id: string, offset: number, cancelled: boolean) {
-      const response = await listParticipants(encodeURIComponent(id), { offset, includeCancelled: cancelled ? "1" : undefined }, config());
+    async participants(id: string, offset: number, cancelled: boolean, q?: string) {
+      const response = await listParticipants(encodeURIComponent(id), { offset, includeCancelled: cancelled ? "1" : undefined, q }, config());
       if (!response.ok) throw new OrganizerRequestError(response.status);
-      return response.json();
+      return parseParticipantsPage(await response.json());
     },
-    async start(id: string, cancelled: boolean): Promise<ExportJob> {
-      return readJob(await createExport(encodeURIComponent(id), cancelled ? { includeCancelled: "1" } : undefined, config()));
+    async start(id: string, cancelled: boolean, q?: string): Promise<ExportJob> {
+      return readJob(await createExport(encodeURIComponent(id), { includeCancelled: cancelled ? "1" : undefined, q }, config()));
+    },
+    async cancel(id: string, registration: string) {
+      return cancelOrganizerRegistration(encodeURIComponent(id), encodeURIComponent(registration), config());
     },
     async status(id: string, jobId: string) { return readJob(await getExport(encodeURIComponent(id), encodeURIComponent(jobId), config())); },
     async file(id: string, jobId: string) {

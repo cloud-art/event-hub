@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Input } from "@/components/ui/input";
 import { organizerApi, OrganizerRequestError, type OrganizerEvent } from "../api/organizer-events";
 import { Participants } from "./participants";
 import type { PublicLang } from "../../../app/events";
@@ -12,10 +13,12 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
   const [events, setEvents] = useState<OrganizerEvent[]>([]);
   const [id, setId] = useState("");
   const [cancelled, setCancelled] = useState(false);
+  const [search, setSearch] = useState("");
+  const q = search.trim();
   const [state, setState] = useState<"loading" | "ready" | "login" | "denied" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
   const onError = useCallback((error: unknown) => {
-    setEvents([]); setId(""); setCancelled(false);
+    setEvents([]); setId(""); setCancelled(false); setSearch("");
     const status = error instanceof OrganizerRequestError ? error.status : 0;
     setState(status === 401 ? "login" : [403, 404].includes(status) ? "denied" : "error");
   }, []);
@@ -24,7 +27,7 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
     let active: AbortController | undefined;
     function clear() {
       active?.abort();
-      setEvents([]); setId(""); setCancelled(false); setState("loading");
+      setEvents([]); setId(""); setCancelled(false); setSearch(""); setState("loading");
     }
     async function load() {
       clear();
@@ -70,11 +73,15 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
         </NativeSelect>
       </label>
       <h2>{en ? "Participants" : "Участники"}</h2>
+      <label className="grid w-full max-w-md gap-1 text-sm font-medium text-foreground">
+        {en ? "Search by name or email" : "Поиск по имени или почте"}
+        <Input type="search" autoComplete="off" value={search} onChange={event => setSearch(event.target.value)} />
+      </label>
       <label className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 text-sm text-foreground">
         <input className="size-4 shrink-0 accent-primary" type="checkbox" checked={cancelled} onChange={e => setCancelled(e.target.checked)} />
         {en ? "Include canceled registrations" : "Включить отменённые записи"}
       </label>
-      {origin && <Participants key={`${id}:${cancelled}`} origin={origin} id={id} cancelled={cancelled} canCancel={events.find(event => event.id === id)?.canCancel ?? false} onError={onError} lang={lang} />}
+      {origin && <Participants key={JSON.stringify([origin, id, cancelled, q])} origin={origin} id={id} cancelled={cancelled} q={q} canCancel={events.find(event => event.id === id)?.canCancel ?? false} onError={onError} lang={lang} />}
     </>)}
   </main>;
 }

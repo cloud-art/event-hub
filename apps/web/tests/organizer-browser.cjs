@@ -7,9 +7,10 @@ const web = process.env.WEB_URL;
 const api = `${process.env.ACCOUNT_API_ORIGIN || "https://organizer.invalid"}/api/v1/organizer/events`;
 const events = [{ id: "studio", title: "Мастерская " + "печатной графики ".repeat(10).trim() },
   { id: "hall", title: "Выставка" }];
-const row = { name: "Анна", email: "studio@example.invalid", status: "Подтверждена", date: "02.12" };
-const longEmail = `${"participant".repeat(6)}@example.invalid`;
-const headers = { "access-control-allow-origin": web, "access-control-allow-credentials": "true" };
+const participantId = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const row = { id: participantId(1), name: "Анна", email: "studio@example.invalid", status: "Подтверждена", date: "02.12" };
+const longEmail = `${"participant".repeat(5)}@example.invalid`;
+const headers = { "access-control-allow-origin": web, "access-control-allow-credentials": "true", "access-control-allow-methods": "GET, POST, DELETE" };
 const list = (participants, hasMore = false) => ({ json: { participants, hasMore } });
 const job = state => ({ json: { id: "test-job", state } });
 
@@ -44,6 +45,7 @@ async function tabTo(page, control) {
     const text = value => main.getByText(value, { exact: true });
     const button = name => main.getByRole("button", { name, exact: true });
     const select = main.getByRole("combobox", { name: "Мероприятие" });
+    const search = main.getByRole("searchbox", { name: "Поиск по имени или почте" });
     const filter = main.getByRole("checkbox", { name: "Включить отменённые записи" });
     const more = button("Показать ещё"), prepare = button("Подготовить CSV"), download = button("Скачать CSV");
     const table = main.getByRole("table");
@@ -53,11 +55,20 @@ async function tabTo(page, control) {
     };
     let respond;
     const unexpected = [];
+    const organizerPath = new URL(api).pathname;
     await page.route(url => url.origin === new URL(api).origin && url.pathname.startsWith("/api/"), async route => {
       const request = route.request();
-      const key = `${request.method()} ${request.url().slice(api.length)}`;
-      const response = await respond(key);
-      if (!response) unexpected.push(key);
+      const { pathname, search } = new URL(request.url());
+      const method = request.method();
+      if (method === "GET" && pathname === "/api/v1/me/navigation" && !search) {
+        return route.fulfill({ headers, json: { organizer: true } });
+      }
+      const organizer = pathname === organizerPath || pathname.startsWith(`${organizerPath}/`);
+      if (organizer && method === "OPTIONS" && request.headers()["access-control-request-method"]) {
+        return route.fulfill({ status: 204, headers });
+      }
+      const response = organizer && await respond(`${method} ${pathname.slice(organizerPath.length)}${search}`);
+      if (!response) unexpected.push(`${method} ${pathname}${search}`);
       await route.fulfill({ headers, ...(response || { status: 501 }) });
     });
     const success = key => ({
@@ -71,6 +82,7 @@ async function tabTo(page, control) {
     // Исходный сценарий: отзыв права после подготовки файла скрывает прежние данные.
     respond = success;
     await open();
+    await page.getByRole("banner").getByRole("link", { name: "Кабинет организатора", exact: true }).waitFor();
     await text(row.email).waitFor();
     await prepare.click();
     await text("Готовим файл…").waitFor();
@@ -124,7 +136,7 @@ async function tabTo(page, control) {
         if (key === "GET /studio/participants?offset=0") return list([row], true);
         if (key === "GET /studio/participants?offset=100") {
           await second.wait;
-          return list([{ ...row, name: "Иван" }]);
+          return list([{ ...row, id: participantId(2), name: "Иван" }]);
         }
         if (key === `GET ${newQuery}`) return list([]);
         if (key === "POST /studio/exports") return job("ready");
@@ -151,6 +163,76 @@ async function tabTo(page, control) {
       for (const old of [table, more, download, text("Файл готов.")]) assert.equal(await old.count(), 0);
       assert.ok(await prepare.isEnabled());
     }
+
+    const roster = Array.from({ length: 136 }, (_, i) => ({
+      ...row, id: participantId(i + 1), name: `Участник ${i + 1}`, email: `member${i + 1}@example.invalid`, date: null,
+    }));
+    const target = roster[135];
+    const offsets = [];
+    const late = gate();
+    respond = async key => {
+      if (key === "GET ") return success(key);
+      if (key === `POST /studio/exports?includeCancelled=1&q=${encodeURIComponent(target.email)}`) return job("ready");
+      if (!key.startsWith("GET /studio/participants?")) return;
+      const params = new URLSearchParams(key.split("?")[1]);
+      const offset = Number(params.get("offset"));
+      const q = params.get("q");
+      offsets.push([q, offset]);
+      if (q === null && offset === 100) {
+        await late.wait;
+      }
+      const matches = roster.filter(p => !q || p.name.includes(q) || p.email.includes(q));
+      return list(matches.slice(offset, offset + 100), offset + 100 < matches.length);
+    };
+    await open();
+    await text(roster[99].email).waitFor();
+    assert.equal(await table.locator("tbody tr").count(), 100);
+    assert.equal(await button("Отменить").count(), 0);
+    await search.fill(`  ${target.email}  `);
+    await text(target.email).waitFor();
+    assert.deepEqual(offsets, [[null, 0], [target.email, 0]]);
+    await Promise.all([page.waitForRequest(request => {
+      const url = new URL(request.url());
+      return url.searchParams.get("includeCancelled") === "1" && url.searchParams.get("q") === target.email;
+    }), filter.check()]);
+    await prepare.click();
+    await text("Файл готов.").waitFor();
+    await search.fill("   ");
+    await text(roster[99].email).waitFor();
+    assert.equal(await download.count(), 0);
+    const [previousPage] = await Promise.all([
+      page.waitForRequest(request => new URL(request.url()).searchParams.get("offset") === "100"), more.click(),
+    ]);
+    await search.fill("нет совпадений");
+    await text("Участников нет.").waitFor();
+    late.release();
+    const previousResponse = await previousPage.response();
+    if (previousResponse) await previousResponse.finished();
+    assert.ok(await text("Участников нет.").isVisible());
+    assert.equal(await table.count(), 0);
+    await search.fill("Участник");
+    await text(roster[99].email).waitFor();
+    assert.equal(await text(target.email).count(), 0);
+    await more.click();
+    await text(target.email).waitFor();
+    assert.deepEqual(await table.locator("tbody tr td:nth-child(2)").allTextContents(), roster.map(p => p.email));
+    assert.equal(await more.count(), 0);
+    assert.deepEqual(offsets.slice(2), [[target.email, 0], [null, 0], [null, 100], ["нет совпадений", 0], ["Участник", 0], ["Участник", 100]]);
+
+    let removed = false;
+    respond = key => {
+      if (key === "GET ") return { json: { events: [{ ...events[0], canCancel: true }] } };
+      if (key === `DELETE /studio/registrations/${target.id}`) { removed = true; return { status: 204 }; }
+      if (key.startsWith("GET /studio/participants?")) return list(removed ? [] : [target]);
+    };
+    await page.goto(`${web}/organizer/events?lang=en`, { waitUntil: "domcontentloaded" });
+    await main.getByRole("searchbox", { name: "Search by name or email" }).fill(target.email);
+    await text(target.email).waitFor();
+    page.once("dialog", dialog => dialog.accept());
+    await button("Cancel").click();
+    await text("Registration canceled.").waitFor();
+    await text("No participants.").waitFor();
+    assert.equal(removed, true);
 
     const start = gate();
     const csv = "name,email\nАнна,studio@example.invalid\n";
