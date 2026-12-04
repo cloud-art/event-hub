@@ -1,8 +1,10 @@
 <?php
 declare(strict_types=1);
 
-const API = 'https://api.eventhub.test';
-const SITE = 'https://web.eventhub.test';
+define('PUBLIC_API', getenv('ACCOUNT_API_ORIGIN') ?: 'https://api.eventhub.test');
+define('API', getenv('PREPARE_API_URL') ?: PUBLIC_API);
+define('SITE', getenv('ACCOUNT_WEB_ORIGIN') ?: 'https://web.eventhub.test');
+define('MAILPIT', getenv('MAILPIT_URL') ?: 'http://mailpit:8025');
 
 function request(string $url, ?array $payload = null, string $origin = SITE): array
 {
@@ -56,7 +58,7 @@ function prepare(PDO $db, string $kind, string $prefix): int
     $owns();
     $login = API.'/api/v1/sessions/browser';
     if (request($login, [], 'https://other.invalid')[0] !== 403) {
-        throw new RuntimeException('Проверьте доступность HTTPS API и проверку Origin.');
+        throw new RuntimeException('Проверьте доступность API и проверку Origin.');
     }
     $status = request($login, $account)[0];
     if ($status === 204 && $rows && $owns()) return (int)$rows[0]['id'];
@@ -65,11 +67,11 @@ function prepare(PDO $db, string $kind, string $prefix): int
     }
     $deadline = time() + 120;
     do {
-        [$status, $body] = request('http://mailpit:8025/api/v1/search?query='.rawurlencode('to:'.$account['email']));
+        [$status, $body] = request(MAILPIT.'/api/v1/search?query='.rawurlencode('to:'.$account['email']));
         foreach (($status === 200 ? json_decode($body, true)['messages'] ?? [] : []) as $message) {
             if (!in_array($account['email'], array_column($message['To'] ?? [], 'Address'), true)) continue;
-            [$code, $detail] = request('http://mailpit:8025/api/v1/message/'.rawurlencode($message['ID']));
-            if ($code !== 200 || !preg_match('~https://api\.eventhub\.test/confirm-email#([0-9a-f]{64})\b~',
+            [$code, $detail] = request(MAILPIT.'/api/v1/message/'.rawurlencode($message['ID']));
+            if ($code !== 200 || !preg_match('~'.preg_quote(PUBLIC_API, '~').'/confirm-email#([0-9a-f]{64})\b~',
                 json_decode($detail, true)['Text'] ?? '', $match)) continue;
             if ($owns() && request(API.'/api/v1/accounts/confirm-email', ['token' => $match[1]])[0] === 204
                 && request($login, $account)[0] === 204) {
@@ -98,6 +100,32 @@ try {
             if ($role !== $kind) throw new RuntimeException('Лишняя роль у демонстрационного аккаунта: '.$kind);
         }
         if ($kind !== 'account') $ids[] = $id;
+    }
+    if (getenv('EVENTHUB_DEV_REGISTRATION') === '1') {
+        $snapshot = ['version'=>2, 'features'=>[['name'=>'free-registration-public', 'enabled'=>true,
+            'strategies'=>[['name'=>'default', 'parameters'=>(object)[]]]]]];
+        $db->prepare('INSERT INTO registration_flag_snapshot(singleton,config) VALUES (true,?) ON CONFLICT DO NOTHING')
+            ->execute([json_encode($snapshot, JSON_THROW_ON_ERROR)]);
+        $credentials = file_get_contents('/state/account.json');
+        $http = curl_init(API.'/api/v1/sessions/token');
+        curl_setopt_array($http, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>6, CURLOPT_POSTFIELDS=>$credentials,
+            CURLOPT_HTTPHEADER=>['Content-Type: application/json']]);
+        $token = json_decode(curl_exec($http) ?: '{}', true)['access_token'] ?? null;
+        if (!$token) throw new RuntimeException('Не удалось проверить вход участника.');
+        $read = curl_init(API.'/api/v1/events/dev-open-meeting/registration-access');
+        curl_setopt_array($read, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>6, CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$token]]);
+        try {
+            $deadline = time()+60;
+            do {
+                $access = json_decode(curl_exec($read) ?: '{}', true);
+                if (($access['available'] ?? false) && ($access['format'] ?? null) === 'online' && !isset($access['kind'])) break;
+                if (time() >= $deadline) throw new RuntimeException('Нет бесплатной записи на dev-open-meeting. Проверьте импорт и флаг free-registration-public.');
+                sleep(1);
+            } while (true);
+        } finally {
+            curl_setopt_array($read, [CURLOPT_URL=>API.'/api/v1/sessions/token', CURLOPT_CUSTOMREQUEST=>'DELETE']);
+            curl_exec($read);
+        }
     }
     echo implode(' ', $ids), "\n";
 } catch (Throwable $e) {

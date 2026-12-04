@@ -1,9 +1,9 @@
 import type { GetServerSidePropsContext } from "next";
 import { publicLang } from "../../../../app/events";
+import { accountApiOrigin } from "../../../../lib/account-api-origin";
 
-export function organizerProps({ query, res, resolvedUrl }: GetServerSidePropsContext) {
+export function organizerProps({ query, req, res, resolvedUrl }: GetServerSidePropsContext) {
   res.setHeader("Cache-Control", "private, no-store");
-  const origin = process.env.ACCOUNT_API_ORIGIN ?? "";
-  return { props: { origin: /^https:\/\/[a-z0-9.-]+(:[0-9]+)?$/i.test(origin) ? origin : null,
+  return { props: { origin: accountApiOrigin(req.headers.host),
     lang: publicLang(query.lang), resolvedUrl } };
 }

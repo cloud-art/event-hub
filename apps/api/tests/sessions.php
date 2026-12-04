@@ -67,6 +67,33 @@ try {
     assert($pair['expires_in'] > 0 && $pair['expires_in'] <= 30);
     $db->exec('UPDATE account_sessions SET expires_at=clock_timestamp()');
     assert($refresh($pair)->getStatusCode() === 401 && $exit($pair)->getStatusCode() === 401);
+    foreach ([
+        ['local', '1', 'http://localhost:3181', 204],
+        ['local', '1', 'http://127.0.0.1:3181', 204],
+        ['local', '1', 'http://127.0.0.2:3181', 403],
+        ['prod', '1', 'http://127.0.0.1:3181', 403],
+        ['local', '0', 'http://localhost:3181', 403],
+        ['prod', '1', 'http://localhost:3181', 403],
+        ['local', '1', 'http://localhost.example:3181', 403],
+        ['prod', '0', 'https://web.example.invalid', 204],
+    ] as [$env, $flag, $address, $expected]) {
+        putenv("APP_ENV=$env");
+        putenv("ACCOUNT_LOCALHOST_LOGIN=$flag");
+        putenv("ACCOUNT_WEB_ORIGIN=$address");
+        assert($call($browser, 'OPTIONS', headers: ['HTTP_ORIGIN' => $address])->getStatusCode() === $expected);
+        assert($call($browser, 'OPTIONS', headers: ['HTTP_ORIGIN' => 'http://localhost:3999'])->getStatusCode() === 403);
+        if ($address === 'http://127.0.0.1:3181') {
+            assert($call($browser, 'OPTIONS', headers: ['HTTP_ORIGIN' => 'http://localhost:3181'])->getStatusCode() === 403);
+        }
+    }
+    putenv('ACCOUNT_WEB_ORIGIN=http://localhost:3181');
+    putenv('ACCOUNT_LOCALHOST_LOGIN=1');
+    foreach ([['local','0',403],['local','1',204],['prod','1',403]] as [$mode,$aliases,$status]) {
+        putenv("APP_ENV=$mode");
+        putenv("EVENTHUB_DEV_ALIASES=$aliases");
+        assert($call($browser, 'OPTIONS', headers: ['HTTP_ORIGIN'=>'http://127.0.0.1:3181'])->getStatusCode() === $status);
+        assert($call($browser, 'OPTIONS', headers: ['HTTP_ORIGIN'=>'http://127.0.0.1:3182'])->getStatusCode() === 403);
+    }
     echo "Оба клиента: вход, срок, обновление, отзыв и защита Origin проверены.\n";
 } finally {
     $db->exec("DROP SCHEMA $schema CASCADE");

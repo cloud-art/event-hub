@@ -99,3 +99,21 @@ foreach (json_decode(file_get_contents('/dist/events.json'), true, flags: JSON_T
         ],
     ]);
 }
+
+if (getenv('EVENTHUB_DEV_REGISTRATION') === '1') {
+    $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Moscow'));
+    $start = $now->modify('+30 days')->setTime(12, 0)->format(DateTimeInterface::ATOM);
+    $id = ensureElement($blocks['events'], 'dev-open-meeting', 'Открытая онлайн-встреча', [
+        'ACTIVE' => 'Y', 'DETAIL_TEXT' => 'Знакомство с EventHub и ответы на вопросы участников.',
+        'PROPERTY_VALUES' => [
+            'CITY' => 'Москва', 'VENUE' => ensureElement($blocks['venues'], 'dev-online', 'Онлайн'),
+            'STARTS_AT' => $start, 'TIMEZONE' => 'Europe/Moscow',
+            'REGISTRATION_OPENS' => $now->modify('-1 day')->format('Y-m-d H:i'),
+            'EVENT_FORMAT' => 'онлайн', 'PRICE' => '0',
+        ],
+    ]);
+    $previous = CIBlockElement::GetProperty($blocks['events'], $id, [], ['CODE'=>'STARTS_AT'])->Fetch();
+    if (new DateTimeImmutable($previous['VALUE']) <= $now) {
+        CIBlockElement::SetPropertyValuesEx($id, $blocks['events'], ['STARTS_AT'=>$start]);
+    }
+}

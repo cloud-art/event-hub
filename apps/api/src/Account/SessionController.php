@@ -15,9 +15,8 @@ final class SessionController
         $headers = ['Cache-Control' => 'private, no-store'];
         if ($browser) {
             $headers['Vary'] = 'Origin';
-            $origin = getenv('ACCOUNT_WEB_ORIGIN');
-            if (!$origin || !preg_match('~^https://[a-zA-Z0-9.-]+(:[0-9]+)?$~D', $origin)
-                || $request->headers->all('origin') !== [$origin]) {
+            $origin = AccountOrigin::browserOrigin($request->headers->all('origin'));
+            if ($origin === null) {
                 return new Response('', 403, $headers);
             }
             $headers += ['Access-Control-Allow-Origin' => $origin, 'Access-Control-Allow-Credentials' => 'true'];

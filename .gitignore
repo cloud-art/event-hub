@@ -5,3 +5,4 @@ apps/web/.next/
 apps/web/*.tsbuildinfo
 apps/bitrix/.local/
 .local-login/
+.eventhub-env

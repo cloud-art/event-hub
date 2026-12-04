@@ -14,7 +14,7 @@ try {
     }
     $stage = 'чтение источника';
     $checkedAt = $db->query('SELECT clock_timestamp()')->fetchColumn();
-    $body = @file_get_contents('http://export:8090/events', false, stream_context_create([
+    $body = @file_get_contents(getenv('BITRIX_EXPORT_URL') ?: 'http://export:8090/events', false, stream_context_create([
         'http' => ['timeout' => 15, 'follow_location' => 0],
     ]));
     if ($body === false) throw new RuntimeException();

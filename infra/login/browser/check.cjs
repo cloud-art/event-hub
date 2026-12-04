@@ -55,6 +55,10 @@ async function check(browser, kind) {
             organizer: {status:200,ids:['print-studio'],statuses:[200,403,403]},
             admin: {status:200,ids:['city-archive','draft-session','print-studio'],statuses:[200,200,200]},
         };
+        if (kind === 'admin' && (await page.request.get(`${api}/api/v1/events/dev-open-meeting`)).ok()) {
+            expected.admin.ids.push('dev-open-meeting');
+            expected.admin.ids.sort();
+        }
         if (sample) {
             for (const role of ['organizer','admin']) expected[role].ids.push('review-online');
             for (const role of Object.keys(expected)) expected[role].statuses.push(role === 'account' ? 403 : 200);

@@ -10,9 +10,8 @@ final class VerifiedSession
 {
     public static function handle(Request $request, string $methods, string $allowedHeaders, callable $action): Response
     {
-        $origin = getenv('ACCOUNT_WEB_ORIGIN');
-        $sameSite = $origin && preg_match('~^https://[a-zA-Z0-9.-]+(:[0-9]+)?$~D', $origin)
-            && $request->headers->all('origin') === [$origin];
+        $origin = AccountOrigin::browserOrigin($request->headers->all('origin'));
+        $sameSite = $origin !== null;
         $headers = ['Cache-Control' => 'private, no-store', 'Vary' => 'Origin'];
         if ($sameSite) $headers += ['Access-Control-Allow-Origin' => $origin, 'Access-Control-Allow-Credentials' => 'true'];
         if ($request->isMethod('OPTIONS')) {

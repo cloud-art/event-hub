@@ -4,16 +4,16 @@ import { useEffect, useState } from "react";
 import type { GetServerSidePropsContext, InferGetServerSidePropsType } from "next";
 import { availability, detail, eventTime, publicLang, startTime, type PublicLang } from "../../app/events";
 import { Registration } from "../../features/registration";
+import { accountApiOrigin } from "../../lib/account-api-origin";
 
-export async function getServerSideProps({ params, query, res, resolvedUrl }: GetServerSidePropsContext<{ id: string }>) {
+export async function getServerSideProps({ params, query, req, res, resolvedUrl }: GetServerSidePropsContext<{ id: string }>) {
   const lang = publicLang(query.lang);
   const event = await detail(params!.id, lang);
   res.setHeader("Cache-Control", "private, no-store");
   res.statusCode = event === "gone" ? 410 : event === "missing" ? 404 : event === null ? 503 : 200;
   const time = event && typeof event === "object" ? startTime(event, lang) : null;
   const remaining = event && typeof event === "object" ? (await availability(event.id)).remaining : null;
-  const origin = process.env.ACCOUNT_API_ORIGIN ?? "";
-  const apiOrigin = process.env.CONTENT_SOURCE === "bitrix" && /^https:\/\/[a-z0-9.-]+(:[0-9]+)?$/i.test(origin) ? origin : null;
+  const apiOrigin = process.env.CONTENT_SOURCE === "bitrix" ? accountApiOrigin(req.headers.host) : null;
   return { props: { event, time, remaining, resolvedUrl, apiOrigin, lang } };
 }
 

@@ -1,0 +1,14 @@
+services:
+  upstream:
+    image: nginx:alpine
+    volumes:
+      - ../../../infra/source/events.json:/usr/share/nginx/html/events.json:ro
+  relay:
+    image: axllent/mailpit:v1.32.0
+  tls:
+    image: nginx:alpine
+    volumes:
+      - ./tls.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${TEST_STATE:?}/tls:/run/tls:ro
+    networks:
+      default: {aliases: [web.eventhub.test, api.eventhub.test]}

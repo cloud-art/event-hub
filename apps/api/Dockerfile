@@ -1,4 +1,6 @@
-FROM php:8.5-cli-alpine
+ARG PHP_RUNTIME=cli
+FROM php:8.5-${PHP_RUNTIME}-alpine
+ARG PHP_RUNTIME
 RUN apk add --no-cache libpq \
     && apk add --no-cache --virtual .phpize-deps postgresql-dev $PHPIZE_DEPS \
     && docker-php-ext-install pdo_pgsql \
@@ -13,4 +15,5 @@ COPY public public
 COPY bin bin
 COPY migrations migrations
 COPY tests tests
+RUN if [ "$PHP_RUNTIME" = fpm ]; then mkdir -p var && chown www-data:www-data var && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"; fi
 CMD ["sh", "bin/start.sh"]

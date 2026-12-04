@@ -6,8 +6,8 @@ final class VerificationDelivery
 {
     public function __construct(private \PDO $db, private string $smtp, private string $origin)
     {
-        if (!preg_match('~^https://[A-Za-z0-9.-]+(:[0-9]+)?$~D', $origin)) {
-            throw new \InvalidArgumentException('Для ссылки подтверждения нужен публичный HTTPS-адрес API.');
+        if (!AccountOrigin::allowed($origin)) {
+            throw new \InvalidArgumentException('Недопустимый публичный адрес API для ссылки подтверждения.');
         }
     }
 
@@ -22,7 +22,7 @@ final class VerificationDelivery
             RETURNING a.id,a.email,a.pending_token
             SQL)->fetch(\PDO::FETCH_ASSOC);
         if (!$job) return false;
-        $sender = 'eventhub@eventhub.invalid';
+        $sender = getenv('MAIL_FROM') ?: 'eventhub@eventhub.invalid';
         $message = implode("\r\n", ["From: EventHub <$sender>", 'To: <'.$job['email'].'>',
             'Subject: =?UTF-8?B?'.base64_encode('Подтвердите email').'?=', 'Date: '.date(DATE_RFC2822),
             'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
@@ -31,7 +31,7 @@ final class VerificationDelivery
         fwrite($body, $message);
         rewind($body);
         $curl = curl_init($this->smtp);
-        curl_setopt_array($curl, [CURLOPT_PROTOCOLS => CURLPROTO_SMTP, CURLOPT_MAIL_FROM => "<$sender>",
+        curl_setopt_array($curl, [CURLOPT_PROTOCOLS => CURLPROTO_SMTP | CURLPROTO_SMTPS, CURLOPT_MAIL_FROM => "<$sender>",
             CURLOPT_MAIL_RCPT => ['<'.$job['email'].'>'], CURLOPT_UPLOAD => true, CURLOPT_INFILE => $body,
             CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 45, CURLOPT_CONNECTTIMEOUT => 40, CURLOPT_PROXY => '']);
         $sent = curl_exec($curl) !== false;

@@ -1,0 +1,20 @@
+services:
+  mailpit:
+    ports: !override ["127.0.0.1:${LOGIN_MAILPIT_PORT:-8026}:8025"]
+    networks: !override [doubles, default]
+  api:
+    environment: &local
+      APP_ENV: local
+      ACCOUNT_LOCALHOST_LOGIN: "1"
+      EVENTHUB_DEV_ALIASES: ${EVENTHUB_DEV_ALIASES:-0}
+  web:
+    environment:
+      <<: *local
+      ACCOUNT_WEB_ORIGIN: ${ACCOUNT_WEB_ORIGIN:?}
+  account-mail:
+    environment: *local
+  prepare:
+    environment:
+      ACCOUNT_WEB_ORIGIN: ${ACCOUNT_WEB_ORIGIN:?}
+      ACCOUNT_API_ORIGIN: ${ACCOUNT_API_ORIGIN:?}
+      PREPARE_API_URL: http://api:8080

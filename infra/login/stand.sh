@@ -5,12 +5,30 @@ export BITRIX_CONTENT_NETWORK=$BITRIX_PROJECT-content
 export BITRIX_PORT=${LOGIN_CMS_PORT:-9182}
 export BITRIX_API_PORT=${LOGIN_API_PORT:-9180} BITRIX_WEB_PORT=${LOGIN_WEB_PORT:-3181}
 export API_PORT=$BITRIX_API_PORT WEB_PORT=$BITRIX_WEB_PORT
-export ACCOUNT_WEB_ORIGIN=https://web.eventhub.test ACCOUNT_API_ORIGIN=https://api.eventhub.test
+overlay=
+if [ "$1" = login-localhost-up ]; then
+    host=${LOGIN_HOST-localhost}
+    case "$host" in localhost|127.0.0.1) ;; *) echo 'LOGIN_HOST: допустимы только localhost и 127.0.0.1.' >&2; exit 1;; esac
+    for port in "$WEB_PORT" "$API_PORT"; do
+        case "$port" in ''|0*|*[!0-9]*|80) echo 'Нужен числовой порт localhost, отличный от 80.' >&2; exit 1;; esac
+        [ "${#port}" -le 5 ] && [ "$port" -le 65535 ] || { echo 'Порт вне диапазона.' >&2; exit 1; }
+    done
+    export ACCOUNT_WEB_ORIGIN=${ACCOUNT_WEB_ORIGIN-http://$host:$WEB_PORT}
+    export ACCOUNT_API_ORIGIN=${ACCOUNT_API_ORIGIN-http://$host:$API_PORT}
+    if [ "$ACCOUNT_WEB_ORIGIN" != "http://$host:$WEB_PORT" ] || [ "$ACCOUNT_API_ORIGIN" != "http://$host:$API_PORT" ] || [ "$API_PORT" = "$WEB_PORT" ]; then
+        echo 'Адреса должны соответствовать LOGIN_HOST и разным LOGIN_WEB_PORT и LOGIN_API_PORT.' >&2
+        exit 1
+    fi
+    overlay=infra/login/localhost.compose.yaml
+else
+    export ACCOUNT_WEB_ORIGIN=https://web.eventhub.test ACCOUNT_API_ORIGIN=https://api.eventhub.test
+fi
 catalog() {
+    if [ -n "$overlay" ]; then set -- -f "$overlay" "$@"; fi
     ${COMPOSE:-docker compose} -p "$BITRIX_PROJECT-catalog" -f compose.yaml -f compose.bitrix-catalog.yaml -f infra/login/compose.yaml "$@"
 }
 case "$1" in
-login-up)
+login-up|login-localhost-up)
     if [ ! -s apps/bitrix/.local/settings.env ] && [ "${BITRIX_ACCEPT_LICENSE:-}" != 1 ]; then
         echo 'Для первой установки требуется принятие условий демоверсии Битрикса.' >&2
         exit 1
@@ -18,7 +36,7 @@ login-up)
     sh infra/prepare-doubles.sh
     umask 077
     mkdir -p .local-login
-    if [ ! -d .local-login/tls ]; then
+    if [ -z "$overlay" ] && [ ! -d .local-login/tls ]; then
         tmp=$(mktemp -d .local-login/tls.XXXXXX)
         trap 'rm -rf "$tmp"' EXIT
         openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj '/CN=EventHub local' \
@@ -34,9 +52,20 @@ login-up)
         mv -T "$tmp" .local-login/tls
     fi
     make bitrix-up
-    catalog up -d --build sync api web proxy mailpit smtp account-mail participant-exports
-    catalog build browser prepare
-    ids=$(catalog run -T --rm --no-deps --user "$(id -u):$(id -g)" prepare)
+    if [ -n "$overlay" ]; then
+        catalog up -d --build sync api web mailpit smtp account-mail participant-exports
+        catalog build prepare
+    else
+        catalog up -d --build sync api web proxy mailpit smtp account-mail participant-exports
+        catalog build browser prepare
+    fi
+    demo=0
+    if [ -n "$overlay" ] && [ "${EVENTHUB_DEV_ALIASES:-0}" = 1 ]; then
+        demo=1
+        ${COMPOSE:-docker compose} -p "$BITRIX_PROJECT" --env-file apps/bitrix/.local/settings.env -f apps/bitrix/compose.yaml \
+            exec -T -e EVENTHUB_DEV_REGISTRATION=1 cms php83 -d short_open_tag=On /www/local/modules/eventhub.content/seed.php
+    fi
+    ids=$(catalog run -T --rm --no-deps --user "$(id -u):$(id -g)" -e EVENTHUB_DEV_REGISTRATION="$demo" prepare)
     organizer=${ids% *}
     admin=${ids#* }
     case "$organizer:$admin" in *[!0-9:]*|:*|*:) echo 'Подготовка не вернула ID сотрудников.' >&2; exit 1;; esac
@@ -54,7 +83,12 @@ login-up)
             sleep(1);
         } while (time()<$deadline);
         fwrite(STDERR,"Не подтверждено назначение из Битрикса.\n"); exit(1);' "$organizer"
-    echo 'Реквизиты: .local-login/account.json, organizer.json и admin.json в том же каталоге. Для входа выполните make login-browser.'
+    if [ -n "$overlay" ]; then
+        echo "Откройте $ACCOUNT_WEB_ORIGIN/login в обычном браузере. Организатор: .local-login/organizer.json"
+        if [ "$demo" = 1 ]; then echo "Бесплатная запись: $ACCOUNT_WEB_ORIGIN/events/dev-open-meeting"; fi
+    else
+        echo 'Реквизиты: .local-login/account.json, organizer.json и admin.json в том же каталоге. Для входа выполните make login-browser.'
+    fi
     ;;
 login-down)
     catalog --profile account-mail down
@@ -71,6 +105,18 @@ login-browser)
     test -s "$tmp"
     catalog run --rm --no-deps --user "$(id -u):$(id -g)" -e DISPLAY -e XAUTHORITY=/tmp/display-auth \
         -v "$tmp:/tmp/display-auth:ro" -v "${LOGIN_X11_DIR:-/tmp/.X11-unix}:/tmp/.X11-unix:ro" browser
+    ;;
+login-browser-wsl)
+    : "${DISPLAY:?Не задан DISPLAY. Запустите команду в WSL с работающим WSLg.}"
+    number=${DISPLAY#:}
+    number=${number%%.*}
+    socket_dir=/mnt/wslg/.X11-unix
+    if [ ! -S "$socket_dir/X$number" ]; then
+        echo "Не найден сокет WSLg для DISPLAY=$DISPLAY. Проверьте графический сеанс WSLg." >&2
+        exit 1
+    fi
+    catalog run --rm --no-deps --user "$(id -u):$(id -g)" -e DISPLAY \
+        -v "$socket_dir:/tmp/.X11-unix:ro" browser
     ;;
 login-check)
     catalog run --rm --no-deps --user "$(id -u):$(id -g)" \
