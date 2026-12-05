@@ -17,6 +17,7 @@ function readExport(): array
         if ($row !== $batch[$row['id']]) {
             throw new RuntimeException('Выдача содержит поля вне контракта каталога.');
         }
+        unset($batch[$row['id']]['assignmentVersion']);
     }
     return $batch;
 }
@@ -42,7 +43,12 @@ try {
     $expected['print-studio']['price'] = '0';
     $expected['print-studio']['registrationOpensAt'] = '2027-03-01T09:00:00+03:00';
     $expected['print-studio']['streamUrl'] = 'https://stream.example.invalid/private-test';
-    if (readExport() !== $expected) {
+    $changed = readExport();
+    if ($changed['print-studio']['contentRevision'] === $before['print-studio']['contentRevision']) {
+        throw new RuntimeException('Версия карточки не изменилась.');
+    }
+    $expected['print-studio']['contentRevision'] = $changed['print-studio']['contentRevision'];
+    if ($changed !== $expected) {
         throw new RuntimeException('После правки изменился ID, состав партии или постороннее поле.');
     }
 } finally {

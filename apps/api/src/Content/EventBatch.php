@@ -12,6 +12,19 @@ final class EventBatch
         }
         $events = [];
         foreach ($batch as $row) {
+            if (isset($row->contentRevision) && (!is_string($row->contentRevision) || !preg_match('/^[0-9a-f]{64}$/D',$row->contentRevision))) {
+                throw new \UnexpectedValueException('Некорректная версия карточки.');
+            }
+            if (isset($row->publicationOnly)) {
+                if ($row->publicationOnly !== true || ($row->published ?? null) !== false
+                    || !is_string($row->id ?? null) || !preg_match('/^[a-z0-9-]+$/D',$row->id) || isset($events[$row->id])
+                    || array_diff(array_keys((array)$row),['organizerId','assignmentVersion','id','published','publicationOnly','contentRevision'])
+                    || (isset($row->organizerId) && (!is_string($row->organizerId) || !preg_match('/^[1-9][0-9]{0,17}$/D',$row->organizerId)))) {
+                    throw new \UnexpectedValueException('Некорректное снятие публикации.');
+                }
+                $events[$row->id] = (array)$row;
+                continue;
+            }
             foreach (['id', 'title', 'city', 'venue', 'description', 'startsAt', 'timezone'] as $key) {
                 if (!is_string($row->$key ?? null) || trim($row->$key) === '') {
                     throw new \UnexpectedValueException("Некорректное поле: $key");
@@ -42,7 +55,7 @@ final class EventBatch
             if (isset($row->format) && !in_array($row->format, ['onsite', 'online', 'hybrid'], true)) {
                 throw new \UnexpectedValueException('Некорректный формат мероприятия.');
             }
-            if (isset($row->price) && (!is_string($row->price) || !preg_match('/^[0-9]+(?:\.[0-9]+)?$/D', $row->price))) {
+            if (isset($row->price) && (!is_string($row->price) || !preg_match('/^[0-9]+(?:\.[0-9]{1,2}0*)?$/D', $row->price))) {
                 throw new \UnexpectedValueException('Некорректная цена мероприятия.');
             }
             if (isset($row->registrationOpensAt)) {
@@ -61,7 +74,7 @@ final class EventBatch
             $events[$row->id] = array_intersect_key((array) $row, array_flip([
                 'organizerId', 'assignmentVersion',
                 'id', 'title', 'city', 'venue', 'description', 'startsAt', 'timezone', 'program', 'speakers', 'published', 'hallCapacity', 'format',
-                'price', 'registrationOpensAt', 'streamUrl', 'theme','catalogPoster',
+                'price', 'registrationOpensAt', 'streamUrl', 'theme','catalogPoster','contentRevision',
             ]));
             if (property_exists($row, 'translations')) {
                 if (!$row->translations instanceof \stdClass || array_keys((array)$row->translations) !== ['en']

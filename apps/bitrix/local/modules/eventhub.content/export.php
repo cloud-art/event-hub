@@ -39,7 +39,9 @@ try {
     $events = [];
     $snapshot = (int) (microtime(true) * 1000000);
     $hasOrganizer = (bool) CIBlockProperty::GetList([], ['IBLOCK_ID' => $blocks['events'], 'CODE' => 'ORGANIZER_ID'])->Fetch();
-    $rows = CIBlockElement::GetList(['ID' => 'ASC'], ['IBLOCK_ID' => $blocks['events']], false, false,
+    $filter = ['IBLOCK_ID' => $blocks['events']];
+    if (isset($argv[1]) && ctype_digit($argv[1])) $filter['ID'] = (int)$argv[1];
+    $rows = CIBlockElement::GetList(['ID' => 'ASC'], $filter, false, false,
         ['ID', 'XML_ID', 'NAME', 'ACTIVE', 'DETAIL_TEXT']);
     while ($row = $rows->Fetch()) {
         $values = $programEn = [];
@@ -52,6 +54,19 @@ try {
                     $programEn[] = $text === '' ? null : $text;
                 }
             }
+        }
+        $assignment = $hasOrganizer ? ['organizerId' => $values['ORGANIZER_ID'][0] ?? null, 'assignmentVersion' => $snapshot] : [];
+        if ($row['ACTIVE'] !== 'Y' && (
+            !trim((string)$row['DETAIL_TEXT']) || !trim((string)($values['CITY'][0] ?? ''))
+            || !isset($names['venues'][$values['VENUE'][0] ?? ''])
+            || !isset($values['STARTS_AT'][0], $values['TIMEZONE'][0])
+            || !in_array($values['EVENT_FORMAT'][0] ?? null, [null,'очный','онлайн','гибридный'],true)
+        )) {
+            // Снятие публикации передаём явно, не заменяя последнюю полную карточку черновиком.
+            if (preg_match('/^[a-z0-9-]+$/D',(string)$row['XML_ID'])) {
+                $events[] = [...$assignment, 'id'=>$row['XML_ID'], 'published'=>false, 'publicationOnly'=>true];
+            }
+            continue;
         }
         $capacity = $values['HALL_CAPACITY'][0] ?? null;
         if ($capacity !== null && filter_var($capacity, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) === false) {
@@ -77,7 +92,7 @@ try {
             if (array_filter($items, fn ($v) => $v !== null)) $en[$key] = $items;
         }
         $events[] = [
-            ...($hasOrganizer ? ['organizerId' => $values['ORGANIZER_ID'][0] ?? null, 'assignmentVersion' => $snapshot] : []),
+            ...$assignment,
             'id' => $row['XML_ID'], 'published' => $row['ACTIVE'] === 'Y', 'title' => $row['NAME'],
             'city' => $values['CITY'][0] ?? null, 'startsAt' => $values['STARTS_AT'][0] ?? null,
             ...(!isset($values['THEME'][0]) ? [] : ['theme' => $values['THEME'][0]]),
@@ -97,6 +112,12 @@ try {
             ...($en ? ['translations' => ['en' => $en]] : []),
         ];
     }
+    foreach ($events as &$event) {
+        $content = $event;
+        unset($content['assignmentVersion']);
+        $event['contentRevision'] = hash('sha256',json_encode($content,JSON_THROW_ON_ERROR));
+    }
+    unset($event);
     echo json_encode($events, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), "\n";
 } catch (Throwable $error) {
     fwrite(STDERR, "Не удалось выгрузить мероприятия: {$error->getMessage()}\n");

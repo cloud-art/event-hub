@@ -53,13 +53,10 @@ final class SeatInventory
         if ($key === '' || !$participants || count($participants) > 10) {
             throw new \InvalidArgumentException('Некорректная команда выделения мест.');
         }
-        $keys = [];
         foreach ($participants as $person => $mode) {
             if (trim((string) $person) === '' || !in_array($mode, ['hall', 'online'], true)) {
                 throw new \InvalidArgumentException('Некорректный участник или способ участия.');
             }
-            $canonical = str_contains((string) $person, '@') ? strtolower((string) $person) : $person;
-            $keys[$canonical] = $mode;
         }
         ksort($participants);
         $request = json_encode($booker === null ? [$participants, $hold] : [$participants, $hold, $booker], JSON_THROW_ON_ERROR);
@@ -70,7 +67,7 @@ final class SeatInventory
             if (!$row['matches']) throw new \DomainException('Ключ уже использован другой командой.');
             return $row['result'];
         }
-        $result = $this->assign($id, $key, $keys, $participants, $hold, $booker, $expiresAt, false);
+        $result = $this->assign($id, $key, $participants, $hold, $booker, $expiresAt, false);
         $this->db->prepare('INSERT INTO seat_commands(event_id, command_key, request, result) VALUES (?, ?, ?::jsonb, ?)')->execute([$id, $key, $request, $result]);
         return $result;
     }
@@ -80,12 +77,17 @@ final class SeatInventory
     {
         if (!$this->db->inTransaction()) throw new \LogicException('Для восстановления нужна транзакция.');
         $this->lock($id);
-        return $this->assign($id, $hold, $participants, $participants, false, $booker, null, true);
+        return $this->assign($id, $hold, $participants, false, $booker, null, true);
     }
 
-    private function assign(string $id, string $key, array $keys, array $participants, bool $hold,
+    private function assign(string $id, string $key, array $participants, bool $hold,
         ?string $booker, ?string $expiresAt, bool $includeUnpublished): string
     {
+        $keys = [];
+        foreach ($participants as $person => $mode) {
+            $canonical = str_contains((string)$person, '@') ? strtolower((string)$person) : $person;
+            $keys[$canonical] = $mode;
+        }
         $state = $this->readAvailability($id, $includeUnpublished);
         $result = 'allocated';
         if (count($keys) !== count($participants)) {

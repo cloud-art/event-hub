@@ -14,6 +14,7 @@ services:
   account-mail:
     environment: *local
   prepare:
+    networks: !override [default, doubles]
     environment:
       ACCOUNT_WEB_ORIGIN: ${ACCOUNT_WEB_ORIGIN:?}
       ACCOUNT_API_ORIGIN: ${ACCOUNT_API_ORIGIN:?}

@@ -2,6 +2,7 @@
 
 namespace App\Account;
 
+use App\Content\EventProjection;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -9,22 +10,23 @@ final class AccountEventsController
 {
     public function read(Request $request, ?string $id = null): JsonResponse
     {
-        return VerifiedSession::handle($request, 'GET', 'Authorization', static function ($db, $account) use ($id) {
-            // Как при входе: регистр локальной части значим, домена — нет.
+        $lang = $request->headers->get('Accept-Language') === 'en' ? 'en' : 'ru';
+        return VerifiedSession::handle($request, 'GET', 'Authorization', static function ($db, $account) use ($id,$lang) {
             $sql = <<<'SQL'
                 WITH active AS (
-                    SELECT g.event_id, r.id, r.email,r.cancelled_at,g.booker_id,g.booker_id = ? AS booker,
-                        regexp_replace(r.email, '@[^@]+$', '') || '@' ||
-                            lower(substring(r.email from '@([^@]+)$')) = ? AS participant
+                    SELECT g.event_id, r.id, r.email,r.cancelled_at,g.booker_id,
+                        g.command_key IS NOT NULL AND g.paid_hold_id IS NULL AS free_group,g.booker_id = ? AS booker,
+                        r.participant_account_id = ? AS participant
                     FROM registration_groups g JOIN registrations r ON r.group_id=g.id WHERE true
                 SQL;
-            $args = [(string) $account['id'], $account['email']];
+            $args = [(string) $account['id'], $account['id']];
             if ($id !== null) {
                 $sql .= ' AND g.event_id=?';
                 $args[] = $id;
             }
             $sql .= "), rights AS (SELECT event_id, bool_or(booker) AS booker,
                 bool_or(participant AND cancelled_at IS NULL) AS participant,
+                bool_and(free_group) FILTER (WHERE participant AND cancelled_at IS NULL) AS free_participation,
                 bool_or(cancelled_at IS NULL) AS active, bool_or(cancelled_at IS NOT NULL) AS history_present,
                 min(id::text) FILTER (WHERE participant AND cancelled_at IS NULL) AS own_id,
                 CASE WHEN count(DISTINCT booker_id) FILTER (WHERE participant AND cancelled_at IS NULL)=1
@@ -60,7 +62,8 @@ final class AccountEventsController
                     \'id\',h.hold_id,\'expiresAt\',h.expires_at,\'amount\',round(h.unit_price * jsonb_array_length(h.participants),2)::text,
                     \'members\',(SELECT json_agg(json_build_object(\'name\',person->>0,\'email\',person->>1) ORDER BY n)
                         FROM jsonb_array_elements(h.participants) WITH ORDINALITY AS members(person,n)),
-                    \'paymentUrl\',link.url,\'canWithdraw\',h.withdrawal_requested_at IS NULL AND h.expires_at>statement_timestamp(),
+                    \'paymentUrl\',link.url,\'canWithdraw\',h.withdrawal_requested_at IS NULL AND p.nonpayment_confirmed_at IS NULL
+                        AND (h.expires_at>statement_timestamp() OR p.hold_id IS NOT NULL),
                     \'status\',CASE WHEN link.url IS NOT NULL THEN \'awaiting_payment\'
                         WHEN h.expires_at<=statement_timestamp() AND (p.hold_id IS NULL OR p.nonpayment_confirmed_at IS NOT NULL)
                         THEN \'expired\' ELSE \'checking\' END)) ORDER BY h.reserved_at,h.hold_id) AS holds
@@ -79,7 +82,7 @@ final class AccountEventsController
                 CASE WHEN (e.content->>\'startsAt\')::timestamptz >= statement_timestamp()+interval \'30 minutes\' THEN rights.own_id END AS own_id,
                 (e.content->>\'startsAt\')::timestamptz >= statement_timestamp()+interval \'30 minutes\' AS timely,
                 (held.event_id IS NOT NULL OR payments.event_id IS NOT NULL OR coalesce(rights.booker,false)) AS booker, coalesce(rights.participant,false) AS participant';
-            if ($id === null) $sql .= ', (SELECT email FROM accounts WHERE id::text=rights.inviter_id) AS inviter';
+            if ($id === null) $sql .= ', rights.free_participation, (SELECT email FROM accounts WHERE id::text=rights.inviter_id) AS inviter';
             if ($id !== null) $sql .= ', rights.registrations,rights.history';
             if ($id !== null) $sql .= ', CASE WHEN rights.participant THEN e.stream_url END AS stream_url';
             $sql .= " FROM rights FULL JOIN payments USING(event_id) FULL JOIN held USING(event_id) JOIN events e ON e.id=coalesce(rights.event_id,payments.event_id,held.event_id)
@@ -91,7 +94,9 @@ final class AccountEventsController
             $events = [];
             $historyEvents = [];
             foreach ($query as $row) {
-                $event = array_intersect_key(json_decode($row['content'], true, flags: JSON_THROW_ON_ERROR), array_flip($keys));
+                $content = json_decode($row['content'], true, flags: JSON_THROW_ON_ERROR);
+                $content = EventProjection::localize(array_intersect_key($content,array_flip([...$keys,'translations'])),$lang);
+                $event = array_intersect_key($content,array_flip([...$keys,'fallbackFields']));
                 $event += ['isBooker' => $row['booker'], 'isParticipant' => $row['participant']];
                 if ($row['items'] !== null) $event['payments'] = json_decode($row['items'], true, flags: JSON_THROW_ON_ERROR);
                 if ($row['own_id'] !== null) $event['cancellableOwnSeatId']=$row['own_id'];
@@ -104,6 +109,7 @@ final class AccountEventsController
                 }
                 if (isset($row['stream_url'])) $event['streamUrl'] = $row['stream_url'];
                 if ($row['history_present']) $historyEvents[]=$event;
+                if ($row['free_participation'] ?? false) $event['freeParticipation']=true;
                 if (isset($row['inviter'])) $event['invitationSource']=$row['inviter'];
                 if ($id !== null || $row['active'] || $row['items'] !== null || $row['holds'] !== null) $events[] = $event;
             }

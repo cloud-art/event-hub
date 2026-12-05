@@ -13,7 +13,7 @@ function getGetAccountEventUrl(id: GetAccountEventPathParams["id"]) {
 }
 
 /**
- * @description Для браузерной cookie нужен разрешённый Origin. Ответ приватный, без кеширования.
+ * @description Для браузерной cookie нужен разрешённый Origin. Ответ приватный, без кеширования. Accept-Language со значением en выбирает английский контент редактора.
  * @summary Личное мероприятие с доступными записями и состояниями оплаты
  * {@link /me/events/:id}
  */

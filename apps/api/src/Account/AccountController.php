@@ -95,9 +95,12 @@ final class AccountController
 
     private static function returnPath(mixed $path): string
     {
-        return is_string($path) && strlen($path)<=2048
-            && preg_match('~^/(?:(?:(?:ru|en)/)?events/[a-z0-9-]+|me/events(?:/[a-z0-9-]+)?|organizer/events)?(?:\?[^\\\\\x00-\x20#]*)?(?:#[a-zA-Z0-9_-]+)?$~D',$path)
-            ? $path : '/';
+        if (!is_string($path) || strlen($path)>2048) return '/';
+        [$route,$fragment]=array_pad(explode('#',$path,2),2,null);
+        if (!preg_match('~^/(?:(?:(?:(?:ru|en)/)?events/[a-z0-9-]+|me/events(?:/[a-z0-9-]+)?|organizer/events)/?)?(?:\?[^\\\\\x00-\x20\x7f]*)?$~D',$route)) return '/';
+        if ($fragment===null || preg_match('~^[a-zA-Z0-9_-]+$~D',$fragment)) return $path;
+        return preg_match('~^/me/events/[a-z0-9-]+/?(?:\?|$)~',$route)
+            && preg_match('~^(?:cancel|withdraw)=[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$~D',$fragment) ? $path : '/';
     }
 
     public function page(): Response

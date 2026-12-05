@@ -40,9 +40,8 @@ final class RegistrationCancellationController
                 $event = $lock->fetch();
                 $query = $db->prepare("SELECT r.email, r.group_id, r.cancelled_at, a.email AS booker_email FROM registrations r
                     JOIN registration_groups g ON g.id=r.group_id LEFT JOIN accounts a ON a.id::text=g.booker_id WHERE g.event_id=? AND r.id=?
-                    ".($admin ? '' : "AND (g.booker_id=? OR regexp_replace(r.email, '@[^@]+$', '') || '@' ||
-                        lower(substring(r.email from '@([^@]+)$')) = ?)"));
-                $query->execute($admin ? [$id, $registration] : [$id, $registration, $account['id'], $account['email']]);
+                    ".($admin ? '' : 'AND (g.booker_id=? OR r.participant_account_id=?)'));
+                $query->execute($admin ? [$id, $registration] : [$id, $registration, $account['id'], $account['id']]);
                 $row = $query->fetch();
                 if (!$event || !$row) {
                     $db->rollBack();
@@ -62,10 +61,7 @@ final class RegistrationCancellationController
                     $db->prepare("DELETE FROM registration_confirmations WHERE registration_id=? AND delivery_key='confirmation' AND sent_at IS NULL")->execute([$registration]);
                     $notice = $db->prepare('INSERT INTO registration_confirmations(registration_id, delivery_key) VALUES (?, ?)');
                     $notice->execute([$registration, $row['email']]);
-                    // Как при входе: у адреса аккаунта нормализован только домен.
-                    $at = strrpos($row['email'], '@');
-                    $participant = substr($row['email'], 0, $at).strtolower(substr($row['email'], $at));
-                    if ($row['booker_email'] !== null && $row['booker_email'] !== $participant) {
+                    if ($row['booker_email'] !== null && strcasecmp($row['booker_email'], $row['email']) !== 0) {
                         $notice->execute([$registration, $row['booker_email']]);
                     }
                 }

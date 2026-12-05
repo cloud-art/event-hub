@@ -102,8 +102,8 @@ try {
         if ($kind !== 'account') $ids[] = $id;
     }
     if (getenv('EVENTHUB_DEV_REGISTRATION') === '1') {
-        $snapshot = ['version'=>2, 'features'=>[['name'=>'free-registration-public', 'enabled'=>true,
-            'strategies'=>[['name'=>'default', 'parameters'=>(object)[]]]]]];
+        $snapshot = ['version'=>2, 'features'=>array_map(static fn ($name)=>['name'=>$name, 'enabled'=>true,
+            'strategies'=>[['name'=>'default', 'parameters'=>(object)[]]]], ['free-registration-public','paid-registration-public'])];
         $db->prepare('INSERT INTO registration_flag_snapshot(singleton,config) VALUES (true,?) ON CONFLICT DO NOTHING')
             ->execute([json_encode($snapshot, JSON_THROW_ON_ERROR)]);
         $credentials = file_get_contents('/state/account.json');

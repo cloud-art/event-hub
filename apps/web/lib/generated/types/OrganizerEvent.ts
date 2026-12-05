@@ -14,6 +14,10 @@ export type OrganizerEvent = {
     */
     title: string;
     /**
+     * @type array | undefined
+    */
+    fallbackFields?: string[];
+    /**
      * @type boolean
     */
     overCapacity: boolean;

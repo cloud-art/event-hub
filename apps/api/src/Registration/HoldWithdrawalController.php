@@ -17,7 +17,8 @@ final class HoldWithdrawalController
                 // Та же блокировка, что при выделении мест и начале платежа.
                 $db->prepare('SELECT id FROM events WHERE id=? FOR UPDATE')->execute([$id]);
                 $query = $db->prepare('SELECT p.hold_id AS attempt, p.captured_at, p.nonpayment_confirmed_at,
-                    h.withdrawal_requested_at, EXISTS (SELECT FROM registrations WHERE group_id=h.hold_id AND cancelled_at IS NULL) AS participating
+                    h.withdrawal_requested_at, h.expires_at > statement_timestamp() AS current,
+                    EXISTS (SELECT FROM registrations WHERE group_id=h.hold_id AND cancelled_at IS NULL) AS participating
                     FROM paid_hold_requests h LEFT JOIN paid_payment_attempts p USING (hold_id)
                     WHERE h.event_id=? AND h.hold_id=? AND h.booker_id=?');
                 $query->execute([$id, $hold, $account['id']]);
@@ -26,6 +27,11 @@ final class HoldWithdrawalController
                     $db->rollBack();
                     if (!$row) return new JsonResponse(['error' => 'not_found'], 404);
                     return new JsonResponse(['error' => 'already_paid'], 409);
+                }
+                if ($row['withdrawal_requested_at'] === null && ($row['nonpayment_confirmed_at'] !== null
+                    || (!$row['current'] && $row['attempt'] === null))) {
+                    $db->rollBack();
+                    return new JsonResponse(['error'=>'hold_expired'], 409);
                 }
                 $db->prepare("UPDATE paid_hold_requests h SET withdrawal_requested_at=to_timestamp(?),
                     withdrawal_event_start=(e.content->>'startsAt')::timestamptz FROM events e

@@ -34,6 +34,19 @@ foreach (['venues' => 'Площадки', 'speakers' => 'Спикеры', 'event
     }
 }
 
+if (!\Bitrix\Main\ModuleManager::isModuleInstalled('eventhub.content')) {
+    \Bitrix\Main\ModuleManager::registerModule('eventhub.content');
+}
+foreach (['OnBeforeIBlockElementDelete'=>'beforeDelete','OnBeforeIBlockElementAdd'=>'beforeSave',
+    'OnBeforeIBlockElementUpdate'=>'beforeSave'] as $event=>$method) {
+    RegisterModuleDependences('iblock',$event,'eventhub.content','EventHubContentGuards',$method);
+}
+RegisterModuleDependences('main','OnAdminTabControlBegin','eventhub.content','EventHubContentGuards','addDeliveryTab');
+if (!copy(__DIR__.'/admin-entry.php', $_SERVER['DOCUMENT_ROOT'].'/bitrix/admin/eventhub_organizer.php')) {
+    throw new RuntimeException('Не удалось установить форму организатора.');
+}
+$APPLICATION->SetFileAccessPermission(['s1','/bitrix/admin/eventhub_organizer.php'], [2=>'R'], false);
+
 $properties = ['events' => [
     'ORGANIZER_ID' => ['Организатор: ID аккаунта EventHub'],
     'CATALOG_POSTER' => ['Афиша в каталоге', 'PROPERTY_TYPE' => 'L', 'VALUES' => [
@@ -118,5 +131,15 @@ if (getenv('EVENTHUB_DEV_REGISTRATION') === '1') {
     $previous = CIBlockElement::GetProperty($blocks['events'], $id, [], ['CODE'=>'STARTS_AT'])->Fetch();
     if (new DateTimeImmutable($previous['VALUE']) <= $now) {
         CIBlockElement::SetPropertyValuesEx($id, $blocks['events'], ['STARTS_AT'=>$start]);
+    }
+    $paid = ensureElement($blocks['events'], 'dev-paid-meeting', 'Платная онлайн-встреча', [
+        'ACTIVE'=>'Y', 'DETAIL_TEXT'=>'Демонстрационная встреча для проверки оплаты.',
+        'PROPERTY_VALUES'=>['CITY'=>'Москва','VENUE'=>ensureElement($blocks['venues'],'dev-online','Онлайн'),
+            'STARTS_AT'=>$start,'TIMEZONE'=>'Europe/Moscow','REGISTRATION_OPENS'=>$now->modify('-1 day')->format('Y-m-d H:i'),
+            'EVENT_FORMAT'=>'онлайн','PRICE'=>'125.00'],
+    ]);
+    $previous = CIBlockElement::GetProperty($blocks['events'], $paid, [], ['CODE'=>'STARTS_AT'])->Fetch();
+    if (new DateTimeImmutable($previous['VALUE']) <= $now) {
+        CIBlockElement::SetPropertyValuesEx($paid, $blocks['events'], ['STARTS_AT'=>$start]);
     }
 }

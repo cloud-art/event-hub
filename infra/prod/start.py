@@ -38,6 +38,15 @@ api = endpoint("ACCOUNT_API_ORIGIN", {"https"}, True)
 if web == api:
     fail("ACCOUNT_API_ORIGIN (нужен отдельный адрес API)")
 endpoint("BITRIX_EXPORT_URL", {"http", "https"})
+endpoint("UNLEASH_FEATURES_URL", {"https", "http"})
+required("UNLEASH_CLIENT_TOKEN")
+required("REGISTRATION_EMPLOYEE_DOMAINS")
+gateway = endpoint("GATEWAY_URL", {"http", "https"})
+if gateway.rstrip("/") != f"{urlsplit(gateway).scheme}://{urlsplit(gateway).netloc}":
+    fail("GATEWAY_URL")
+endpoint("GATEWAY_PUBLIC_ORIGIN", {"https"}, True)
+required("GATEWAY_SHOP_ID")
+required("GATEWAY_SECRET")
 endpoint("SMTP_URL", {"smtp", "smtps"})
 if not re.fullmatch(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]+", required("MAIL_FROM"), re.ASCII):
     fail("MAIL_FROM")

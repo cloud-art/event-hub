@@ -10,6 +10,10 @@ x-app: &app
   restart: unless-stopped
   depends_on:
     init: {condition: service_completed_successfully}
+x-gateway: &gateway
+  GATEWAY_SECRET: ${GATEWAY_SECRET:?}
+  GATEWAY_URL: ${GATEWAY_URL:?}
+  GATEWAY_SHOP_ID: ${GATEWAY_SHOP_ID:?}
 services:
   db:
     image: postgres:17-alpine
@@ -38,8 +42,12 @@ services:
   api:
     <<: *app
     environment:
-      <<: *env
+      <<: [*env, *gateway]
+      GATEWAY_PUBLIC_ORIGIN: ${GATEWAY_PUBLIC_ORIGIN:?}
+      BITRIX_STATUS_TOKEN: ${BITRIX_STATUS_TOKEN:-}
+      REGISTRATION_EMPLOYEE_DOMAINS: ${REGISTRATION_EMPLOYEE_DOMAINS:?}
       ACCOUNT_WEB_ORIGIN: ${ACCOUNT_WEB_ORIGIN:?}
+      ACCOUNT_RECOVERY_WEB_ORIGIN: ${ACCOUNT_RECOVERY_WEB_ORIGIN:-}
     command: ["php-fpm", "-F"]
   http:
     image: nginx:alpine
@@ -62,6 +70,8 @@ services:
       CONTENT_SOURCE: bitrix
       API_BASE_URL: http://http:8080
       ACCOUNT_API_ORIGIN: ${ACCOUNT_API_ORIGIN:?}
+      ACCOUNT_RECOVERY_REQUEST_PATH: ${ACCOUNT_RECOVERY_REQUEST_PATH:-}
+      ACCOUNT_RECOVERY_RESET_PATH: ${ACCOUNT_RECOVERY_RESET_PATH:-}
     ports: ["127.0.0.1:${PROD_WEB_PORT:-3280}:3000"]
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/login"]
@@ -84,6 +94,7 @@ services:
     environment: &mail
       <<: *env
       ACCOUNT_WEB_ORIGIN: ${ACCOUNT_WEB_ORIGIN:?}
+      ACCOUNT_RECOVERY_WEB_ORIGIN: ${ACCOUNT_RECOVERY_WEB_ORIGIN:-}
       SMTP_URL: ${SMTP_URL:?}
       MAIL_FROM: ${MAIL_FROM:?}
     command: ["php", "bin/account-mail.php"]
@@ -91,6 +102,28 @@ services:
     <<: *app
     environment: *mail
     command: ["php", "bin/confirmations.php"]
+  flag-sync:
+    <<: *app
+    environment:
+      <<: *env
+      UNLEASH_FEATURES_URL: ${UNLEASH_FEATURES_URL:?}
+      UNLEASH_CLIENT_TOKEN: ${UNLEASH_CLIENT_TOKEN:?}
+    command: ["php", "bin/registration-flags.php"]
+  payment-notifications:
+    <<: *app
+    command: ["php", "bin/payment-notifications.php"]
+  payment-reconciliation:
+    <<: *app
+    environment:
+      <<: [*env, *gateway]
+    command: ["php", "bin/payment-reconciliation.php"]
+  payment-refunds:
+    <<: *app
+    environment:
+      <<: [*env, *gateway]
+      SMTP_URL: ${SMTP_URL:?}
+      MAIL_FROM: ${MAIL_FROM:?}
+    command: ["php", "bin/payment-refunds.php"]
   exports:
     <<: *app
     command: ["php", "bin/participant-exports.php"]

@@ -35,6 +35,12 @@ try {
     };
     $remaining = fn () => $inventory->availability($id)['remaining'];
     $project(3);
+    assert($inventory->allocate($id, 'mixed', ['Mixed@example.invalid'=>'online'], false) === 'allocated');
+    $db->beginTransaction();
+    assert($inventory->recoverInTransaction($id, 'late', ['MIXED@EXAMPLE.INVALID'=>'online'], '1') === 'duplicate');
+    assert($inventory->recoverInTransaction($id, 'late', ['Other@example.invalid'=>'online','other@example.invalid'=>'hall'], '1') === 'duplicate');
+    $db->commit();
+    assert($inventory->release($id, 'mixed', 'mixed@EXAMPLE.INVALID'));
     assert($inventory->allocate($id, 'first', ['a' => 'hall'], false) === 'allocated');
     assert($inventory->allocate($id, 'hold', ['b' => 'hall'], true) === 'allocated');
     $projection->import($batch);

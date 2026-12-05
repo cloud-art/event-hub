@@ -3,6 +3,7 @@ services:
     image: nginx:alpine
     volumes:
       - ../../../infra/source/events.json:/usr/share/nginx/html/events.json:ro
+      - ../../../apps/api/tests/fixtures/staff-flags.json:/usr/share/nginx/html/features.json:ro
   relay:
     image: axllent/mailpit:v1.32.0
   tls:

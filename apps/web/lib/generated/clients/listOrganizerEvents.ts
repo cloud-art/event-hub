@@ -13,6 +13,7 @@ function getListOrganizerEventsUrl() {
 }
 
 /**
+ * @description Заголовок Accept-Language со значением en выбирает английский контент редактора; без него используется русский.
  * {@link /organizer/events}
  */
 export async function listOrganizerEvents(config: Partial<RequestConfig> & { client?: typeof fetch } = {}) {

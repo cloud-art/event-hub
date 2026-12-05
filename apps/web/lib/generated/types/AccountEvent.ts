@@ -41,6 +41,10 @@ export type AccountEvent = {
     */
     title: string;
     /**
+     * @type array | undefined
+    */
+    fallbackFields?: string[];
+    /**
      * @type string, date-time
     */
     startsAt: string;
@@ -81,6 +85,11 @@ export type AccountEvent = {
      * @type string | undefined, email
     */
     invitationSource?: string;
+    /**
+     * @description Истинно только для собственной активной записи в подтверждённо бесплатной группе.
+     * @type boolean | undefined
+    */
+    freeParticipation?: boolean;
     /**
      * @description Только собственные попытки заказчика, по времени бронирования. Без попыток поле отсутствует.
      * @type array | undefined

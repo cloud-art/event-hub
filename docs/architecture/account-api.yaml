@@ -84,6 +84,7 @@ paths:
   /organizer/events:
     get:
       operationId: listOrganizerEvents
+      description: Заголовок Accept-Language со значением en выбирает английский контент редактора; без него используется русский.
       security: *session
       responses:
         '200': { description: Доступные мероприятия, content: { application/json: { schema: { type: object, required: [events], properties: { events: { type: array, items: { $ref: '#/components/schemas/OrganizerEvent' } } } } } } }
@@ -281,7 +282,7 @@ paths:
     get:
       operationId: listAccountEvents
       summary: Личные мероприятия, включая незавершённые попытки оплаты заказчика
-      description: Для браузерной cookie нужен разрешённый Origin. Ответ приватный, без кеширования.
+      description: Для браузерной cookie нужен разрешённый Origin. Ответ приватный, без кеширования. Accept-Language со значением en выбирает английский контент редактора.
       security: [{ browser: [] }, { access: [] }]
       responses:
         '200':
@@ -300,7 +301,7 @@ paths:
     get:
       operationId: getAccountEvent
       summary: Личное мероприятие с доступными записями и состояниями оплаты
-      description: Для браузерной cookie нужен разрешённый Origin. Ответ приватный, без кеширования.
+      description: Для браузерной cookie нужен разрешённый Origin. Ответ приватный, без кеширования. Accept-Language со значением en выбирает английский контент редактора.
       security: [{ browser: [] }, { access: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
@@ -364,7 +365,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/ForbiddenOrigin' }
         '404': { description: Бронь отсутствует или недоступна аккаунту. }
-        '409': { description: Запись уже оплачена и не отменена. }
+        '409': { description: Запись уже оплачена либо бронь завершена без спорного платежа. }
   /accounts:
     post:
       operationId: createAccount
@@ -498,6 +499,7 @@ components:
       properties:
         id: *string
         title: *string
+        fallbackFields: *strings
         overCapacity: { type: boolean }
         canCancel: { type: boolean }
         summary:
@@ -522,6 +524,7 @@ components:
       properties:
         id: { type: string }
         title: { type: string }
+        fallbackFields: *strings
         startsAt: { type: string, format: date-time }
         timezone: { type: string }
         city: { type: string }
@@ -532,6 +535,7 @@ components:
         theme: { type: string, nullable: true }
         cancellableOwnSeatId: { type: string, format: uuid }
         invitationSource: { type: string, format: email, description: Email заказчика собственной активной записи приглашённого в личном списке. }
+        freeParticipation: { type: boolean, description: Истинно только для собственной активной записи в подтверждённо бесплатной группе. }
         payments:
           type: array
           description: Только собственные попытки заказчика, по времени бронирования. Без попыток поле отсутствует.

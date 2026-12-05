@@ -19,7 +19,7 @@ final class OrganizerController
                         $role->execute([$user]);
                         $allowed = $role->fetch() !== false;
                         if ($operation === 'navigation') return new JsonResponse(['organizer'=>$allowed,'identity'=>['email'=>$account['email']]]);
-                        if ($allowed) return new JsonResponse(['events'=>$service->events($user)]);
+                        if ($allowed) return new JsonResponse(['events'=>$service->events($user,null,$request->headers->get('Accept-Language') === 'en' ? 'en' : 'ru')]);
                         $service->audit($user,$id,$job,'events.denied');
                         return new JsonResponse(['error'=>'forbidden'],403);
                     }

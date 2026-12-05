@@ -86,6 +86,16 @@ try {
     assert($post('/confirm-email', ['token' => $match[1]])->getStatusCode() === 400);
     assert($db->query('SELECT count(*) FROM accounts WHERE verified_at IS NOT NULL AND token_hash IS NULL')->fetchColumn() == 1);
     putenv('ACCOUNT_RECOVERY_WEB_ORIGIN=https://web.example.invalid');
+    $uuid='726f4ea3-2422-4578-812c-cb5ea29ddd59';
+    foreach (["/me/events/lesson?lang=en&from=mail#withdraw=$uuid", "/me/events/lesson#cancel=$uuid",
+        '/events/lesson#program', '/me/events/lesson#cancel=bad', "//other.invalid", "/events/lesson#withdraw=$uuid"] as $i=>$target) {
+        $email="case$i@example.invalid";
+        assert($post('',['email'=>$email,'password'=>'тест','returnTo'=>$target])->getStatusCode()===202);
+        $saved=$db->prepare('SELECT verification_return_path FROM accounts WHERE email=?');
+        $saved->execute([$email]);
+        assert($saved->fetchColumn()===($i<3?$target:'/'));
+    }
+    $db->exec("DELETE FROM accounts WHERE email LIKE 'case%@example.invalid'");
     foreach (['nobody@example.invalid','User+alias@EXAMPLE.INVALID'] as $email) {
         assert($post('/recovery/request',['email'=>$email,'lang'=>'en','returnTo'=>'//other.invalid'])->getStatusCode()===202);
     }

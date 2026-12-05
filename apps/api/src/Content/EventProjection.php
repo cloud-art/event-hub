@@ -43,6 +43,11 @@ final class EventProjection
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/026_participant_export_search.sql'));
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/027_account_recovery.sql'));
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/028_verification_context.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/029_event_change_mail.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/030_bitrix_receipts.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/031_bitrix_organizers.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/032_registration_owner.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/033_group_cancellation_mail.sql'));
     }
 
     public function import(array $events, ?string $checkedAt = null): void
@@ -70,6 +75,20 @@ final class EventProjection
                 ON CONFLICT (id) DO UPDATE SET published = excluded.published, content = excluded.content, stream_url = excluded.stream_url,
                     withdrawn = NOT excluded.published AND (events.published OR events.withdrawn)');
             foreach ($events as $event) {
+                if (isset($event['contentRevision'])) {
+                    $this->db->prepare('INSERT INTO bitrix_import_receipts VALUES (?,?) ON CONFLICT(event_id)
+                        DO UPDATE SET revision=excluded.revision WHERE bitrix_import_receipts.revision<>excluded.revision')
+                        ->execute([$event['id'],$event['contentRevision']]);
+                    unset($event['contentRevision']);
+                }
+                if ($event['publicationOnly'] ?? false) {
+                    $withdraw = $this->db->prepare('UPDATE events SET withdrawn=published OR withdrawn, published=false WHERE id=? RETURNING id');
+                    $withdraw->execute([$event['id']]);
+                    if ($withdraw->fetchColumn() !== false && $assign) {
+                        $this->db->prepare('INSERT INTO organizer_assignments VALUES (?,?)')->execute([$event['id'],$event['organizerId']]);
+                    }
+                    continue;
+                }
                 $published = $event['published'];
                 $stream = $event['streamUrl'] ?? null;
                 $organizer = $event['organizerId'] ?? null;
@@ -84,7 +103,7 @@ final class EventProjection
         }
     }
 
-    private static function localize(array $event, string $lang): array
+    public static function localize(array $event, string $lang): array
     {
         $en = $event['translations']['en'] ?? [];
         unset($event['translations']);
@@ -110,7 +129,7 @@ final class EventProjection
     public function published(array $filters = [], string $lang = 'ru'): array
     {
         $start = "(content->>'startsAt')::timestamptz";
-        $localDate = "($start AT TIME ZONE (content->>'timezone'))::date";
+        $localDate = "($start AT TIME ZONE (CASE WHEN content->>'format'='online' THEN 'Europe/Moscow' ELSE content->>'timezone' END))::date";
         $where = ['published', "$start > statement_timestamp()"];
         $params = [];
         if (isset($filters['q'])) {

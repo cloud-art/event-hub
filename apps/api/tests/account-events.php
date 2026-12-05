@@ -22,6 +22,7 @@ try {
         'description' => 'Обсуждение', 'timezone' => 'Europe/Moscow', 'program' => [], 'speakers' => [],
         'startsAt' => '2100-01-01T12:00:00+03:00', 'registrationOpensAt' => '2000-01-01T12:00:00+03:00',
         'price' => '0', 'format' => 'online', 'streamUrl' => 'https://example.invalid/secret',
+        'translations'=>['en'=>['title'=>'Meeting']],
     ]], JSON_THROW_ON_ERROR));
     $projection->import($batch);
     $kernel = new Kernel('test', false);
@@ -57,13 +58,27 @@ try {
     $ownerId = (string) $db->query('SELECT id FROM accounts')->fetchColumn();
     $register = new FreeRegistration($db);
     $register->register('lesson', $ownerId, 'first', [
-        ['name' => 'Коллега', 'email' => 'Colleague@EXAMPLE.INVALID', 'mode' => 'online'],
+        ['name' => 'Коллега', 'email' => 'COLLEAGUE@EXAMPLE.INVALID', 'mode' => 'online'],
         ['name' => 'Другой', 'email' => 'another@example.invalid', 'mode' => 'online'],
     ]);
     $account = $create('Colleague@example.invalid');
     $cookie = $call('sessions/browser', 'POST', $origin, body: $account)->headers->getCookies()[0];
     $jar = [$cookie->getName() => $cookie->getValue()];
     $stranger = $bearer($create('colleague@example.invalid'));
+    $collisionAudit = file_get_contents(dirname(__DIR__).'/bin/audit-account-collisions.sql');
+    assert(array_map('intval', $db->query($collisionAudit)->fetch(PDO::FETCH_ASSOC)) === [
+        'collision_groups' => 1, 'affected_accounts' => 2,
+    ]);
+    $en = ['HTTP_ACCEPT_LANGUAGE'=>'en'];
+    $personalEn = $read($detail,$owner+$en);
+    assert($personalEn['title']==='Meeting' && $personalEn['venue']==='Зал' && in_array('venue',$personalEn['fallbackFields'],true));
+    assert(!isset($personalEn['streamUrl']) && $read($detail,$stranger+$en,404)===['error'=>'not_found']);
+    $db->prepare("INSERT INTO staff_roles VALUES (?,'organizer')")->execute([$ownerId]);
+    $db->prepare("INSERT INTO organizer_assignments VALUES ('lesson',?)")->execute([$ownerId]);
+    $db->exec('UPDATE organizer_source SET checked_at=now()');
+    $staffEn = $read('organizer/events',$owner+$en)['events'][0];
+    assert($staffEn['title']==='Meeting' && $staffEn['summary']['venue']==='Зал' && in_array('venue',$staffEn['fallbackFields'],true));
+    $read('organizer/events',$stranger+$en,403);
     assert($read($list, $stranger) === ['events' => [],'historyEvents'=>[]]);
     assert($read('me/navigation',$owner)['identity']===['email'=>'owner@example.invalid']);
     assert($read($detail, $stranger, 404) === $read("$list/missing", $stranger, 404));
@@ -78,6 +93,7 @@ try {
         assert(count($summary) === 1 && $summary[0]['id'] === 'lesson' && !isset($summary[0]['streamUrl']));
         $personal = $read($detail, $origin, jar: $jar);
         assert($summary[0]['invitationSource']==='owner@example.invalid');
+        assert($summary[0]['freeParticipation']===true);
         assert($personal['streamUrl'] === $batch['lesson']['streamUrl'] && $personal['isParticipant'] && !$personal['isBooker']);
         $expected = ['id','title','startsAt','timezone','city','format','venue','description','program','speakers',
             'isBooker','isParticipant','streamUrl','registrations','history','cancellableOwnSeatId'];
@@ -96,7 +112,7 @@ try {
     $projection->import($batch);
     $ids = array_column($read($detail, $owner)['registrations'], 'id', 'email');
     $mine = $read($detail, $origin, jar: $jar)['registrations'];
-    assert(count($mine) === 1 && $mine[0]['id'] === $ids['Colleague@EXAMPLE.INVALID']);
+    assert(count($mine) === 1 && $mine[0]['id'] === $ids['COLLEAGUE@EXAMPLE.INVALID']);
     $edge = strtotime($batch['lesson']['startsAt']) - 1800;
     $cancel = fn ($id, $headers, $at, $cookies = []) => $call("$detail/registrations/$id", 'DELETE',
         $headers + ['REQUEST_TIME_FLOAT' => $at], $cookies)->getStatusCode();
@@ -107,9 +123,11 @@ try {
     assert($cancel($id, $origin, $edge + 0.000001, $jar) === 409);
     assert($cancel($id, $origin, $edge, $jar) === 204);
     $past=$read($detail,$origin,jar:$jar);
-    assert($past['history']===[['id'=>$id,'email'=>'Colleague@EXAMPLE.INVALID','status'=>'canceled']]);
+    assert($past['history']===[['id'=>$id,'email'=>'COLLEAGUE@EXAMPLE.INVALID','status'=>'canceled']]);
     assert(!isset($past['streamUrl'],$past['cancellableOwnSeatId']) && !$past['registrations']);
     assert(array_column($read($list,$origin,jar:$jar)['historyEvents'],'id')===['lesson']);
+    $history=$read($list,$origin,jar:$jar)['historyEvents'][0];
+    assert(!isset($history['invitationSource']) && !isset($history['freeParticipation']));
     assert($cancel($ids['another@example.invalid'], $owner, $edge) === 204);
     assert(count($read($detail, $owner)['registrations']) === 1);
     assert((int) $db->query('SELECT count(*) FROM seat_allocations')->fetchColumn() === 1);
@@ -117,13 +135,21 @@ try {
     $batch['lesson']['published'] = true;
     $projection->import($batch);
     $register->register('lesson', $ownerId, 'again', [['name' => 'Коллега', 'email' => 'Colleague@example.invalid', 'mode' => 'online']]);
+    $ambiguous = array_column($read($detail,$owner)['registrations'],'id','email')['Colleague@example.invalid'];
+    assert(!$read($detail,$origin,jar:$jar)['registrations']);
+    assert($cancel($ambiguous,$origin,$edge,$jar)===404 && $cancel($ambiguous,$stranger,$edge)===404);
+    $target = (int)$db->query("SELECT id FROM accounts WHERE email='Colleague@example.invalid'")->fetchColumn();
+    $resolve = proc_open([PHP_BINARY,dirname(__DIR__).'/bin/resolve-registration-owner.php',$ambiguous,(string)$target],[], $pipes);
+    assert(proc_close($resolve)===0);
+    assert(array_column($read($detail,$origin,jar:$jar)['registrations'],'id')===[$ambiguous]);
+    $read($detail,$stranger,404);
     assert($cancel($id, $origin, $edge + 1, $jar) === 204);
     assert((int) $db->query('SELECT count(*) FROM seat_allocations')->fetchColumn() === 2);
     assert($cancel($ids['owner@example.invalid'], $owner, $edge) === 204);
     $recipients = $db->prepare("SELECT delivery_key FROM registration_confirmations WHERE registration_id=?
         AND delivery_key <> 'confirmation' ORDER BY delivery_key");
     foreach ([
-        $id => ['Colleague@EXAMPLE.INVALID', 'owner@example.invalid'],
+        $id => ['COLLEAGUE@EXAMPLE.INVALID', 'owner@example.invalid'],
         $ids['another@example.invalid'] => ['another@example.invalid', 'owner@example.invalid'],
         $ids['owner@example.invalid'] => ['owner@example.invalid'],
     ] as $registration => $expectedRecipients) {
@@ -131,6 +157,10 @@ try {
         assert($recipients->fetchAll(PDO::FETCH_COLUMN) === $expectedRecipients);
     }
     $paid = array_replace($batch['lesson'], ['id'=>'paid','price'=>'2.50','published'=>true]);
+    $collisionJar = $jar;
+    $account = $create('paid-member@example.invalid');
+    $cookie = $call('sessions/browser','POST',$origin,body:$account)->headers->getCookies()[0];
+    $jar = [$cookie->getName()=>$cookie->getValue()];
     $projection->import([$paid]);
     $holds = new \App\Registration\PaidHold($db);
     $participants = array_map(fn ($n) => ['name'=>'Коллега','email'=>"hold$n@example.invalid",'mode'=>'online'],[1,2]);
@@ -186,6 +216,8 @@ try {
     assert($withdraw($hold,$owner) === 409);
     $colleague = $read("$list/paid",$origin,jar:$jar);
     assert(isset($colleague['streamUrl']) && !isset($colleague['payments']));
+    $paidSummary=array_column($read($list,$origin,jar:$jar)['events'],null,'id')['paid'];
+    assert($paidSummary['isParticipant'] && !isset($paidSummary['freeParticipation']));
     $second = $holds->reserve('paid',$ownerId,'second',[['name'=>'Другой','email'=>'second@example.invalid','mode'=>'online']]);
     assert($holds->beginPayment('paid',$second));
     $db->prepare("UPDATE paid_hold_requests SET reserved_at=reserved_at-interval '20 minutes',expires_at=expires_at-interval '20 minutes' WHERE hold_id=?")->execute([$second]);
@@ -198,14 +230,24 @@ try {
     assert(!isset($read("$list/paid",$origin,jar:$jar)['payments']));
     $read("$list/paid",$stranger,404);
     // Время получения команды задаётся отдельно от доставки результата шлюза.
-    foreach (['after'=>1200,'day'=>86400,'halfHour'=>1800,'equal'=>3600] as $case=>$untilStart) {
+    foreach (['after'=>1200,'day'=>86400,'halfHour'=>1800,'equal'=>3600,'self'=>86400] as $case=>$untilStart) {
         $at = time()+30;
         $projection->import([array_replace($paid,['startsAt'=>date(DATE_ATOM,$at+$untilStart)])]);
         $id = $holds->reserve('paid',$ownerId,$case,array_map(fn ($n) =>
-            ['name'=>'Коллега','email'=>"$case$n@example.invalid",'mode'=>'online'],[1,2]));
+            ['name'=>'Коллега','email'=>$case==='self' && $n===1 ? 'OWNER@example.invalid' : "$case$n@example.invalid",'mode'=>'online'],[1,2]));
         assert($holds->beginPayment('paid',$id));
+        if ($case === 'equal' || $case === 'after') {
+            $db->prepare("UPDATE paid_hold_requests SET reserved_at=reserved_at-interval '20 minutes',expires_at=expires_at-interval '20 minutes' WHERE hold_id=?")->execute([$id]);
+            $db->prepare("UPDATE seat_allocations SET expires_at=expires_at-interval '20 minutes' WHERE allocation_key=?")->execute([$id]);
+            $details = array_column($state()['holds'],null,'id')[$id];
+            assert($details['status']==='checking' && $details['canWithdraw']);
+            assert($withdraw($id,$stranger,$at)===404);
+        }
         assert($withdraw($id,$owner,$at) === 202);
         assert($withdraw($id,$owner,$at+120) === 202);
+        assert(!array_column($state()['holds'],null,'id')[$id]['canWithdraw']);
+        $left->execute([$id]);
+        assert($left->fetchColumn()===2);
         $payment = $db->query('SELECT gen_random_uuid()')->fetchColumn();
         $object = ['id'=>$payment,'metadata'=>['order_id'=>$id],'amount'=>['value'=>'5.00','currency'=>'RUB'],
             'paid'=>true,'status'=>'succeeded','captured_at'=>date(DATE_ATOM,$at+match ($case) {'after'=>1,'equal'=>0,default=>-1})];
@@ -216,10 +258,86 @@ try {
         $db->commit();
         $refund = $db->prepare("SELECT request_body::json->'amount'->>'value' FROM payment_refunds WHERE payment_id=?");
         $refund->execute([$payment]);
-        assert($refund->fetchColumn() === (in_array($case,['after','day'],true) ? '5.00' : false));
+        assert($refund->fetchColumn() === (in_array($case,['after','day','self'],true) ? '5.00' : false));
         $left->execute([$id]);
         assert($left->fetchColumn() === ($case === 'equal' ? 2 : 0));
+        $mail = $db->prepare('SELECT delivery_key,booker_group_notice FROM registration_confirmations c
+            JOIN registrations r ON r.id=c.registration_id WHERE r.group_id=? ORDER BY delivery_key');
+        $mail->execute([$id]);
+        $expectedMail = match ($case) {
+            'day','halfHour'=>["{$case}1@example.invalid"=>false,"{$case}2@example.invalid"=>false,'owner@example.invalid'=>true],
+            'self'=>['owner@example.invalid'=>true,'self2@example.invalid'=>false],default=>[],
+        };
+        assert($mail->fetchAll(PDO::FETCH_KEY_PAIR) === $expectedMail);
+        if ($case==='self' && getenv('TEST_GROUP_SMTP')==='1') {
+            $inboxUrl = 'http://127.0.0.1:8025/api/v1/messages';
+            $previous = array_column(json_decode(file_get_contents($inboxUrl),true,flags:JSON_THROW_ON_ERROR)['messages'],'ID');
+            $db->prepare("UPDATE registration_confirmations SET available_at=now()+interval '1 day'
+                WHERE registration_id NOT IN (SELECT id FROM registrations WHERE group_id=?)")->execute([$id]);
+            $sender = new \App\Registration\ConfirmationDelivery($db,'smtp://127.0.0.1:2525');
+            assert($sender->deliverNext() && $sender->deliverNext() && !$sender->deliverNext());
+            $inbox = json_decode(file_get_contents($inboxUrl),true,flags:JSON_THROW_ON_ERROR);
+            $bodies = [];
+            foreach ($inbox['messages'] as $message) {
+                if ($message['Subject']!=='Запись отменена' || in_array($message['ID'],$previous,true)) continue;
+                $body = json_decode(file_get_contents('http://127.0.0.1:8025/api/v1/message/'.$message['ID']),true,flags:JSON_THROW_ON_ERROR);
+                assert(count($body['To'])===1);
+                $bodies[$body['To'][0]['Address']][]=$body['Text'];
+            }
+            assert(count($bodies)===2 && count($bodies['owner@example.invalid'])===1 && count($bodies['self2@example.invalid'])===1);
+            assert(str_contains($bodies['owner@example.invalid'][0],'вашей группы'));
+            assert(str_contains($bodies['self2@example.invalid'][0],'self2@example.invalid')
+                && !str_contains($bodies['self2@example.invalid'][0],'owner@example.invalid'));
+        }
         assert($withdraw($id,$owner) === ($case === 'equal' ? 202 : 204));
+    }
+    // Уведомление уже держит блокировку события, когда API получает отказ от владельца.
+    $race = $holds->reserve('paid',$ownerId,'race',[['name'=>'Тест','email'=>'race@example.invalid','mode'=>'online']]);
+    assert($holds->beginPayment('paid',$race));
+    $db->beginTransaction();
+    $object = ['id'=>$db->query('SELECT gen_random_uuid()')->fetchColumn(),'metadata'=>['order_id'=>$race],
+        'amount'=>['value'=>'2.50','currency'=>'RUB'],'status'=>'succeeded','paid'=>true,
+        'captured_at'=>(new DateTimeImmutable())->format('Y-m-d\TH:i:s.uP')];
+    assert($worker->applyStatus('payment.succeeded',$object)==='confirmed');
+    $child = proc_open([PHP_BINARY,'-r', <<<'PHP'
+        require 'vendor/autoload.php';
+        putenv('PGAPPNAME='.$argv[3]);
+        $request = Symfony\Component\HttpFoundation\Request::create('/api/v1/me/events/paid/holds/'.$argv[1],
+            'DELETE',server:['HTTP_AUTHORIZATION'=>$argv[2]]);
+        echo (new App\Kernel('test',false))->handle($request)->getStatusCode();
+        PHP,$race,$owner['HTTP_AUTHORIZATION'],$schema], [1=>['pipe','w']],$pipes);
+    try {
+        $deadline = microtime(true)+5;
+        do {
+            $db->query('SELECT pg_stat_clear_snapshot()');
+            $waiting = $db->query("SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name='$schema' AND wait_event_type='Lock')")->fetchColumn();
+            if (!$waiting) usleep(10000);
+        } while (!$waiting && microtime(true)<$deadline);
+        assert($waiting);
+    } finally { $db->commit(); }
+    assert(stream_get_contents($pipes[1])==='409');
+    fclose($pipes[1]);
+    assert(proc_close($child)===0);
+    foreach ([false,true] as $pending) {
+        $ended = $holds->reserve('paid',$ownerId,'expired-'.(int)$pending,[
+            ['name'=>'Тест','email'=>'expired'.(int)$pending.'@example.invalid','mode'=>'online']]);
+        if ($pending) assert($holds->beginPayment('paid',$ended));
+        $db->prepare("UPDATE paid_hold_requests SET reserved_at=reserved_at-interval '20 minutes',expires_at=expires_at-interval '20 minutes' WHERE hold_id=?")->execute([$ended]);
+        $db->prepare("UPDATE seat_allocations SET expires_at=expires_at-interval '20 minutes' WHERE allocation_key=?")->execute([$ended]);
+        if ($pending) {
+            assert($withdraw($ended,$owner)===202);
+            $db->beginTransaction();
+            $object['metadata']['order_id']=$ended;
+            $object['id']=$db->query('SELECT gen_random_uuid()')->fetchColumn();
+            $object['status']='canceled'; $object['paid']=false; $object['captured_at']=null;
+            assert($worker->applyStatus('payment.canceled',$object)==='nonpayment_confirmed');
+            $db->commit();
+            $left->execute([$ended]);
+            assert($left->fetchColumn()===0 && $withdraw($ended,$owner)===204);
+        } else {
+            assert(!array_column($state()['holds'],null,'id')[$ended]['canWithdraw']);
+            assert($withdraw($ended,$owner)===409);
+        }
     }
     $groupEvent = array_replace($paid,['id'=>'paid-group','startsAt'=>'2100-01-03T12:00:00+03:00']);
     $projection->import([$groupEvent]);
@@ -313,7 +431,11 @@ try {
     assert(array_column($read($detail,$origin,jar:$staffJar)['history'],'id')===[$created[0]['id']]);
     // Существующая сессия не даёт доступ без актуального подтверждения адреса.
     $db->exec("UPDATE accounts SET verified_at=NULL WHERE email='Colleague@example.invalid'");
-    $read($detail, $origin, 401, $jar);
+    assert(array_map('intval', $db->query($collisionAudit)->fetch(PDO::FETCH_ASSOC)) === [
+        'collision_groups' => 0, 'affected_accounts' => 0,
+    ]);
+    $read($detail, $origin, 401, $collisionJar);
+    $read($detail, $stranger, 404);
     assert($call('sessions/token', 'DELETE', $owner)->getStatusCode() === 204);
     $read($detail, $owner, 401);
     echo "Личный список, детали и разграничение доступа проверены.\n";

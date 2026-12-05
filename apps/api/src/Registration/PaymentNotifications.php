@@ -56,6 +56,7 @@ final class PaymentNotifications
             ?::timestamptz BETWEEN h.reserved_at AND h.expires_at AS timely,
             ?::timestamptz > h.expires_at AS late,
             ?::timestamptz < (e.content->>'startsAt')::timestamptz AS before_start,
+            h.rescheduled_start=h.expires_at AND h.expires_at=(e.content->>'startsAt')::timestamptz AS shortened_to_start,
             ?::timestamptz > h.withdrawal_requested_at AS paid_after,
             ?::timestamptz = h.withdrawal_requested_at AS same_instant,
             h.withdrawal_event_start >= h.withdrawal_requested_at + interval '30 minutes' AS may_cancel,
@@ -73,7 +74,8 @@ final class PaymentNotifications
         if ($canceled && $group['nonpayment_confirmed_at'] !== null) return 'already_processed';
         if ($group['captured_at'] !== null) return 'already_processed';
         if (!$canceled && $group['same_instant']) return 'withdrawal_time_conflict';
-        if (!$canceled && ((!$group['timely'] && !$group['late']) || (!$group['before_start'] && !$group['paid_after']))) return 'deferred_recovery';
+        $timelyRescheduled = $group['timely'] && $group['shortened_to_start'] && $group['withdrawal_requested_at'] === null;
+        if (!$canceled && ((!$group['timely'] && !$group['late']) || (!$group['before_start'] && !$group['paid_after'] && !$timelyRescheduled))) return 'deferred_recovery';
         $people = json_decode($group['participants'], true, flags: JSON_THROW_ON_ERROR);
         $this->db->exec('SAVEPOINT confirmation');
         try {
@@ -98,7 +100,7 @@ final class PaymentNotifications
         }
         if ($group['late']) {
             $modes = [];
-            foreach ($people as [,$email,$mode]) $modes[strtolower($email)] = $mode;
+            foreach ($people as [,$email,$mode]) $modes[$email] = $mode;
             $result = (new SeatInventory($this->db))->recoverInTransaction($group['event_id'], $hold, $modes, $group['booker_id']);
             if ($result !== 'allocated') {
                 $this->queueRefund($payment,$amount);
@@ -125,6 +127,14 @@ final class PaymentNotifications
             $this->db->prepare('DELETE FROM seat_allocations WHERE event_id=? AND allocation_key=?')->execute([$group['event_id'],$hold]);
             $this->db->prepare("DELETE FROM registration_confirmations WHERE registration_id IN (SELECT id FROM registrations WHERE group_id=?)
                 AND delivery_key='confirmation'")->execute([$hold]);
+            $this->db->prepare('WITH recipients AS (
+                SELECT r.id,r.email,false AS booker FROM registrations r WHERE r.group_id=?
+                UNION ALL
+                SELECT r.id,a.email,true FROM (SELECT id FROM registrations WHERE group_id=? ORDER BY id LIMIT 1) r
+                    JOIN accounts a ON a.id::text=?
+            ) INSERT INTO registration_confirmations(registration_id,delivery_key,booker_group_notice)
+                SELECT DISTINCT ON (lower(email COLLATE "C")) id,email,booker FROM recipients
+                ORDER BY lower(email COLLATE "C"),booker DESC,id')->execute([$hold,$hold,$group['booker_id']]);
             if ($group['may_refund']) $this->queueRefund($payment,$amount);
             return 'paid_group_withdrawn';
         }

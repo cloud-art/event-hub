@@ -16,6 +16,10 @@ services:
       retries: 35
   cms:
     build: {context: ., target: cms}
+    networks: [default, content]
+    environment:
+      EVENTHUB_STATUS_API: ${EVENTHUB_STATUS_API:-}
+      BITRIX_STATUS_TOKEN: ${BITRIX_STATUS_TOKEN:-}
     ports:
       - "127.0.0.1:${BITRIX_PORT:-8182}:8080"
     volumes:

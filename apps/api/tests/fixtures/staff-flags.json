@@ -1,0 +1,1 @@
+{"version":1,"features":[{"name":"free-registration-staff","enabled":true,"strategies":[{"name":"default","parameters":{}}]},{"name":"paid-registration-staff","enabled":true,"strategies":[{"name":"default","parameters":{}}]}]}

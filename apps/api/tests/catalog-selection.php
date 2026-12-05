@@ -25,7 +25,7 @@ try {
     unset($withoutTheme['theme']);
     $projection->import([
         ['id'=>'b','catalogPoster'=>'press'] + $card, ['id'=>'a'] + $card, ['id'=>'c','timezone'=>'UTC'] + $card,
-        ['id'=>'d','title'=>'Лекция','city'=>'Казань','format'=>'online','hallCapacity'=>null] + $withoutTheme,
+        ['id'=>'d','title'=>'Лекция','city'=>'Казань','format'=>'online','timezone'=>'UTC','hallCapacity'=>null] + $withoutTheme,
         ['id'=>'e','startsAt'=>'2100-06-01T10:00:00+00:00','theme'=>'Кино'] + $card,
         ['id'=>'draft','published'=>false] + $card, ['id'=>'past','startsAt'=>'2000-01-01T10:00:00+00:00'] + $card,
     ]);
@@ -49,6 +49,7 @@ try {
     assert($ids(['theme'=>'Кино']) === ['e']);
     assert($ids(['city'=>'online']) === ['d']);
     assert($ids(['from'=>'2100-05-02','to'=>'2100-05-02']) === ['a','b','d']);
+    assert($ids(['from'=>'2100-05-01','to'=>'2100-05-01']) === ['c']);
     $all = ['q'=>'МЕТКА: 10%_', 'city'=>'Москва', 'theme'=>'Графика', 'from'=>'2100-05-02',
         'to'=>'2100-05-02', 'seats'=>'1', 'sort'=>'start'];
     assert($ids($all) === ['a']);

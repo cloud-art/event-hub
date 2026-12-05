@@ -2,15 +2,16 @@
 
 namespace App\Organizer;
 
+use App\Content\EventProjection;
 use App\Seats\SeatInventory;
 
 final class Participants
 {
     public function __construct(private \PDO $db) {}
 
-    public function events(int $account, ?string $event = null): array
+    public function events(int $account, ?string $event = null, string $lang = 'ru'): array
     {
-        $sql = "SELECT events.id,content->>'title' AS title, jsonb_strip_nulls(jsonb_build_object(
+        $sql = "SELECT events.id,content->'translations' AS translations,content->>'title' AS title, jsonb_strip_nulls(jsonb_build_object(
             'startsAt',content->>'startsAt','timezone',content->>'timezone','city',content->>'city',
             'venue',content->>'venue','theme',content->>'theme','occupied',(SELECT count(*) FROM seat_allocations
                 WHERE event_id=events.id AND (expires_at IS NULL OR expires_at>statement_timestamp()
@@ -30,13 +31,19 @@ final class Participants
         }
         $query = $this->db->prepare($sql.' ORDER BY title,events.id');
         $query->execute($args);
-        return array_map(static fn (array $row): array => [
+        return array_map(static function (array $row) use ($lang): array {
+            $summary = json_decode($row['summary'],true,flags:JSON_THROW_ON_ERROR);
+            $localized = EventProjection::localize($summary + ['title'=>$row['title'],
+                'translations'=>json_decode($row['translations'] ?? 'null',true,flags:JSON_THROW_ON_ERROR)],$lang);
+            return [
             'id' => $row['id'],
-            'title' => $row['title'],
-            'summary' => json_decode($row['summary'],true,flags:JSON_THROW_ON_ERROR),
+            'title' => $localized['title'],
+            'summary' => array_intersect_key($localized,$summary),
+            ...($lang === 'en' ? ['fallbackFields'=>$localized['fallbackFields']] : []),
             'overCapacity' => $row['over_capacity'] === true || $row['over_capacity'] === 't',
             'canCancel' => $row['can_cancel'] === true || $row['can_cancel'] === 't',
-        ], $query->fetchAll(\PDO::FETCH_ASSOC));
+            ];
+        }, $query->fetchAll(\PDO::FETCH_ASSOC));
     }
 
     private function selection(string $event, bool $cancelled, ?string $search): array

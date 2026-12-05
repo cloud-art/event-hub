@@ -1,0 +1,23 @@
+services:
+  api:
+    networks: [default, content]
+    environment:
+      GATEWAY_PUBLIC_ORIGIN: ${DEV_GATEWAY_ORIGIN:?}
+      GATEWAY_URL: http://gateway:8080
+  gateway:
+    build: ./product-test/doubles
+    command: ["node", "src/gateway.js"]
+    environment:
+      GATEWAY_PUBLIC_URL: ${DEV_GATEWAY_ORIGIN:?}
+      GATEWAY_SECRET: ${GATEWAY_SECRET:?}
+      GATEWAY_SHOP_ID: eventhub-shop
+      GATEWAY_WEBHOOK_URL: http://api:8080/webhooks/gateway
+      STATE_FILE: /data/gateway.json
+    volumes: [dev-payments:/data]
+    ports: ["127.0.0.1:${LOGIN_GATEWAY_PORT:-8181}:8080"]
+  payment-refunds:
+    networks: !override [default, doubles]
+  payment-reconciliation:
+    networks: !override [default]
+volumes:
+  dev-payments:

@@ -3,6 +3,7 @@
 namespace App\Registration;
 
 use App\Account\VerifiedSession;
+use App\Account\AccountOrigin;
 use GuzzleHttp\Client;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -90,13 +91,14 @@ final class RegistrationController
                 $gateway = (string) getenv('GATEWAY_URL');
                 $secret = (string) getenv('GATEWAY_SECRET');
                 if (!preg_match('~^https?://[a-zA-Z0-9.-]+(:[0-9]+)?$~D', $origin)
-                    || !preg_match('~^https://[a-zA-Z0-9.-]+(:[0-9]+)?$~D', $web)
+                    || !AccountOrigin::allowed($web)
                     || !preg_match('~^https?://[a-zA-Z0-9.-]+(:[0-9]+)?/?$~D', $gateway) || $secret === '') {
                     return new JsonResponse(['error'=>'payment_unavailable'], 503, $headers);
                 }
                 $client = new Client(['base_uri'=>$gateway, 'auth'=>[getenv('GATEWAY_SHOP_ID') ?: 'eventhub-shop', $secret]]);
                 $hold = (new PaidHold($db))->reserve($id, $booker, $key, $rows);
                 $lang = $request->headers->get('Accept-Language') === 'en' ? '?lang=en' : '';
+                $web = AccountOrigin::browserOrigin($request->headers->all('origin')) ?? $web;
                 $url = (new GroupPayment($db, $client))->checkout($id, $hold, $web.'/me/events/'.rawurlencode($id).$lang, $origin);
                 return $url === null ? new JsonResponse(['groupId'=>$hold, 'status'=>'checking'], 202, $headers)
                     : new JsonResponse(['groupId'=>$hold, 'status'=>'awaiting_payment', 'confirmationUrl'=>$url], 200, $headers);

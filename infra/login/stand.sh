@@ -24,6 +24,7 @@ else
     export ACCOUNT_WEB_ORIGIN=https://web.eventhub.test ACCOUNT_API_ORIGIN=https://api.eventhub.test
 fi
 catalog() {
+    if [ "${demo_payments:-0}" = 1 ]; then set -- -f infra/login/dev-payments.compose.yaml "$@"; fi
     if [ -n "$overlay" ]; then set -- -f "$overlay" "$@"; fi
     ${COMPOSE:-docker compose} -p "$BITRIX_PROJECT-catalog" -f compose.yaml -f compose.bitrix-catalog.yaml -f infra/login/compose.yaml "$@"
 }
@@ -36,6 +37,14 @@ login-up|login-localhost-up)
     sh infra/prepare-doubles.sh
     umask 077
     mkdir -p .local-login
+    if [ -n "$overlay" ] && [ "${EVENTHUB_DEV_ALIASES:-0}" = 1 ]; then
+        demo_payments=1
+        if [ ! -s .local-login/gateway-secret ]; then openssl rand -hex 32 > .local-login/gateway-secret; fi
+        if [ ! -s .local-login/status-token ]; then openssl rand -hex 32 > .local-login/status-token; fi
+        export BITRIX_STATUS_TOKEN="$(cat .local-login/status-token)" EVENTHUB_STATUS_API=http://api:8080
+        export GATEWAY_SECRET="$(cat .local-login/gateway-secret)" DEV_GATEWAY_ORIGIN="http://$host:${LOGIN_GATEWAY_PORT:-8181}"
+        export GATEWAY_URL=http://gateway:8080 GATEWAY_SHOP_ID=eventhub-shop
+    fi
     if [ -z "$overlay" ] && [ ! -d .local-login/tls ]; then
         tmp=$(mktemp -d .local-login/tls.XXXXXX)
         trap 'rm -rf "$tmp"' EXIT
@@ -54,6 +63,9 @@ login-up|login-localhost-up)
     make bitrix-up
     if [ -n "$overlay" ]; then
         catalog up -d --build sync api web mailpit smtp account-mail participant-exports
+        if [ "${demo_payments:-0}" = 1 ]; then
+            catalog up -d --build gateway confirmations payment-notifications payment-reconciliation payment-refunds
+        fi
         catalog build prepare
     else
         catalog up -d --build sync api web proxy mailpit smtp account-mail participant-exports
@@ -91,7 +103,11 @@ login-up|login-localhost-up)
     fi
     ;;
 login-down)
-    catalog --profile account-mail down
+    if [ -s .local-login/gateway-secret ]; then
+        demo_payments=1
+        export GATEWAY_SECRET="$(cat .local-login/gateway-secret)" DEV_GATEWAY_ORIGIN=http://localhost:${LOGIN_GATEWAY_PORT:-8181}
+    fi
+    catalog --profile '*' down
     make bitrix-down
     ;;
 login-browser)
