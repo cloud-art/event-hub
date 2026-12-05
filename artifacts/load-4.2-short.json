@@ -1,0 +1,743 @@
+{
+  "startedAt": "2026-12-05T20:19:33.331Z",
+  "elapsedMs": 10140.152274,
+  "durationMs": 10000,
+  "visitorCount": 20,
+  "urls": {
+    "api-events": "http://127.0.0.1:24422/api/v1/events",
+    "web-catalog": "http://127.0.0.1:24421/",
+    "availability": "http://127.0.0.1:24421/api/events/eh42-xr1xstuc-short/availability",
+    "registration": "http://127.0.0.1:24422/api/v1/events/eh42-xr1xstuc-short/registrations"
+  },
+  "profile": {
+    "apiShare": 0.7,
+    "registrationAccounts": 2,
+    "pollOffsetsMs": [
+      100,
+      2100
+    ],
+    "composeProject": "eh42-xr1xstuc"
+  },
+  "summary": {
+    "requests": 34,
+    "statuses": {
+      "200": 33,
+      "409": 1
+    },
+    "errors": 0,
+    "p50Ms": 18.440327000000252,
+    "p95Ms": 163.18616899999995,
+    "p99Ms": 354.92156099999994
+  },
+  "byKind": {
+    "web-catalog": {
+      "requests": 6,
+      "statuses": {
+        "200": 6
+      },
+      "errors": 0,
+      "p50Ms": 42.39071399999989,
+      "p95Ms": 354.92156099999994,
+      "p99Ms": 354.92156099999994
+    },
+    "availability": {
+      "requests": 12,
+      "statuses": {
+        "200": 12
+      },
+      "errors": 0,
+      "p50Ms": 19.32350199999928,
+      "p95Ms": 163.18616899999995,
+      "p99Ms": 163.18616899999995
+    },
+    "api-events": {
+      "requests": 14,
+      "statuses": {
+        "200": 14
+      },
+      "errors": 0,
+      "p50Ms": 15.872323999999935,
+      "p95Ms": 22.327951000000212,
+      "p99Ms": 22.327951000000212
+    },
+    "registration": {
+      "requests": 2,
+      "statuses": {
+        "200": 1,
+        "409": 1
+      },
+      "errors": 0,
+      "p50Ms": 77.84837099999993,
+      "p95Ms": 86.27142300000003,
+      "p99Ms": 86.27142300000003
+    }
+  },
+  "resources": [
+    {
+      "fromMs": 0.11255299999999835,
+      "toMs": 2387.4830779999998,
+      "containers": [
+        {
+          "name": "eh42-xr1xstuc-web-1",
+          "cpuPercent": "9.16%",
+          "memoryUsage": "65.31MiB / 768MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-http-1",
+          "cpuPercent": "0.40%",
+          "memoryUsage": "15.67MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-cms-1",
+          "cpuPercent": "11.63%",
+          "memoryUsage": "31.34MiB / 320MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-api-1",
+          "cpuPercent": "4.85%",
+          "memoryUsage": "29.18MiB / 512MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-confirmations-1",
+          "cpuPercent": "0.04%",
+          "memoryUsage": "6.578MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-account-mail-1",
+          "cpuPercent": "0.03%",
+          "memoryUsage": "6.832MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-sync-1",
+          "cpuPercent": "0.01%",
+          "memoryUsage": "1.18MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-flag-sync-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "9.504MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-flags-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "13.31MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-db-1",
+          "cpuPercent": "7.03%",
+          "memoryUsage": "45.91MiB / 384MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-mysql-1",
+          "cpuPercent": "2.19%",
+          "memoryUsage": "412MiB / 640MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-gateway-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "9.633MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-mail-1",
+          "cpuPercent": "0.02%",
+          "memoryUsage": "9.992MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-export-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "22.47MiB / 256MiB"
+        }
+      ]
+    },
+    {
+      "fromMs": 3387.988949,
+      "toMs": 5688.350042,
+      "containers": [
+        {
+          "name": "eh42-xr1xstuc-web-1",
+          "cpuPercent": "5.75%",
+          "memoryUsage": "70.35MiB / 768MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-http-1",
+          "cpuPercent": "0.44%",
+          "memoryUsage": "15.4MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-cms-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "10.12MiB / 320MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-api-1",
+          "cpuPercent": "4.88%",
+          "memoryUsage": "30.23MiB / 512MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-confirmations-1",
+          "cpuPercent": "0.03%",
+          "memoryUsage": "6.828MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-account-mail-1",
+          "cpuPercent": "0.04%",
+          "memoryUsage": "6.836MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-sync-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "644KiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-flag-sync-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "9.281MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-flags-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "13.31MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-db-1",
+          "cpuPercent": "6.86%",
+          "memoryUsage": "45.27MiB / 384MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-mysql-1",
+          "cpuPercent": "0.93%",
+          "memoryUsage": "414MiB / 640MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-gateway-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "9.633MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-mail-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "9.738MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-export-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "22.39MiB / 256MiB"
+        }
+      ]
+    },
+    {
+      "fromMs": 6689.279592,
+      "toMs": 8988.185741000001,
+      "containers": [
+        {
+          "name": "eh42-xr1xstuc-web-1",
+          "cpuPercent": "8.94%",
+          "memoryUsage": "72.45MiB / 768MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-http-1",
+          "cpuPercent": "2.59%",
+          "memoryUsage": "15.42MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-cms-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "9.879MiB / 320MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-api-1",
+          "cpuPercent": "4.92%",
+          "memoryUsage": "30.45MiB / 512MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-confirmations-1",
+          "cpuPercent": "0.03%",
+          "memoryUsage": "6.828MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-account-mail-1",
+          "cpuPercent": "0.04%",
+          "memoryUsage": "6.832MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-sync-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "1016KiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-flag-sync-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "9.281MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-flags-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "13.31MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-db-1",
+          "cpuPercent": "6.67%",
+          "memoryUsage": "45.52MiB / 384MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-mysql-1",
+          "cpuPercent": "0.58%",
+          "memoryUsage": "413.5MiB / 640MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-gateway-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "9.633MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-mail-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "9.738MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-export-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "22.39MiB / 256MiB"
+        }
+      ]
+    },
+    {
+      "fromMs": 9990.872801000001,
+      "toMs": 12316.35222,
+      "containers": [
+        {
+          "name": "eh42-xr1xstuc-web-1",
+          "cpuPercent": "5.34%",
+          "memoryUsage": "70.84MiB / 768MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-http-1",
+          "cpuPercent": "0.28%",
+          "memoryUsage": "15.43MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-cms-1",
+          "cpuPercent": "0.01%",
+          "memoryUsage": "9.879MiB / 320MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-api-1",
+          "cpuPercent": "3.01%",
+          "memoryUsage": "30.27MiB / 512MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-confirmations-1",
+          "cpuPercent": "0.03%",
+          "memoryUsage": "6.578MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-account-mail-1",
+          "cpuPercent": "0.04%",
+          "memoryUsage": "6.836MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-sync-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "644KiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-flag-sync-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "9.281MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-flags-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "13.31MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-db-1",
+          "cpuPercent": "1.72%",
+          "memoryUsage": "45.51MiB / 384MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-mysql-1",
+          "cpuPercent": "0.65%",
+          "memoryUsage": "413.5MiB / 640MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-gateway-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "9.637MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-mail-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "9.738MiB / 128MiB"
+        },
+        {
+          "name": "eh42-xr1xstuc-export-1",
+          "cpuPercent": "0.00%",
+          "memoryUsage": "22.39MiB / 256MiB"
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "visitor": 0,
+      "kind": "web-catalog",
+      "plannedMs": 0,
+      "startedMs": 4.216376000000004,
+      "status": 200,
+      "error": null,
+      "durationMs": 354.92156099999994,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 0,
+      "kind": "availability",
+      "plannedMs": 100,
+      "startedMs": 99.799953,
+      "status": 200,
+      "error": null,
+      "durationMs": 163.18616899999995,
+      "bodyComplete": true,
+      "remaining": 1
+    },
+    {
+      "visitor": 0,
+      "kind": "availability",
+      "plannedMs": 2100,
+      "startedMs": 2099.8308509999997,
+      "status": 200,
+      "error": null,
+      "durationMs": 23.271146000000044,
+      "bodyComplete": true,
+      "remaining": 0
+    },
+    {
+      "visitor": 1,
+      "kind": "api-events",
+      "plannedMs": 500,
+      "startedMs": 499.68650699999995,
+      "status": 200,
+      "error": null,
+      "durationMs": 15.19366800000006,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 2,
+      "kind": "api-events",
+      "plannedMs": 1000,
+      "startedMs": 1001.080264,
+      "status": 200,
+      "error": null,
+      "durationMs": 20.45223299999998,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 3,
+      "kind": "web-catalog",
+      "plannedMs": 1500,
+      "startedMs": 1501.440488,
+      "status": 200,
+      "error": null,
+      "durationMs": 42.39071399999989,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 3,
+      "kind": "availability",
+      "plannedMs": 1600,
+      "startedMs": 1600.306509,
+      "status": 200,
+      "error": null,
+      "durationMs": 20.379134000000022,
+      "bodyComplete": true,
+      "remaining": 0
+    },
+    {
+      "visitor": 3,
+      "kind": "availability",
+      "plannedMs": 3600,
+      "startedMs": 3600.278922,
+      "status": 200,
+      "error": null,
+      "durationMs": 19.88002000000006,
+      "bodyComplete": true,
+      "remaining": 0
+    },
+    {
+      "visitor": 4,
+      "kind": "api-events",
+      "plannedMs": 2000,
+      "startedMs": 2001.844504,
+      "status": 200,
+      "error": null,
+      "durationMs": 16.00599699999998,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 5,
+      "kind": "api-events",
+      "plannedMs": 2500,
+      "startedMs": 2500.212195,
+      "status": 200,
+      "error": null,
+      "durationMs": 14.52340299999969,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 6,
+      "kind": "web-catalog",
+      "plannedMs": 3000,
+      "startedMs": 3001.138776,
+      "status": 200,
+      "error": null,
+      "durationMs": 51.350453000000016,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 6,
+      "kind": "availability",
+      "plannedMs": 3100,
+      "startedMs": 3099.986414,
+      "status": 200,
+      "error": null,
+      "durationMs": 19.56496100000004,
+      "bodyComplete": true,
+      "remaining": 0
+    },
+    {
+      "visitor": 6,
+      "kind": "availability",
+      "plannedMs": 5100,
+      "startedMs": 5099.910989,
+      "status": 200,
+      "error": null,
+      "durationMs": 16.91229199999998,
+      "bodyComplete": true,
+      "remaining": 0
+    },
+    {
+      "visitor": 7,
+      "kind": "api-events",
+      "plannedMs": 3500,
+      "startedMs": 3499.987808,
+      "status": 200,
+      "error": null,
+      "durationMs": 22.327951000000212,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 8,
+      "kind": "api-events",
+      "plannedMs": 4000,
+      "startedMs": 4001.335113,
+      "status": 200,
+      "error": null,
+      "durationMs": 14.835919999999987,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 9,
+      "kind": "api-events",
+      "plannedMs": 4500,
+      "startedMs": 4501.129908,
+      "status": 200,
+      "error": null,
+      "durationMs": 16.967266999999993,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 10,
+      "kind": "web-catalog",
+      "plannedMs": 5000,
+      "startedMs": 5001.157375,
+      "status": 200,
+      "error": null,
+      "durationMs": 39.282194000000345,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 10,
+      "kind": "availability",
+      "plannedMs": 5100,
+      "startedMs": 5100.167965,
+      "status": 200,
+      "error": null,
+      "durationMs": 16.23678700000073,
+      "bodyComplete": true,
+      "remaining": 0
+    },
+    {
+      "visitor": 10,
+      "kind": "availability",
+      "plannedMs": 7100,
+      "startedMs": 7099.698502,
+      "status": 200,
+      "error": null,
+      "durationMs": 17.153413,
+      "bodyComplete": true,
+      "remaining": 0
+    },
+    {
+      "visitor": 11,
+      "kind": "api-events",
+      "plannedMs": 5500,
+      "startedMs": 5501.141285,
+      "status": 200,
+      "error": null,
+      "durationMs": 18.3201310000004,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 12,
+      "kind": "api-events",
+      "plannedMs": 6000,
+      "startedMs": 6001.135563,
+      "status": 200,
+      "error": null,
+      "durationMs": 17.041841000000204,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 13,
+      "kind": "web-catalog",
+      "plannedMs": 6500,
+      "startedMs": 6501.979389,
+      "status": 200,
+      "error": null,
+      "durationMs": 35.31814399999985,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 13,
+      "kind": "availability",
+      "plannedMs": 6600,
+      "startedMs": 6599.895629,
+      "status": 200,
+      "error": null,
+      "durationMs": 17.718192000000272,
+      "bodyComplete": true,
+      "remaining": 0
+    },
+    {
+      "visitor": 13,
+      "kind": "availability",
+      "plannedMs": 8600,
+      "startedMs": 8599.683819000002,
+      "status": 200,
+      "error": null,
+      "durationMs": 19.32350199999928,
+      "bodyComplete": true,
+      "remaining": 0
+    },
+    {
+      "visitor": 14,
+      "kind": "api-events",
+      "plannedMs": 7000,
+      "startedMs": 7000.6080759999995,
+      "status": 200,
+      "error": null,
+      "durationMs": 14.264897000000019,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 15,
+      "kind": "api-events",
+      "plannedMs": 7500,
+      "startedMs": 7501.981617,
+      "status": 200,
+      "error": null,
+      "durationMs": 16.453685999999834,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 16,
+      "kind": "web-catalog",
+      "plannedMs": 8000,
+      "startedMs": 8001.137961,
+      "status": 200,
+      "error": null,
+      "durationMs": 58.74579899999935,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 16,
+      "kind": "availability",
+      "plannedMs": 8100,
+      "startedMs": 8099.643912,
+      "status": 200,
+      "error": null,
+      "durationMs": 18.440327000000252,
+      "bodyComplete": true,
+      "remaining": 0
+    },
+    {
+      "visitor": 16,
+      "kind": "availability",
+      "plannedMs": 10100,
+      "startedMs": 10099.524824,
+      "status": 200,
+      "error": null,
+      "durationMs": 40.587649000000965,
+      "bodyComplete": true,
+      "remaining": 0
+    },
+    {
+      "visitor": 17,
+      "kind": "api-events",
+      "plannedMs": 8500,
+      "startedMs": 8501.327081000001,
+      "status": 200,
+      "error": null,
+      "durationMs": 14.20562400000017,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 18,
+      "kind": "api-events",
+      "plannedMs": 9000,
+      "startedMs": 8999.526327000001,
+      "status": 200,
+      "error": null,
+      "durationMs": 15.872323999999935,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 19,
+      "kind": "api-events",
+      "plannedMs": 9500,
+      "startedMs": 9501.157221000001,
+      "status": 200,
+      "error": null,
+      "durationMs": 13.985490999999456,
+      "bodyComplete": true
+    },
+    {
+      "visitor": 0,
+      "kind": "registration",
+      "plannedMs": 600,
+      "startedMs": 599.9581900000001,
+      "status": 200,
+      "error": null,
+      "durationMs": 77.84837099999993,
+      "bodyComplete": true,
+      "outcome": "confirmed",
+      "groupId": "028bf9f5-fc20-4b34-896f-554901af4841"
+    },
+    {
+      "visitor": 1,
+      "kind": "registration",
+      "plannedMs": 600,
+      "startedMs": 601.779171,
+      "status": 409,
+      "error": null,
+      "durationMs": 86.27142300000003,
+      "bodyComplete": true,
+      "outcome": "insufficient"
+    }
+  ],
+  "limitations": [
+    "Процентили включают все попытки до конца тела или ошибки, без задержки отправки.",
+    "Ответы оформления не заменяют сверку занятых мест. Опрос HTTP не измеряет обновление открытого браузера или доставку изменения CMS.",
+    "Профиль не задаёт согласованных критериев Q-009."
+  ]
+}

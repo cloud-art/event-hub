@@ -1,0 +1,157 @@
+{
+  "revision": "6a37c52",
+  "doubleRevision": "4422b112",
+  "project": "eh42-xr1xstuc",
+  "services": [
+    {
+      "service": "web",
+      "image": "sha256:921dff3f94f0d94740f4ec3a468e8ec280758842f2f92f2e704458a75941138f",
+      "cpu": 0.9,
+      "memMiB": 768
+    },
+    {
+      "service": "http",
+      "image": "sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae",
+      "cpu": 0.14,
+      "memMiB": 128
+    },
+    {
+      "service": "cms",
+      "image": "sha256:8b34d3a07ed9beb17f9fa6f83f6a50eee6206cce68a957057e00799e9b4c1bc8",
+      "cpu": 0.4,
+      "memMiB": 320
+    },
+    {
+      "service": "api",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "cpu": 0.65,
+      "memMiB": 512
+    },
+    {
+      "service": "confirmations",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "cpu": 0.14,
+      "memMiB": 128
+    },
+    {
+      "service": "account-mail",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "cpu": 0.14,
+      "memMiB": 128
+    },
+    {
+      "service": "sync",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "cpu": 0.14,
+      "memMiB": 128
+    },
+    {
+      "service": "flag-sync",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "cpu": 0.14,
+      "memMiB": 128
+    },
+    {
+      "service": "flags",
+      "image": "sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae",
+      "cpu": 0.14,
+      "memMiB": 128
+    },
+    {
+      "service": "db",
+      "image": "sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73",
+      "cpu": 0.5,
+      "memMiB": 384
+    },
+    {
+      "service": "mysql",
+      "image": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+      "cpu": 0.5,
+      "memMiB": 640
+    },
+    {
+      "service": "gateway",
+      "image": "sha256:d7dac9c6fc7f99596b3dac830c42c06b84082feed7e3f4942ceee8618acd1242",
+      "cpu": 0.14,
+      "memMiB": 128
+    },
+    {
+      "service": "mail",
+      "image": "sha256:0790692be935ea4420d085694f7985b1f692ca6a8771ab0e0bd8ba75ac180498",
+      "cpu": 0.14,
+      "memMiB": 128
+    },
+    {
+      "service": "export",
+      "image": "sha256:8b34d3a07ed9beb17f9fa6f83f6a50eee6206cce68a957057e00799e9b4c1bc8",
+      "cpu": 0.3,
+      "memMiB": 256
+    }
+  ],
+  "observations": {
+    "ready": {
+      "boot": "5f2d9a12-8f30-406a-9ad7-888cc917a6ae",
+      "id": "eh42-xr1xstuc-peak",
+      "url": "http://127.0.0.1:24421/events/eh42-xr1xstuc-peak?lang=ru",
+      "post": "http://127.0.0.1:24422/api/v1/events/eh42-xr1xstuc-peak/registrations",
+      "title": "Проверка редактора: декабрь 4.2",
+      "ns": "40338549152176"
+    },
+    "confirmed": {
+      "boot": "5f2d9a12-8f30-406a-9ad7-888cc917a6ae",
+      "id": "eh42-xr1xstuc-peak",
+      "url": "http://127.0.0.1:24421/events/eh42-xr1xstuc-peak?lang=ru",
+      "post": "http://127.0.0.1:24422/api/v1/events/eh42-xr1xstuc-peak/registrations",
+      "title": "Проверка редактора: декабрь 4.2",
+      "ns": "40339409696543"
+    },
+    "visible-zero": {
+      "boot": "5f2d9a12-8f30-406a-9ad7-888cc917a6ae",
+      "id": "eh42-xr1xstuc-peak",
+      "url": "http://127.0.0.1:24421/events/eh42-xr1xstuc-peak?lang=ru",
+      "post": "http://127.0.0.1:24422/api/v1/events/eh42-xr1xstuc-peak/registrations",
+      "title": "Проверка редактора: декабрь 4.2",
+      "ns": "40340521917677"
+    },
+    "cms-start": {
+      "boot": "5f2d9a12-8f30-406a-9ad7-888cc917a6ae",
+      "id": "eh42-xr1xstuc-peak",
+      "url": "http://127.0.0.1:24421/events/eh42-xr1xstuc-peak?lang=ru",
+      "post": "http://127.0.0.1:24422/api/v1/events/eh42-xr1xstuc-peak/registrations",
+      "title": "Проверка редактора: декабрь 4.2",
+      "ns": "40355603826135"
+    },
+    "cms-ok": {
+      "boot": "5f2d9a12-8f30-406a-9ad7-888cc917a6ae",
+      "id": "eh42-xr1xstuc-peak",
+      "url": "http://127.0.0.1:24421/events/eh42-xr1xstuc-peak?lang=ru",
+      "post": "http://127.0.0.1:24422/api/v1/events/eh42-xr1xstuc-peak/registrations",
+      "title": "Проверка редактора: декабрь 4.2",
+      "ns": "40359075385259"
+    },
+    "ssr": {
+      "boot": "5f2d9a12-8f30-406a-9ad7-888cc917a6ae",
+      "id": "eh42-xr1xstuc-peak",
+      "url": "http://127.0.0.1:24421/events/eh42-xr1xstuc-peak?lang=ru",
+      "post": "http://127.0.0.1:24422/api/v1/events/eh42-xr1xstuc-peak/registrations",
+      "title": "Проверка редактора: декабрь 4.2",
+      "ns": "40369735358179",
+      "attempts": 7,
+      "failedReads": 0
+    },
+    "result": {
+      "boot": "5f2d9a12-8f30-406a-9ad7-888cc917a6ae",
+      "id": "eh42-xr1xstuc-peak",
+      "url": "http://127.0.0.1:24421/events/eh42-xr1xstuc-peak?lang=ru",
+      "post": "http://127.0.0.1:24422/api/v1/events/eh42-xr1xstuc-peak/registrations",
+      "title": "Проверка редактора: декабрь 4.2",
+      "ns": "40369738552345",
+      "seatSignedMs": 1112.221134,
+      "seatAfterConfirmationMs": 1112.221134,
+      "seatWithin5s": true,
+      "cmsLowerMs": 10659.97292,
+      "cmsUpperMs": 14131.532044,
+      "cmsWithin60s": true
+    }
+  }
+}
