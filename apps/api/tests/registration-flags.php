@@ -113,7 +113,8 @@ try {
     $accessUrl = 'events/example/registration-access';
     assert($api->get($accessUrl)->getStatusCode() === 401);
     $access = $api->get($accessUrl, ['headers' => ['Authorization' => 'Bearer '.$pair['access_token']]]);
-    assert($access->getStatusCode() === 200 && json_decode((string) $access->getBody(), true) === ['available' => true, 'format' => 'onsite']);
+    assert($access->getStatusCode() === 200 && json_decode((string) $access->getBody(), true) ===
+        ['available' => true, 'format' => 'onsite', 'bookerEmail' => $account['email']]);
     assert($db->query('SELECT count(*) FROM registration_attempts')->fetchColumn() === 0);
     // Изолированная фикстура: сессия действительна, но сам адрес больше не подтверждён.
     $db->prepare('UPDATE accounts SET verified_at=NULL WHERE id=?')->execute([$account['id']]);
