@@ -1,5 +1,8 @@
 #!/bin/sh
 set -eu
+if [ "${APP_ENV:-}" = prod ] && [ "${1:-}" != once ]; then
+    exec php bin/sync-loop.php
+fi
 while :; do
     started=$(date +%s)
     result=0

@@ -11,6 +11,9 @@ x-app: &app
   restart: unless-stopped
   depends_on:
     init: {condition: service_completed_successfully}
+x-worker: &worker
+  <<: *app
+  image: ${EVENTHUB_WORKER_API:-${EVENTHUB_BLUE_API:-eventhub-unselected-api:unselected}}
 x-gateway: &gateway
   GATEWAY_SECRET: ${GATEWAY_SECRET:?}
   GATEWAY_URL: ${GATEWAY_URL:?}
@@ -33,6 +36,7 @@ services:
       retries: 30
   init:
     <<: *app
+    image: ${EVENTHUB_MIGRATION_API:-${EVENTHUB_BLUE_API:-eventhub-unselected-api:unselected}}
     environment:
       <<: *env
       PGOPTIONS: "-c lock_timeout=1s -c statement_timeout=5s"
@@ -110,6 +114,7 @@ services:
     volumes:
       - ./infra/nginx/access.conf:/etc/nginx/conf.d/00-access.conf:ro
       - ./infra/prod/entry.conf:/etc/nginx/conf.d/default.conf:ro
+      - route:/etc/eventhub/route
     depends_on:
       web: {condition: service_healthy}
       http: {condition: service_healthy}
@@ -119,7 +124,7 @@ services:
       timeout: 7s
       retries: 20
   sync:
-    <<: *app
+    <<: *worker
     environment:
       <<: *env
       BITRIX_EXPORT_URL: ${BITRIX_EXPORT_URL:?}
@@ -130,7 +135,7 @@ services:
       timeout: 3s
       retries: 6
   account-mail:
-    <<: *app
+    <<: *worker
     environment: &mail
       <<: *env
       ACCOUNT_WEB_ORIGIN: ${ACCOUNT_WEB_ORIGIN:?}
@@ -139,38 +144,39 @@ services:
       MAIL_FROM: ${MAIL_FROM:?}
     command: ["php", "bin/account-mail.php"]
   confirmations:
-    <<: *app
+    <<: *worker
     environment: *mail
     command: ["php", "bin/confirmations.php"]
   flag-sync:
-    <<: *app
+    <<: *worker
     environment:
       <<: *env
       UNLEASH_FEATURES_URL: ${UNLEASH_FEATURES_URL:?}
       UNLEASH_CLIENT_TOKEN: ${UNLEASH_CLIENT_TOKEN:?}
     command: ["php", "bin/registration-flags.php"]
   payment-notifications:
-    <<: *app
+    <<: *worker
     command: ["php", "bin/payment-notifications.php"]
   payment-reconciliation:
-    <<: *app
+    <<: *worker
     environment:
       <<: [*env, *gateway]
     command: ["php", "bin/payment-reconciliation.php"]
   payment-refunds:
-    <<: *app
+    <<: *worker
     environment:
       <<: [*env, *gateway]
       SMTP_URL: ${SMTP_URL:?}
       MAIL_FROM: ${MAIL_FROM:?}
     command: ["php", "bin/payment-refunds.php"]
   exports:
-    <<: *app
+    <<: *worker
     command: ["php", "bin/participant-exports.php"]
 volumes:
+  route:
   pgdata:
     labels:
       eventhub.release.topology: slots-v1
       eventhub.release.volume-source: ${EVENTHUB_VOLUME_SOURCE:-empty}
-      eventhub.release.bootstrap-api: ${EVENTHUB_BLUE_API:-unselected}
-      eventhub.release.bootstrap-web: ${EVENTHUB_BLUE_WEB:-unselected}
+      eventhub.release.bootstrap-api: ${EVENTHUB_BOOTSTRAP_API:-${EVENTHUB_BLUE_API:-unselected}}
+      eventhub.release.bootstrap-web: ${EVENTHUB_BOOTSTRAP_WEB:-${EVENTHUB_BLUE_WEB:-unselected}}

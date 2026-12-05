@@ -1,0 +1,72 @@
+{
+  "project": "eventhub-prod-accept-b98696e9e1c4",
+  "base": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+  "outcomes": [
+    {
+      "stage": "candidate",
+      "command": [
+        "make",
+        "EVENTHUB_RELEASE_ACTION=update"
+      ],
+      "start": 1796507535.4735248,
+      "end": 1796507563.57243,
+      "exit": 2
+    },
+    {
+      "stage": "switch",
+      "command": [
+        "make",
+        "EVENTHUB_RELEASE_ACTION=update"
+      ],
+      "start": 1796507564.4810467,
+      "end": 1796507641.030764,
+      "exit": 0
+    },
+    {
+      "stage": "return",
+      "command": [
+        "make",
+        "EVENTHUB_RELEASE_ACTION=rollback"
+      ],
+      "start": 1796507646.5591786,
+      "end": 1796507702.6654205,
+      "exit": 0
+    }
+  ],
+  "passed": true,
+  "git": "555fb20f5412ad93b26576a6d328bc2f3369db7f",
+  "browserImage": "sha256:13d1aef92d5f50e369bac3734a825381ebc0f1493a81588a1ccbe54e306cb151",
+  "gatewayImage": "sha256:d7dac9c6fc7f99596b3dac830c42c06b84082feed7e3f4942ceee8618acd1242",
+  "releaseFiles": {
+    "compose.prod.yaml": "4c89b2488551c38e779fb5b946515a877fa2e36dafc5977501c9a6d502c035b5",
+    "Makefile": "581d04bcb698debdc632d10f1759e7f00c982f52fb997468eccb0a66916789e1",
+    "infra/start.sh": "02fc65e66c983902388314a5e7aa5493f2a37165dc61e5a9528d6ce1060fe69b",
+    "infra/nginx/test-access.sh": "55175e27b07f2c1c731a244ea759d45c4c40470b6459d6b9afe05bcafddbcd4b",
+    "infra/nginx/access.conf": "bb71da3ab8441da269f364a8b08ebc713ed4f46557aad76196d5e657dd8325cf",
+    "infra/prod/entry.conf": "7354d28cb3a7d39265f0ce43812f7ad5147e37c9a7f3f6b97c16bf59f2f29182",
+    "infra/prod/nginx.conf": "b500215b12917af1d1d54636392dc99fc940847a9dea7a62ff88edf03b952cb7",
+    "infra/prod/release_workers.py": "cd0b4db642d09a211ae62a34805c85a3a269715aba079afb16d16c6226e38ce8",
+    "infra/prod/release_preflight.py": "661c6e623a38ae69e21378700cc42a499f8cb4db30fb9e85377e83436be80a5c",
+    "infra/prod/release_control.py": "206731ccaefaa7261794fceb06e4d43093241c62d25cbe96735549f373735602",
+    "infra/prod/start.py": "b9d6a55b3d3b033eea0c643773ff11315c58427951b05d3636574611f3d5c247",
+    "infra/prod/init.sql": "910d364869e59640ae84717c4faecfa585adb828aab8d2cfeffc760e24156c40"
+  },
+  "workerBoundarySha256": "5f95921bd829c31fa89823c822d5fdd575c77218a3a89acbebb60db18a5de2d1",
+  "pairs": [
+    [
+      "sha256:ce364c0ec2c154ffe11e0eb7682ac37d5270d8b8e74c3b5f46807ee83bd910b2",
+      "sha256:d421a818c415e54631ca074be2c4bd393d6882a227818ce7eaeb6c55f5243cfe"
+    ],
+    [
+      "sha256:8a6071f1f579159fb8690564ee3145c3e482ebb065a005214a054c0d16805680",
+      "sha256:921dff3f94f0d94740f4ec3a468e8ec280758842f2f92f2e704458a75941138f"
+    ]
+  ],
+  "sampleCount": 690,
+  "periodSeconds": 0.5,
+  "leftovers": [
+    "",
+    "",
+    ""
+  ]
+}

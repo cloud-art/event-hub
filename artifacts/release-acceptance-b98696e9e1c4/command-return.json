@@ -1,0 +1,43 @@
+[
+  {
+    "time": "2026-12-05T21:54:13.190211+00:00",
+    "stage": "switch",
+    "outcome": "start",
+    "committed": "green",
+    "observed": "green",
+    "slots": {
+      "blue": [
+        "sha256:ce364c0ec2c154ffe11e0eb7682ac37d5270d8b8e74c3b5f46807ee83bd910b2",
+        "sha256:d421a818c415e54631ca074be2c4bd393d6882a227818ce7eaeb6c55f5243cfe"
+      ],
+      "green": [
+        "sha256:8a6071f1f579159fb8690564ee3145c3e482ebb065a005214a054c0d16805680",
+        "sha256:921dff3f94f0d94740f4ec3a468e8ec280758842f2f92f2e704458a75941138f"
+      ]
+    },
+    "target": "blue",
+    "target_images": [
+      "sha256:ce364c0ec2c154ffe11e0eb7682ac37d5270d8b8e74c3b5f46807ee83bd910b2",
+      "sha256:d421a818c415e54631ca074be2c4bd393d6882a227818ce7eaeb6c55f5243cfe"
+    ]
+  },
+  {
+    "time": "2026-12-05T21:55:01.730025+00:00",
+    "stage": "commit",
+    "outcome": "ok",
+    "committed": "blue",
+    "observed": "blue",
+    "slots": {
+      "blue": [
+        "sha256:ce364c0ec2c154ffe11e0eb7682ac37d5270d8b8e74c3b5f46807ee83bd910b2",
+        "sha256:d421a818c415e54631ca074be2c4bd393d6882a227818ce7eaeb6c55f5243cfe"
+      ],
+      "green": [
+        "sha256:8a6071f1f579159fb8690564ee3145c3e482ebb065a005214a054c0d16805680",
+        "sha256:921dff3f94f0d94740f4ec3a468e8ec280758842f2f92f2e704458a75941138f"
+      ]
+    },
+    "target": null,
+    "target_images": null
+  }
+]

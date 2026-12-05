@@ -7,6 +7,7 @@ import uuid
 from urllib.parse import urlsplit
 
 import release_preflight
+from release_control import DEFAULT_RETAIN_SECONDS, Release, existing_state, names, pin
 
 
 def fail(name):
@@ -104,7 +105,9 @@ def check_entry():
 def start():
     # Не наследуем профили кандидата или автоматическое удаление соседних сервисов.
     for key in ("COMPOSE_PROFILES", "COMPOSE_REMOVE_ORPHANS", "COMPOSE_ENV_FILES",
-                "EVENTHUB_BLUE_API", "EVENTHUB_BLUE_WEB", "EVENTHUB_VOLUME_SOURCE"):
+                "EVENTHUB_BLUE_API", "EVENTHUB_BLUE_WEB", "EVENTHUB_GREEN_API", "EVENTHUB_GREEN_WEB",
+                "EVENTHUB_MIGRATION_API", "EVENTHUB_WORKER_API", "EVENTHUB_BOOTSTRAP_API",
+                "EVENTHUB_BOOTSTRAP_WEB", "EVENTHUB_VOLUME_SOURCE"):
         os.environ.pop(key, None)
     subprocess.run([*compose, "config", "--quiet"], check=True, timeout=20)
     requested = tuple(os.getenv("EVENTHUB_RELEASE_" + kind + "_IMAGE", "") for kind in ("API", "WEB"))
@@ -112,6 +115,12 @@ def start():
         requested = tuple(image_id(value) for value in requested)
     else:
         requested = None
+    action = os.getenv("EVENTHUB_RELEASE_ACTION", "update")
+    if action not in ("update", "resume", "rollback", "cleanup") or requested and action != "update":
+        fail("EVENTHUB_RELEASE_ACTION (не смешивайте откат или resume с новой парой)")
+    if not re.fullmatch(r"[1-9]\d{0,8}", os.getenv("EVENTHUB_RELEASE_RETAIN_SECONDS", str(DEFAULT_RETAIN_SECONDS))):
+        fail("EVENTHUB_RELEASE_RETAIN_SECONDS")
+    control = Release(project, compose)
 
     owned = "label=com.docker.compose.project=" + project
     managed = set(read(*compose, "--profile", "candidate", "config", "--services").splitlines())
@@ -125,9 +134,9 @@ def start():
             services[fields[1]] = fields[0]
 
     volume = project + "_pgdata"
-    names = read("docker", "volume", "ls", "--format", "{{.Name}}", "--filter", "name=" + volume).splitlines()
+    volume_names = read("docker", "volume", "ls", "--format", "{{.Name}}", "--filter", "name=" + volume).splitlines()
     bootstrap = None
-    if volume in names:
+    if volume in volume_names:
         label = '{{index .Labels "%s"}}'
         keys = ("com.docker.compose.project", "com.docker.compose.volume", "eventhub.release.topology", "eventhub.release.volume-source",
                 "eventhub.release.bootstrap-api", "eventhub.release.bootstrap-web")
@@ -136,30 +145,25 @@ def start():
             sys.exit("Том старой или неизвестной установки: нужен отдельный перенос портов. Ничего не остановлено.")
         os.environ["EVENTHUB_VOLUME_SOURCE"] = values[3]
         bootstrap = tuple(values[4:])
+        os.environ.update(EVENTHUB_BOOTSTRAP_API=bootstrap[0], EVENTHUB_BOOTSTRAP_WEB=bootstrap[1])
 
     archive = os.getenv("EVENTHUB_INITIAL_DUMP")
     if archive and (bootstrap or services):
         sys.exit("Начальный перенос разрешён только в новый проект без тома и контейнеров приложения.")
     if services:
         expected = set(read(*compose, "config", "--services").splitlines())
-        if not bootstrap or not expected <= services.keys():
+        shared = expected - set(names("blue")) - {"init"}
+        if not bootstrap or not {"entry", "db"} <= services.keys():
             sys.exit("Неполная или прежняя топология: автоматическая замена запрещена.")
-        live = tuple(read("docker", "inspect", "-f", "{{.Image}}", services[k]) for k in ("api", "web"))
-        if live != bootstrap or any(k.endswith("-green") for k in services):
-            sys.exit("Не подтверждён начальный комплект: требуется диагностика маршрута.")
-        running = set(read(*compose, "ps", "--status", "running", "--services").splitlines())
-        if expected - {"init"} - running:
-            sys.exit("Не все службы действующего комплекта запущены. Маршрут не изменён.")
-        if requested and requested != live:
-            backup = release_preflight.check_update(project, services["db"], live[0], requested[0])
-            sys.exit(f"Проверенный архив: {backup}. Переключение версий ещё не поддерживается. Маршрут не изменён.")
+        running = set(read(*compose, "--profile", "candidate", "ps", "--status", "running", "--services").splitlines())
+        state = existing_state(control.load(), shared, running)
+        control.operate(state, requested, action, services["db"])
         check_entry()
-        print(f"Действующий комплект не изменён: API {live[0]}, сайт {live[1]}.")
         return
 
-    if bootstrap and requested and requested != bootstrap:
-        sys.exit("Нельзя менять версию на сохранённом томе при остановленной БД.")
-    pair = tuple(image_id(x) for x in bootstrap) if bootstrap else requested or build_pair()
+    if action not in ("update", "resume"):
+        sys.exit("Для отката и очистки нужен работающий вход.")
+    pair = bootstrap or requested or build_pair()
     os.environ.update(EVENTHUB_BLUE_API=pair[0], EVENTHUB_BLUE_WEB=pair[1])
     if bootstrap:
         # После down не позволяем entrypoint PostgreSQL заново инициализировать пустой каталог.
@@ -168,7 +172,7 @@ def start():
             check += " && test -f /data/.eventhub-initial-restore-complete"
         if subprocess.run(["docker", "run", "--pull=never", "--rm", "--read-only", "--network", "none",
                            "--mount", f"type=volume,source={volume},target=/data,readonly", "--entrypoint",
-                           "sh", pair[0], "-ec", check], timeout=30).returncode:
+                           "sh", "postgres:17-alpine", "-ec", check], timeout=30).returncode:
             sys.exit("Не подтверждена прежняя БД или завершённый перенос. Сервисы не запущены.")
     if archive:
         # Восстанавливаем до миграций, запуска приложения и фоновых задач.
@@ -185,9 +189,37 @@ def start():
             subprocess.run([*compose, "exec", "-T", "--user", "postgres", "db", "sh", "-ec",
                             'touch "$PGDATA/.eventhub-initial-restore-complete" && sync'],
                            check=True, timeout=30)
+    if bootstrap:
+        # Текущий комплект после down берём из журнала этого самого тома, а не из
+        # неизменяемой метки первого запуска. Не заменяем БД или постоянный вход.
+        control.run("up", "--no-deps", "-d", "--wait", "db", timeout=150)
+        state = control.load()
+        if state:
+            active = state["active"]
+            active_pair = state["slots"][active]
+            pending = state.get("pending")
+            if requested and list(requested) != active_pair and not pending:
+                sys.exit("Сначала восстановите прежний маршрут: make без новой пары.")
+            slots = dict(state["slots"])
+            if pending:
+                sys.exit("Прервана операция до полного down. Автоматический холодный запуск запрещён.")
+            for slot, ids in slots.items():
+                pin(slot, ids)
+                control.run("up", "--no-deps", "--no-build", "-d", "--wait", *names(slot), timeout=150)
+            os.environ["EVENTHUB_WORKER_API"] = active_pair[0]
+            builds = state.get("builds", {})
+            control.write_route(active, builds.get(state.get("previous")), builds.get(active), offline=True)
+            shared = set(read(*compose, "config", "--services").splitlines()) - set(names("blue")) - {"db", "init"}
+            control.run("up", "--no-deps", "--no-build", "-d", "--wait", *sorted(shared), timeout=180)
+            control.operate(state, requested, action, read(*compose, "ps", "-q", "db"))
+            check_entry()
+            return
+        sys.exit("Нет состояния выпуска для существующей БД. Автоматический выбор bootstrap запрещён.")
+    control.write_route("blue", offline=True)
     subprocess.run([*compose, "up", "--no-build", "-d", "--wait", "--wait-timeout", "150"],
                    check=True, timeout=360)
     check_entry()
+    control.save({"active": "blue", "slots": {"blue": list(pair)}, "pending": None})
     print(f"EventHub: {web} (API: {api}); начальный комплект: API {pair[0]}, сайт {pair[1]}.")
 
 

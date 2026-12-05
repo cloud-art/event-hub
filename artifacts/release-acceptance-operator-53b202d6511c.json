@@ -1,0 +1,42 @@
+{
+  "events": [
+    {
+      "time": "2026-12-05T21:48:59.403459+00:00",
+      "stage": "preflight",
+      "outcome": "start",
+      "committed": "blue",
+      "target": "green"
+    },
+    {
+      "time": "2026-12-05T21:49:11.845376+00:00",
+      "stage": "migration",
+      "outcome": "start",
+      "committed": "blue",
+      "target": "green"
+    },
+    {
+      "time": "2026-12-05T21:49:24.613847+00:00",
+      "stage": "candidate-probe",
+      "outcome": "failed",
+      "committed": "blue",
+      "target": "green"
+    }
+  ],
+  "routes": {
+    "public": {
+      "time": 1796507365.4850464,
+      "status": 200,
+      "count": 2
+    },
+    "pool-a": {
+      "time": 1796507365.770374,
+      "status": 200,
+      "count": 2
+    },
+    "pool-b": {
+      "time": 1796507366.1105292,
+      "status": 200,
+      "count": 0
+    }
+  }
+}
