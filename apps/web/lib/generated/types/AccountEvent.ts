@@ -65,6 +65,23 @@ export type AccountEvent = {
     */
     isParticipant: boolean;
     /**
+     * @type string | undefined
+    */
+    venue?: string;
+    /**
+     * @type string
+    */
+    theme?: string | null;
+    /**
+     * @type string | undefined, uuid
+    */
+    cancellableOwnSeatId?: string;
+    /**
+     * @description Email заказчика собственной активной записи приглашённого в личном списке.
+     * @type string | undefined, email
+    */
+    invitationSource?: string;
+    /**
      * @description Только собственные попытки заказчика, по времени бронирования. Без попыток поле отсутствует.
      * @type array | undefined
     */

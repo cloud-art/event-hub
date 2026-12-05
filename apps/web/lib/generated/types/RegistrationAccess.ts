@@ -12,6 +12,13 @@ export type RegistrationAccessPathParams = {
     id: string;
 };
 
+export const registrationAccess200ReasonEnum = {
+    "not_open_yet": "not_open_yet",
+    "closed": "closed"
+} as const;
+
+export type RegistrationAccess200ReasonEnum = (typeof registrationAccess200ReasonEnum)[keyof typeof registrationAccess200ReasonEnum];
+
 export const registrationAccess200FormatEnum = {
     "onsite": "onsite",
     "online": "online",
@@ -34,6 +41,14 @@ export type RegistrationAccess200 = {
      * @type boolean
     */
     available: boolean;
+    /**
+     * @type string | undefined, email
+    */
+    bookerEmail?: string;
+    /**
+     * @type string | undefined
+    */
+    reason?: RegistrationAccess200ReasonEnum;
     /**
      * @type string
     */

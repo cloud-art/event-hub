@@ -18,7 +18,7 @@ final class OrganizerController
                         $role = $db->prepare("SELECT FROM staff_roles,organizer_source WHERE account_id=? AND checked_at>clock_timestamp()-interval '60 seconds'");
                         $role->execute([$user]);
                         $allowed = $role->fetch() !== false;
-                        if ($operation === 'navigation') return new JsonResponse(['organizer'=>$allowed]);
+                        if ($operation === 'navigation') return new JsonResponse(['organizer'=>$allowed,'identity'=>['email'=>$account['email']]]);
                         if ($allowed) return new JsonResponse(['events'=>$service->events($user)]);
                         $service->audit($user,$id,$job,'events.denied');
                         return new JsonResponse(['error'=>'forbidden'],403);
@@ -40,8 +40,7 @@ final class OrganizerController
                         if ($search === '') $search = null;
                     }
                     if ($operation === 'participants') {
-                        $rows = $service->rows($id,$cancelled === '1',101,$offset,$search)->fetchAll(\PDO::FETCH_ASSOC);
-                        return new JsonResponse(['participants'=>array_slice($rows,0,100),'hasMore'=>count($rows)>100]);
+                        return new JsonResponse($service->page($id,$cancelled === '1',$offset,$search));
                     }
                     if ($operation === 'create') {
                         $query = $db->prepare('INSERT INTO participant_exports(event_id,account_id,include_cancelled,search_query) VALUES (?,?,?,?) RETURNING id,state');

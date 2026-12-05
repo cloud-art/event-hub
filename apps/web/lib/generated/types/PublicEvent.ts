@@ -12,6 +12,13 @@ export const publicEventFormatEnum = {
 
 export type PublicEventFormatEnum = (typeof publicEventFormatEnum)[keyof typeof publicEventFormatEnum];
 
+export const publicEventCatalogPosterEnum = {
+    "press": "press",
+    "plan": "plan"
+} as const;
+
+export type PublicEventCatalogPosterEnum = (typeof publicEventCatalogPosterEnum)[keyof typeof publicEventCatalogPosterEnum];
+
 export type PublicEvent = {
     /**
      * @type string
@@ -62,6 +69,11 @@ export type PublicEvent = {
      * @type string
     */
     theme?: string | null;
+    /**
+     * @description Назначение сеанса из контента. Без известного назначения баннера нет.
+     * @type string
+    */
+    catalogPoster?: PublicEventCatalogPosterEnum | null;
     /**
      * @type string, date-time
     */

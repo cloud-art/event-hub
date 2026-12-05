@@ -12,12 +12,23 @@ export type CreatePaidCheckoutPathParams = {
     id: string;
 };
 
+export const createPaidCheckoutHeaderParamsAcceptLanguageEnum = {
+    "ru": "ru",
+    "en": "en"
+} as const;
+
+export type CreatePaidCheckoutHeaderParamsAcceptLanguageEnum = (typeof createPaidCheckoutHeaderParamsAcceptLanguageEnum)[keyof typeof createPaidCheckoutHeaderParamsAcceptLanguageEnum];
+
 export type CreatePaidCheckoutHeaderParams = {
     /**
      * @pattern ^[!-~]{1,200}$
      * @type string
     */
     "Idempotency-Key": string;
+    /**
+     * @type string | undefined
+    */
+    "Accept-Language"?: CreatePaidCheckoutHeaderParamsAcceptLanguageEnum;
 };
 
 export const createPaidCheckout200StatusEnum = {

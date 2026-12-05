@@ -13,6 +13,20 @@ export type GetAccountEventPathParams = {
     id: string;
 };
 
+export const holdsStatusEnum = {
+    "awaiting_payment": "awaiting_payment",
+    "checking": "checking",
+    "expired": "expired"
+} as const;
+
+export type HoldsStatusEnum = (typeof holdsStatusEnum)[keyof typeof holdsStatusEnum];
+
+export const historyStatusEnum = {
+    "canceled": "canceled"
+} as const;
+
+export type HistoryStatusEnum = (typeof historyStatusEnum)[keyof typeof historyStatusEnum];
+
 /**
  * @description Ссылка на трансляцию доступна только участнику, не по факту оплаты.
 */
@@ -38,6 +52,66 @@ export type GetAccountEvent200 = (AccountEvent & {
     */
     streamUrl?: string;
     /**
+     * @description Состав и сумма конкретной незавершённой брони видны только её заказчику.
+     * @type array | undefined
+    */
+    holds?: {
+        /**
+         * @type string, uuid
+        */
+        id: string;
+        /**
+         * @type string
+        */
+        status: HoldsStatusEnum;
+        /**
+         * @type string, date-time
+        */
+        expiresAt: string;
+        /**
+         * @type string
+        */
+        amount: string;
+        /**
+         * @type boolean
+        */
+        canWithdraw: boolean;
+        /**
+         * @type string | undefined, uri
+        */
+        paymentUrl?: string;
+        /**
+         * @type array | undefined
+        */
+        members?: {
+            /**
+             * @type string
+            */
+            name: string;
+            /**
+             * @type string, email
+            */
+            email: string;
+        }[];
+    }[];
+    /**
+     * @type array | undefined
+    */
+    history?: {
+        /**
+         * @type string, uuid
+        */
+        id: string;
+        /**
+         * @type string, email
+        */
+        email: string;
+        /**
+         * @type string
+        */
+        status: HistoryStatusEnum;
+    }[];
+    /**
      * @description Действующие записи группы заказчика либо собственная запись участника, в том числе оплаченная.
      * @type array
     */
@@ -50,6 +124,10 @@ export type GetAccountEvent200 = (AccountEvent & {
          * @type string, email
         */
         email: string;
+        /**
+         * @type boolean | undefined
+        */
+        canCancel?: boolean;
     }[];
 });
 

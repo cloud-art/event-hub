@@ -14,6 +14,13 @@ export type CreateAccount202 = any;
 */
 export type CreateAccount400 = any;
 
+export const createAccountMutationRequestLangEnum = {
+    "ru": "ru",
+    "en": "en"
+} as const;
+
+export type CreateAccountMutationRequestLangEnum = (typeof createAccountMutationRequestLangEnum)[keyof typeof createAccountMutationRequestLangEnum];
+
 export type CreateAccountMutationRequest = {
     /**
      * @type string, email
@@ -24,6 +31,15 @@ export type CreateAccountMutationRequest = {
      * @type string, password
     */
     password: string;
+    /**
+     * @type string | undefined
+    */
+    lang?: CreateAccountMutationRequestLangEnum;
+    /**
+     * @description Безопасный локальный путь после подтверждения.
+     * @type string | undefined
+    */
+    returnTo?: string;
 };
 
 export type CreateAccountMutationResponse = CreateAccount202;

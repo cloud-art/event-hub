@@ -17,7 +17,7 @@ if (($argv[1] ?? '') === 'confirm') {
     exit(match ($response->getStatusCode()) {204 => 0, 400 => 1, default => 2});
 }
 if (($argv[1] ?? '') === 'send') {
-    assert((new VerificationDelivery($db, 'smtp://'.$argv[2], 'https://api.example.invalid'))->deliverNext());
+    assert((new VerificationDelivery($db, 'smtp://'.$argv[2], 'https://web.example.invalid'))->deliverNext());
     exit;
 }
 
@@ -27,6 +27,9 @@ try {
     $db->exec("SET search_path TO $schema");
     putenv("PGOPTIONS=-c search_path=$schema");
     $db->exec(file_get_contents(__DIR__.'/../migrations/007_accounts.sql'));
+    $db->exec(file_get_contents(__DIR__.'/../migrations/008_sessions.sql'));
+    $db->exec(file_get_contents(__DIR__.'/../migrations/027_account_recovery.sql'));
+    $db->exec(file_get_contents(__DIR__.'/../migrations/028_verification_context.sql'));
     $body = ['email' => ' User+alias@EXAMPLE.INVALID ', 'password' => 'первый пароль'];
     assert($post('', $body)->getStatusCode() === 202);
     $body['password'] = 'другой пароль';
@@ -38,6 +41,7 @@ try {
     $old = $row[0]['pending_token'];
     $db->exec("UPDATE accounts SET expires_at=now()");
     assert($post('/confirm-email', ['token' => $old])->getStatusCode() === 400);
+    $body+=['lang'=>'en','returnTo'=>'/events/print-studio#program'];
     assert($post('', $body)->getStatusCode() === 202);
     $server = stream_socket_server('tcp://127.0.0.1:0');
     $worker = $child('send', stream_socket_get_name($server, false));
@@ -59,7 +63,7 @@ try {
     fclose($server);
     assert(proc_close($worker) === 0);
     $text = base64_decode(explode("\r\n\r\n", $message, 2)[1], true);
-    assert(preg_match('~https://api\.example\.invalid/confirm-email#([0-9a-f]{64})~', $text, $match) === 1);
+    assert(preg_match('~https://web\.example\.invalid/confirm-email\?lang=en&returnTo=%2Fevents%2Fprint-studio%23program#([0-9a-f]{64})~', $text, $match) === 1);
     assert($match[1] !== $old && $db->query('SELECT pending_token FROM accounts')->fetchColumn() === null);
     assert($kernel->handle(Request::create('/confirm-email'))->getStatusCode() === 200);
 
@@ -81,10 +85,25 @@ try {
     assert($waiting == 2 && $results === [0, 1]);
     assert($post('/confirm-email', ['token' => $match[1]])->getStatusCode() === 400);
     assert($db->query('SELECT count(*) FROM accounts WHERE verified_at IS NOT NULL AND token_hash IS NULL')->fetchColumn() == 1);
+    putenv('ACCOUNT_RECOVERY_WEB_ORIGIN=https://web.example.invalid');
+    foreach (['nobody@example.invalid','User+alias@EXAMPLE.INVALID'] as $email) {
+        assert($post('/recovery/request',['email'=>$email,'lang'=>'en','returnTo'=>'//other.invalid'])->getStatusCode()===202);
+    }
+    $jobs=$db->query('SELECT pending_token,return_path FROM account_recovery')->fetchAll(PDO::FETCH_ASSOC);
+    assert(count($jobs)===1 && $jobs[0]['return_path']==='/');
+    $reset=['token'=>$jobs[0]['pending_token'],'password'=>'новый пароль'];
+    assert($post('/confirm-email',$reset)->getStatusCode()===400);
+    assert($post('/recovery/reset',$reset)->getStatusCode()===204);
+    assert($post('/recovery/reset',$reset)->getStatusCode()===400);
+    foreach (['первый пароль'=>401,'новый пароль'=>200] as $password=>$status) {
+        $login=$kernel->handle(Request::create('/api/v1/sessions/token','POST',server:['CONTENT_TYPE'=>'application/json'],
+            content:json_encode(['email'=>'User+alias@example.invalid','password'=>$password])));
+        assert($login->getStatusCode()===$status);
+    }
     if (($argv[1] ?? '') === 'doubles') {
         $recipient = "$schema@example.invalid";
         assert($post('', ['email' => $recipient, 'password' => 'тестовый пароль'])->getStatusCode() === 202);
-        $attempt = fn ($smtp) => (new VerificationDelivery($db, $smtp, 'https://api.example.invalid'))->deliverNext();
+        $attempt = fn ($smtp) => (new VerificationDelivery($db, $smtp, 'https://web.example.invalid'))->deliverNext();
         assert($attempt('smtp://127.0.0.1:1'));
         assert($db->query('SELECT count(*) FROM accounts WHERE pending_token IS NOT NULL AND available_at > now()')->fetchColumn() == 1);
         $db->exec('UPDATE accounts SET available_at=now() WHERE pending_token IS NOT NULL');
@@ -99,7 +118,7 @@ try {
         assert(count($messages) === 1);
         $message = $get("$mailpit/message/".$messages[0]['ID']);
         assert(array_column($message['To'], 'Address') === [$recipient] && $message['Subject'] === 'Подтвердите email');
-        assert(preg_match('~https://api\.example\.invalid/confirm-email#([0-9a-f]{64})~', $message['Text'], $match) === 1);
+        assert(preg_match('~https://web\.example\.invalid/confirm-email#([0-9a-f]{64})~', $message['Text'], $match) === 1);
         assert($post('/confirm-email', ['token' => $match[1]])->getStatusCode() === 204);
         echo "Mailpit: после отказа SMTP получено письмо с действительной ссылкой.\n";
     }

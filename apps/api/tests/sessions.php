@@ -17,7 +17,7 @@ try {
         return $kernel->handle(Request::create('/api/v1/'.$path, $method, cookies: $cookies,
             server: $headers + ['CONTENT_TYPE' => 'application/json', 'HTTPS' => 'on'], content: json_encode($body)));
     };
-    foreach (['007_accounts','008_sessions'] as $migration) $db->exec(file_get_contents(__DIR__."/../migrations/$migration.sql"));
+    foreach (['007_accounts','008_sessions','028_verification_context'] as $migration) $db->exec(file_get_contents(__DIR__."/../migrations/$migration.sql"));
     $credentials = ['email' => ' User@EXAMPLE.INVALID ', 'password' => 'тестовый пароль'];
     assert($call('accounts', body: $credentials)->getStatusCode() === 202);
     assert($call('sessions/token', body: $credentials)->getStatusCode() === 401);

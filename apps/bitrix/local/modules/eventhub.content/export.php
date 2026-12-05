@@ -46,7 +46,7 @@ try {
         $props = CIBlockElement::GetProperty($blocks['events'], $row['ID'], ['sort' => 'asc', 'value_id' => 'asc']);
         while ($prop = $props->Fetch()) {
             if ($prop['VALUE'] !== null && $prop['VALUE'] !== '') {
-                $values[$prop['CODE']][] = $prop['VALUE'];
+                $values[$prop['CODE']][] = $prop['CODE'] === 'CATALOG_POSTER' ? $prop['VALUE_XML_ID'] : $prop['VALUE'];
                 if ($prop['CODE'] === 'PROGRAM') {
                     $text = trim((string) ($prop['DESCRIPTION'] ?? ''));
                     $programEn[] = $text === '' ? null : $text;
@@ -86,6 +86,7 @@ try {
             'program' => $values['PROGRAM'] ?? [],
             'hallCapacity' => $capacity === null ? null : (int) $capacity,
             'price' => isset($values['PRICE']) ? (string) $values['PRICE'][0] : null,
+            'catalogPoster' => $values['CATALOG_POSTER'][0] ?? null,
             'registrationOpensAt' => $opens,
             'streamUrl' => $values['STREAM_URL'][0] ?? null,
             'format' => match ($values['EVENT_FORMAT'][0] ?? null) {

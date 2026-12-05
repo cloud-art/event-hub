@@ -41,6 +41,8 @@ final class EventProjection
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/024_registration_refunds.sql'));
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/025_organizer.sql'));
         $this->db->exec(file_get_contents(__DIR__.'/../../migrations/026_participant_export_search.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/027_account_recovery.sql'));
+        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/028_verification_context.sql'));
     }
 
     public function import(array $events, ?string $checkedAt = null): void
@@ -86,6 +88,7 @@ final class EventProjection
     {
         $en = $event['translations']['en'] ?? [];
         unset($event['translations']);
+        if (getenv('CONTENT_SOURCE')==='bitrix') $event['catalogPoster'] ??= null;
         if ($lang !== 'en') return $event;
 
         $event['filterValues'] = array_intersect_key($event, ['city'=>true, 'theme'=>true]);

@@ -21,7 +21,11 @@ final class RegistrationController
             if ($request->isMethodSafe()) {
                 if (getenv('CONTENT_SOURCE') !== 'bitrix') return new JsonResponse(['available' => false], 403);
                 $terms = $db->prepare("SELECT content->>'format' AS format,
-                    (content->>'price')::numeric > 0 AS paid,
+                    (content->>'price')::numeric > 0 AS paid, CASE WHEN published THEN CASE
+                        WHEN (content->>'registrationOpensAt')::timestamptz > statement_timestamp() THEN 'not_open_yet'
+                        WHEN (content->>'startsAt')::timestamptz <= statement_timestamp() + CASE
+                            WHEN (content->>'price')::numeric > 0 THEN interval '15 minutes' ELSE interval '0' END THEN 'closed'
+                        END END AS reason,
                     trunc((content->>'price')::numeric, 2)::text AS price,
                     paid_hold_open(published, content, statement_timestamp())
                         AND (content->>'price')::numeric = trunc((content->>'price')::numeric, 2)
@@ -35,6 +39,8 @@ final class RegistrationController
                 $format = ($event[$isPaid ? 'paid_open' : 'free_open'] ?? false) ? $event['format'] : null;
                 $available = in_array($format, ['onsite','online','hybrid'], true);
                 return new JsonResponse(['available' => $available, 'format' => $format ?: null]
+                    + ($available ? ['bookerEmail'=>$account['email']] : [])
+                    + (!$available && isset($event['reason']) ? ['reason'=>$event['reason']] : [])
                     + ($isPaid && $available ? ['kind'=>'paid', 'price'=>$event['price']] : []));
             }
             $allowed = getenv('CONTENT_SOURCE') === 'bitrix' && $flags->allowed($booker, $account['email'], $paid);
@@ -90,7 +96,8 @@ final class RegistrationController
                 }
                 $client = new Client(['base_uri'=>$gateway, 'auth'=>[getenv('GATEWAY_SHOP_ID') ?: 'eventhub-shop', $secret]]);
                 $hold = (new PaidHold($db))->reserve($id, $booker, $key, $rows);
-                $url = (new GroupPayment($db, $client))->checkout($id, $hold, $web.'/me/events/'.rawurlencode($id), $origin);
+                $lang = $request->headers->get('Accept-Language') === 'en' ? '?lang=en' : '';
+                $url = (new GroupPayment($db, $client))->checkout($id, $hold, $web.'/me/events/'.rawurlencode($id).$lang, $origin);
                 return $url === null ? new JsonResponse(['groupId'=>$hold, 'status'=>'checking'], 202, $headers)
                     : new JsonResponse(['groupId'=>$hold, 'status'=>'awaiting_payment', 'confirmationUrl'=>$url], 200, $headers);
             }

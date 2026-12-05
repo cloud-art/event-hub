@@ -4,6 +4,7 @@ services:
   web:
     ports: !reset []
   browser:
+    networks: [browser,doubles]
     entrypoint: [node, /tests/shared-api.cjs]
     volumes:
       - ./apps/web/tests/shared-api.cjs:/tests/shared-api.cjs:ro
@@ -12,3 +13,6 @@ services:
   db:
     volumes: !override []
     tmpfs: [/var/lib/postgresql/data]
+  account-mail:
+    environment:
+      SMTP_URL: smtp://mailpit:1025

@@ -83,7 +83,7 @@ services:
     <<: *app
     environment: &mail
       <<: *env
-      ACCOUNT_API_ORIGIN: ${ACCOUNT_API_ORIGIN:?}
+      ACCOUNT_WEB_ORIGIN: ${ACCOUNT_WEB_ORIGIN:?}
       SMTP_URL: ${SMTP_URL:?}
       MAIL_FROM: ${MAIL_FROM:?}
     command: ["php", "bin/account-mail.php"]

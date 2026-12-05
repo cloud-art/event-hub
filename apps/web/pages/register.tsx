@@ -1,4 +1,4 @@
-import Head from "next/head";
+import { AccountEntry } from "@/features/login/ui/account-entry";
 import type { InferGetServerSidePropsType } from "next";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { loginProps } from "@/features/login/server";
 
 export const getServerSideProps = loginProps;
 
-export default function Register({ apiOrigin, returnPath, lang }: InferGetServerSidePropsType<typeof loginProps>) {
+export default function Register({ apiOrigin, returnPath, lang, event }: InferGetServerSidePropsType<typeof loginProps>) {
   const en = lang === "en";
   const [state, setState] = useState<"idle" | "pending" | "accepted" | "error">("idle");
   const title = en ? "Create an account" : "Создать аккаунт";
@@ -19,17 +19,13 @@ export default function Register({ apiOrigin, returnPath, lang }: InferGetServer
     try {
       const response = await fetch("/api/accounts", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: values.get("email"), password: values.get("password") }),
+        body: JSON.stringify({ email: values.get("email"), password: values.get("password"), lang, returnTo: returnPath }),
         redirect: "error", signal: AbortSignal.timeout(10000),
       });
       setState(response.status === 202 ? "accepted" : "error");
     } catch { setState("error"); }
   }
-  return <main>
-    <Head><title>{title} | EventHub</title></Head>
-    <div className="mx-auto max-w-sm">
-      <a href={returnPath} className="inline-flex min-h-11 items-center underline">{en ? "Back" : "Назад"}</a>
-      <h1>{title}</h1>
+  return <AccountEntry event={event} lang={lang} returnPath={returnPath} title={title}>
       {!apiOrigin ? <p role="alert">{en ? "Registration is temporarily unavailable." : "Регистрация временно недоступна."}</p>
         : state === "accepted" ? <p role="status">{en ? "Check your email to confirm your address." : "Проверьте почту для подтверждения адреса."}</p>
         : <form className="grid gap-5" method="post" onSubmit={submit}>
@@ -43,6 +39,5 @@ export default function Register({ apiOrigin, returnPath, lang }: InferGetServer
       <a className="inline-flex min-h-11 items-center underline" href={`/login?${new URLSearchParams({ lang, returnTo: returnPath })}`}>
         {en ? "Sign in" : "Войти"}
       </a>
-    </div>
-  </main>;
+  </AccountEntry>;
 }

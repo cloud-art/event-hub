@@ -71,7 +71,7 @@ function prepare(PDO $db, string $kind, string $prefix): int
         foreach (($status === 200 ? json_decode($body, true)['messages'] ?? [] : []) as $message) {
             if (!in_array($account['email'], array_column($message['To'] ?? [], 'Address'), true)) continue;
             [$code, $detail] = request(MAILPIT.'/api/v1/message/'.rawurlencode($message['ID']));
-            if ($code !== 200 || !preg_match('~'.preg_quote(PUBLIC_API, '~').'/confirm-email#([0-9a-f]{64})\b~',
+            if ($code !== 200 || !preg_match('~'.preg_quote(SITE, '~').'/confirm-email#([0-9a-f]{64})\b~',
                 json_decode($detail, true)['Text'] ?? '', $match)) continue;
             if ($owns() && request(API.'/api/v1/accounts/confirm-email', ['token' => $match[1]])[0] === 204
                 && request($login, $account)[0] === 204) {

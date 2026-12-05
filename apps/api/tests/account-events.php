@@ -64,7 +64,8 @@ try {
     $cookie = $call('sessions/browser', 'POST', $origin, body: $account)->headers->getCookies()[0];
     $jar = [$cookie->getName() => $cookie->getValue()];
     $stranger = $bearer($create('colleague@example.invalid'));
-    assert($read($list, $stranger) === ['events' => []]);
+    assert($read($list, $stranger) === ['events' => [],'historyEvents'=>[]]);
+    assert($read('me/navigation',$owner)['identity']===['email'=>'owner@example.invalid']);
     assert($read($detail, $stranger, 404) === $read("$list/missing", $stranger, 404));
     $read($list, [], 401);
     $read($detail, [], 403, $jar);
@@ -76,9 +77,11 @@ try {
         $summary = $read($list, $origin, jar: $jar)['events'];
         assert(count($summary) === 1 && $summary[0]['id'] === 'lesson' && !isset($summary[0]['streamUrl']));
         $personal = $read($detail, $origin, jar: $jar);
+        assert($summary[0]['invitationSource']==='owner@example.invalid');
         assert($personal['streamUrl'] === $batch['lesson']['streamUrl'] && $personal['isParticipant'] && !$personal['isBooker']);
         $expected = ['id','title','startsAt','timezone','city','format','venue','description','program','speakers',
-            'isBooker','isParticipant','streamUrl','registrations'];
+            'isBooker','isParticipant','streamUrl','registrations','history','cancellableOwnSeatId'];
+        if (array_key_exists('theme',$batch['lesson'])) $expected[]='theme';
         assert(!array_diff_key($personal, array_flip($expected)) && count($personal) === count($expected));
         $booked = $read($detail, $owner);
         assert(!isset($booked['streamUrl']) && !$booked['isParticipant'] && $booked['isBooker']);
@@ -88,6 +91,7 @@ try {
     $register->register('lesson', $ownerId, 'self', [['name' => 'Заказчик', 'email' => 'owner@example.invalid', 'mode' => 'online']]);
     $both = $read($list, $owner)['events'];
     assert(count($both) === 1 && $both[0]['isParticipant'] && $both[0]['isBooker']);
+    assert(!isset($both[0]['invitationSource']));
     $batch['lesson']['published'] = false;
     $projection->import($batch);
     $ids = array_column($read($detail, $owner)['registrations'], 'id', 'email');
@@ -102,7 +106,10 @@ try {
     assert($cancel($ids['another@example.invalid'], $origin, $edge, $jar) === 404);
     assert($cancel($id, $origin, $edge + 0.000001, $jar) === 409);
     assert($cancel($id, $origin, $edge, $jar) === 204);
-    $read($detail, $origin, 404, $jar);
+    $past=$read($detail,$origin,jar:$jar);
+    assert($past['history']===[['id'=>$id,'email'=>'Colleague@EXAMPLE.INVALID','status'=>'canceled']]);
+    assert(!isset($past['streamUrl'],$past['cancellableOwnSeatId']) && !$past['registrations']);
+    assert(array_column($read($list,$origin,jar:$jar)['historyEvents'],'id')===['lesson']);
     assert($cancel($ids['another@example.invalid'], $owner, $edge) === 204);
     assert(count($read($detail, $owner)['registrations']) === 1);
     assert((int) $db->query('SELECT count(*) FROM seat_allocations')->fetchColumn() === 1);
@@ -128,6 +135,10 @@ try {
     $holds = new \App\Registration\PaidHold($db);
     $participants = array_map(fn ($n) => ['name'=>'Коллега','email'=>"hold$n@example.invalid",'mode'=>'online'],[1,2]);
     $unused = $holds->reserve('paid',$ownerId,'withdraw',$participants);
+    $ownHold=$read("$list/paid",$owner)['holds'][0];
+    assert($ownHold['amount']==='5.00' && $ownHold['id']===$unused && $ownHold['canWithdraw']);
+    assert(array_column($ownHold['members'],'email')===array_column($participants,'email'));
+    $read("$list/paid",$stranger,404);
     $withdraw = fn ($hold,$auth,$at=null) => $call("$list/paid/holds/$hold",'DELETE',
         $auth+['REQUEST_TIME_FLOAT'=>$at ?? microtime(true)])->getStatusCode();
     assert($withdraw($unused,[]) === 401 && $withdraw($unused,$stranger) === 404);
@@ -233,7 +244,8 @@ try {
     $left->execute([$group]);
     assert($left->fetchColumn() === 2);
     assert($drop($own,$origin,$edge,$jar) === 204 && $drop($own,$origin,$edge+1,$jar) === 204);
-    $read($path,$origin,404,$jar);
+    $cancelled=$read($path,$origin,jar:$jar);
+    assert(array_column($cancelled['history'],'id')===[$own] && !$cancelled['registrations'] && !isset($cancelled['streamUrl']));
     $left->execute([$group]);
     assert($left->fetchColumn() === 1 && array_column($read($path,$owner)['registrations'],'id') === [$other]);
     $groupEvent['startsAt'] = '2100-01-04T12:00:00+03:00';
@@ -298,7 +310,7 @@ try {
     assert(count($created) === 1 && $created[0]['email'] === $staffCreds['email']);
     assert($cancel($created[0]['id'],$stranger,$edge) === 404);
     assert($cancel($created[0]['id'],$staffToken,$edge) === 204);
-    $read($detail,$origin,404,$staffJar);
+    assert(array_column($read($detail,$origin,jar:$staffJar)['history'],'id')===[$created[0]['id']]);
     // Существующая сессия не даёт доступ без актуального подтверждения адреса.
     $db->exec("UPDATE accounts SET verified_at=NULL WHERE email='Colleague@example.invalid'");
     $read($detail, $origin, 401, $jar);

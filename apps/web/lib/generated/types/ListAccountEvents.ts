@@ -14,6 +14,10 @@ export type ListAccountEvents200 = {
      * @type array
     */
     events: AccountEvent[];
+    /**
+     * @type array | undefined
+    */
+    historyEvents?: AccountEvent[];
 };
 
 /**

@@ -36,6 +36,9 @@ foreach (['venues' => 'Площадки', 'speakers' => 'Спикеры', 'event
 
 $properties = ['events' => [
     'ORGANIZER_ID' => ['Организатор: ID аккаунта EventHub'],
+    'CATALOG_POSTER' => ['Афиша в каталоге', 'PROPERTY_TYPE' => 'L', 'VALUES' => [
+        ['XML_ID'=>'press','VALUE'=>'Печать'], ['XML_ID'=>'plan','VALUE'=>'План'],
+    ]],
     'CITY' => ['Город'], 'THEME' => ['Тема'], 'STARTS_AT' => ['Начало с часовым смещением'],
     'HALL_CAPACITY' => ['Вместимость зала', 'PROPERTY_TYPE' => 'N'],
     'EVENT_FORMAT' => ['Формат: очный, онлайн или гибридный'],

@@ -24,7 +24,7 @@ try {
     $withoutTheme = $card;
     unset($withoutTheme['theme']);
     $projection->import([
-        ['id'=>'b'] + $card, ['id'=>'a'] + $card, ['id'=>'c','timezone'=>'UTC'] + $card,
+        ['id'=>'b','catalogPoster'=>'press'] + $card, ['id'=>'a'] + $card, ['id'=>'c','timezone'=>'UTC'] + $card,
         ['id'=>'d','title'=>'Лекция','city'=>'Казань','format'=>'online','hallCapacity'=>null] + $withoutTheme,
         ['id'=>'e','startsAt'=>'2100-06-01T10:00:00+00:00','theme'=>'Кино'] + $card,
         ['id'=>'draft','published'=>false] + $card, ['id'=>'past','startsAt'=>'2000-01-01T10:00:00+00:00'] + $card,
@@ -41,6 +41,8 @@ try {
     };
     $ids = static fn (array $params) => array_column($read($params), 'id');
     assert($ids([]) === ['a','b','c','d','e']);
+    $byId=array_column($read([]),null,'id');
+    assert($byId['a']['theme']===$byId['b']['theme'] && $byId['a']['catalogPoster']===null && $byId['b']['catalogPoster']==='press');
     assert($ids(['sort'=>'start']) === $ids([]));
     assert($ids(['q'=>'лекция']) === ['d']);
     assert($ids(['city'=>'Казань']) === ['d']);

@@ -21,4 +21,34 @@ export type OrganizerEvent = {
      * @type boolean
     */
     canCancel: boolean;
+    /**
+     * @type object | undefined
+    */
+    summary?: {
+        /**
+         * @type string, date-time
+        */
+        startsAt: string;
+        /**
+         * @type string
+        */
+        timezone: string;
+        /**
+         * @type string
+        */
+        city: string;
+        /**
+         * @type string
+        */
+        venue: string;
+        /**
+         * @type string | undefined
+        */
+        theme?: string;
+        /**
+         * @minLength 0
+         * @type integer
+        */
+        occupied: number;
+    };
 };

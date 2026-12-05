@@ -42,6 +42,11 @@ account_confirm:
     path: /api/v1/accounts/confirm-email
     controller: App\Account\AccountController::confirm
     methods: [POST]
+account_recovery:
+    path: /api/v1/accounts/recovery/{operation}
+    controller: App\Account\AccountController::recovery
+    requirements: {operation: 'request|reset'}
+    methods: [POST, OPTIONS]
 cancel_registration:
     path: /api/v1/me/events/{id}/registrations/{registration}
     controller: App\Registration\RegistrationCancellationController::cancel

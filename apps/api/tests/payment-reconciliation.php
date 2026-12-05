@@ -81,9 +81,15 @@ try {
     $payment = $payments->create($id,$refundHold);
     $db->prepare("UPDATE paid_hold_requests SET withdrawal_requested_at=now(),
         withdrawal_event_start=now()+interval '20 minutes' WHERE hold_id=?")->execute([$refundHold]);
+    // У шлюза миллисекунды, у PostgreSQL микросекунды: оплата здесь должна быть строго позже отказа.
+    usleep(10000);
     $gateway->post("/v1/test/payments/$payment/succeed");
     $due();
-    assert($worker->processNext() && $remaining() === 1);
+    $processed=$worker->processNext();
+    $outcome=$db->prepare('SELECT reconcile_outcome FROM paid_payment_attempts WHERE hold_id=?');
+    $outcome->execute([$refundHold]);
+    $result=$outcome->fetchColumn();
+    assert($processed && $result==='refund_after_withdrawal' && $remaining() === 1,"Сверка отказа: результат=$result, остаток=".$remaining());
     $refunds = new \App\Registration\PaymentRefunds($db,$gateway);
     assert($refunds->processNext() && !$refunds->processNext());
     $refunded = $db->prepare('SELECT refund_id FROM payment_refunds WHERE payment_id=?');

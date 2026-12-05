@@ -6,13 +6,26 @@
 import type { ErrorBody } from "./ErrorBody.ts";
 
 /**
- * @description Доступ текущего аккаунта к кабинету организатора
+ * @description Навигация текущего аккаунта
 */
 export type GetSessionNavigation200 = {
     /**
      * @type boolean
     */
     organizer: boolean;
+    /**
+     * @type object | undefined
+    */
+    identity?: {
+        /**
+         * @type string, email
+        */
+        email: string;
+        /**
+         * @type string | undefined
+        */
+        name?: string;
+    };
 };
 
 /**

@@ -40,18 +40,22 @@ async function run(browser) {
     const facts = x => console.log(JSON.stringify(x));
     const content = await json('http://api:8080/api/v1'+event);
     assert.equal(Number(content.price), 125);
+    assert.equal(content.catalogPoster, 'press');
+    assert.equal((await json('http://api:8080/api/v1/events/city-archive')).catalogPoster, null);
     assert.ok(Date.parse(content.startsAt) > Date.now()+86400000);
     assert.equal(await remaining(), 2);
     assert.deepEqual(Object.keys((await state()).payments), []);
     assert.deepEqual(await mail(), []);
     facts({card, startsAt:content.startsAt, price:content.price, remaining:2});
     await page.goto(card);
-    await page.getByRole('link',{name:'Войти',exact:true}).click();
+    await page.locator('main').getByRole('link',{name:'Войти',exact:true}).click();
     await page.getByLabel('Email').fill(account.email);
     await page.getByLabel('Пароль').fill(account.password);
     await page.getByRole('button',{name:'Войти',exact:true}).click();
     await page.waitForURL(card);
+    await page.getByRole('button',{name:'Записаться',exact:true}).click();
     await page.getByRole('heading',{name:'Платная запись'}).waitFor();
+    await page.getByLabel('Я участвую').uncheck();
     await page.getByRole('button',{name:'Добавить участника'}).click();
     for (const [i,email] of emails.entries()) {
         const row = page.getByRole('group',{name:`Участник ${i+1}`,exact:true});
@@ -61,9 +65,24 @@ async function run(browser) {
     await page.getByText(/Итого:\s*250,00/).waitFor();
     const [post] = await Promise.all([
         page.waitForResponse(r => r.url().endsWith('/paid-checkout') && r.request().method()==='POST'),
-        page.getByRole('button',{name:'Перейти к оплате'}).click(),
+        page.getByRole('button',{name:'Забронировать группу'}).click(),
     ]);
     assert.equal(post.status(),200);
+    const originalUrl=await page.getByRole('link',{name:'Перейти к оплате'}).getAttribute('href');
+    await page.goto(detail);
+    await page.getByRole('link',{name:'Перейти к оплате'}).waitFor();
+    await page.reload();
+    for (const email of emails) await page.getByRole('listitem').filter({hasText:email}).waitFor();
+    await page.context().clearCookies();
+    await page.goto(web+'/login?returnTo='+encodeURIComponent('/me'+event));
+    await page.getByLabel('Email').fill(account.email);
+    await page.getByLabel('Пароль').fill(account.password);
+    await page.getByRole('button',{name:'Войти',exact:true}).click();
+    await page.waitForURL(detail);
+    const resume=page.getByRole('link',{name:'Перейти к оплате'});
+    assert.equal(await resume.getAttribute('href'),originalUrl);
+    assert.equal(Object.keys((await state()).payments).length,1);
+    await resume.click();
     await page.waitForURL(pay+'/pay/*');
     const confirmationUrl = page.url();
     const paymentId = new URL(confirmationUrl).pathname.split('/').pop();
@@ -87,7 +106,7 @@ async function run(browser) {
     await row.getByRole('button',{name:'Отменить запись'}).click();
     const [del] = await Promise.all([
         page.waitForResponse(r => r.request().method()==='DELETE'),
-        row.getByRole('button',{name:'Подтвердить отмену'}).click(),
+        page.getByRole('dialog').getByRole('button',{name:'Подтвердить отмену'}).click(),
     ]);
     assert.equal(del.status(),204);
     assert.equal(await page.evaluate(async url => (await fetch(url,{method:'DELETE',credentials:'include'})).status,del.url()),204);
@@ -112,6 +131,30 @@ async function run(browser) {
     facts({groupId,paymentId,refundId:refunds[0].id,paid:250,refunded:125,remaining:1,
         registration:result.registrations[0],letters,checkoutReplay:replay.code,cancellationReplay:204,
         deliveries:gateway.deliveries.map(({event_id,event,copy,status})=>({event_id,event,copy,status}))});
+    const guest = await browser.newPage();
+    await guest.goto(web+'/register?lang=en&returnTo='+encodeURIComponent('/me/events?lang=en'));
+    await guest.getByLabel('Email').fill(emails[1]);
+    await guest.getByLabel('Password').fill(account.password);
+    await guest.getByRole('button',{name:'Create an account'}).click();
+    await guest.getByText('Check your email to confirm your address.').waitFor();
+    const mailApi='http://mailpit:8025/api/v1';
+    const letter=await until(async ()=>(await json(mailApi+'/messages')).messages.find(m=>
+        m.Subject==='Verify your email' && m.To[0].Address===emails[1]),m=>assert.ok(m));
+    const link=new URL((await json(mailApi+'/message/'+letter.ID)).Text.trim().split(/\s+/).pop());
+    assert.equal(link.origin,web);
+    assert.equal(link.pathname,'/confirm-email');
+    assert.equal(link.searchParams.get('returnTo'),'/me/events?lang=en');
+    await guest.goto(link.href);
+    await guest.getByRole('button',{name:'Verify email'}).click();
+    await guest.getByText('Email verified.').waitFor();
+    await guest.locator('main').getByRole('link',{name:'Sign in',exact:true}).last().click();
+    await guest.getByLabel('Email').fill(emails[1]);
+    await guest.getByLabel('Password').fill(account.password);
+    await guest.getByRole('button',{name:'Sign in',exact:true}).click();
+    await guest.waitForURL(web+'/me/events?lang=en');
+    await guest.locator('main').getByText(account.email,{exact:false}).waitFor();
+    assert.equal(await guest.getByText(emails[0],{exact:false}).count(),0);
+    console.log('Приглашённый подтвердил email из письма Next.js и увидел адрес заказчика после входа.');
 }
 (async () => {
     const browser = await chromium.launch({executablePath:'/usr/bin/chromium'});

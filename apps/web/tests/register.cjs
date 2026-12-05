@@ -24,7 +24,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     let attempts = 0;
     await page.route("**/api/accounts", async route => {
       attempts++;
-      assert.deepEqual(route.request().postDataJSON(), { email, password });
+      assert.deepEqual(route.request().postDataJSON(), { email, password, lang: "en", returnTo: "/?lang=en" });
       assert.ok(await main.getByRole("button").isDisabled());
       if (attempts === 1) await route.abort();
       else await route.fulfill({ status: 202, body: "" });
@@ -63,17 +63,20 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     assert.ok(message, "Не получено письмо подтверждения");
     const { Text } = await fetch(`${mail}/api/v1/message/${message.ID}`).then(r => r.json());
     const verify = await page.context().newPage();
-    const link = Text.match(/https?:\/\/\S+\/confirm-email#[a-f0-9]{64}/)[0];
+    const link = Text.match(/https?:\/\/\S+\/confirm-email\?\S+#[a-f0-9]{64}/)[0];
+    assert.equal(new URL(link).origin, new URL(web).origin);
+    assert.equal(new URL(link).searchParams.get("returnTo"), card.slice(web.length));
     await verify.goto(link);
+    await verify.getByRole("button", {name: "Подтвердить email"}).click();
     await verify.getByText("Email подтверждён.", {exact:true}).waitFor();
     assert.equal(new URL(verify.url()).hash, "");
-    assert.equal(await verify.getByRole("button").count(), 0);
-    await verify.route("**/api/v1/accounts/confirm-email", route => route.abort(), {times: 1});
+    await verify.route("**/api/accounts/confirm-email", route => route.abort(), {times: 1});
     await verify.goto("about:blank");
     await verify.goto(link);
-    await verify.getByRole("button", {name: "Попробовать ещё раз"}).click();
-    await verify.getByText("Ссылка недействительна.", {exact:true}).waitFor();
-    assert.equal(await verify.getByRole("button").count(), 0);
+    await verify.getByRole("button", {name: "Подтвердить email"}).click();
+    await verify.getByText("Не удалось подтвердить email. Попробуйте ещё раз.").waitFor();
+    await verify.getByRole("button", {name: "Подтвердить email"}).click();
+    await verify.getByText("Ссылка недействительна или устарела.", {exact:true}).waitFor();
     await verify.close();
     await page.goto(registerUrl);
     await fill();

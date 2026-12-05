@@ -25,7 +25,7 @@ function callApi(string $event, string $action, ?string $cookie, string $key = '
     $kernel ??= new Kernel('paid_checkout_test', false);
     $request = Request::create("/api/v1/events/$event/$action", $action === 'registration-access' ? 'GET' : 'POST',
         cookies: $cookie === null ? [] : ['__Host-eventhub' => $cookie],
-        server: ['HTTP_ORIGIN' => $origin, 'HTTPS' => 'on', 'CONTENT_TYPE' => $type, 'HTTP_IDEMPOTENCY_KEY' => $key],
+        server: ['HTTP_ORIGIN' => $origin, 'HTTPS' => 'on', 'CONTENT_TYPE' => $type, 'HTTP_IDEMPOTENCY_KEY' => $key,'HTTP_ACCEPT_LANGUAGE'=>'en'],
         content: $raw ?? json_encode(['participants' => $rows] + $extra, JSON_THROW_ON_ERROR));
     $response = $kernel->handle($request);
     return [$response->getStatusCode(), json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR),
@@ -114,13 +114,14 @@ try {
     assert(array_slice($access('race'), 0, 2) === [403, ['available' => false]]);
     assert($post('race', 'disabled', $rows)[0] === 403);
     assert($state() === $initial);
-    assert($access('free')[1] === ['available' => true, 'format' => 'onsite']);
+    assert($access('free')[1] === ['available' => true, 'format' => 'onsite','bookerEmail'=>'owner@example.invalid']);
     [$code, $free] = callApi('free', 'registrations', $cookie, 'free', people(1));
     assert($code === 200 && $free === ['groupId' => $free['groupId'], 'status' => 'confirmed'] && $posts() === []);
 
     $flags(true);
     [$code, $terms] = $access('race');
-    assert($code === 200 && $terms == ['available' => true, 'format' => 'onsite', 'kind' => 'paid', 'price' => '12.34']
+    assert($access('closed')[1]['reason']==='not_open_yet' && $access('soon')[1]['reason']==='closed');
+    assert($code === 200 && $terms == ['available' => true, 'format' => 'onsite', 'kind' => 'paid', 'price' => '12.34','bookerEmail'=>'owner@example.invalid']
         && $terms['available'] === true && $terms['price'] === '12.34');
     $clearWindow();
     $before = $state();
@@ -181,7 +182,17 @@ try {
     foreach ($posts() as $line) assert(json_decode($line, true) === [$hold, $attempt[0]['request_body']]);
     $body = json_decode($attempt[0]['request_body'], true);
     assert($body['amount']['value'] === '24.68' && $body['amount']['currency'] === 'RUB'
-        && $body['return_url'] === 'https://web.invalid/me/events/race');
+        && $body['return_url'] === 'https://web.invalid/me/events/race?lang=en');
+    $snapshot=$state();
+    $kernel=new Kernel('paid_checkout_test',false);
+    for ($i=0;$i<2;$i++) {
+        $read=$kernel->handle(Request::create('/api/v1/me/events/race','GET',cookies:['__Host-eventhub'=>$cookie],
+            server:['HTTP_ORIGIN'=>'https://web.invalid']));
+        $personal=json_decode($read->getContent(),true,flags:JSON_THROW_ON_ERROR)['holds'];
+        assert(count($personal)===1 && $personal[0]['id']===$hold && $personal[0]['amount']==='24.68');
+        assert($personal[0]['status']==='awaiting_payment' && $personal[0]['paymentUrl']===$reply['confirmationUrl']);
+    }
+    assert($state()===$snapshot);
     assert($db->query("SELECT count(*) FROM seat_allocations a JOIN paid_hold_requests h
         ON a.allocation_key=h.hold_id::text AND a.expires_at=h.expires_at WHERE h.event_id='race'")->fetchColumn() === 2);
     assert($state()[0] === [1, 3, 1, 1, 1]); // Две брони мест плюс одна бесплатная запись.

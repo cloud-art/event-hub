@@ -34,8 +34,13 @@ case 'init':
     $db->exec("INSERT INTO staff_roles VALUES (1,'organizer'),(2,'organizer'),(3,'admin')");
     break;
 case 'export':
+    assert(request('/api/v1/me/navigation',4)===['organizer'=>false,'identity'=>['email'=>'staff4@example.invalid']]);
     assert(!array_key_exists('organizerId',(new EventProjection($db))->find('print-studio')));
     assert(count(request($base)['events']) === 1);
+    $summary=request($base)['events'][0]['summary'];
+    $content=(new EventProjection($db))->find('print-studio');
+    assert($summary['occupied']===0);
+    foreach (['startsAt','timezone','city','venue','theme'] as $key) assert(($summary[$key] ?? null)===($content[$key] ?? null));
     request($event.'/participants',2,'GET',403);
     request($event.'/participants',4,'GET',403);
     assert(count(request($base,3)['events']) >= 3);
@@ -83,7 +88,12 @@ case 'export':
         $result = request($event.'/participants?q='.rawurlencode($literal));
         assert(array_column($result['participants'],'email')===['End%_136@Example.invalid'] && !$result['hasMore']);
     }
-    assert(request($event.'/participants?q=absent')===['participants'=>[],'hasMore'=>false]);
+    assert(request($event.'/participants?q=absent')===['participants'=>[],'hasMore'=>false,'total'=>0]);
+    assert($first['total']===136 && $second['total']===136);
+    foreach ([0,100,200] as $offset) {
+        $page=request($event.'/participants'.$search.'&includeCancelled=1&offset='.$offset);
+        assert($page['total']===137 && $page['cancelledTotal']===1);
+    }
     request($event.'/participants?q%5B%5D=x',1,'GET',400);
     request($event.'/participants'.$search,2,'GET',403);
     request($event.'/exports'.$search,2,'POST',403);
@@ -102,6 +112,16 @@ case 'export':
     assert($service->prepareNext());
     assert(substr_count(request($event.'/exports/'.$legacy.'/file'),"\r\n")===15000);
     request($event.'/exports'.$search.'&includeCancelled=1',1,'POST',202);
+    break;
+case 'snapshot':
+    // Контент берём из реальной выгрузки; смена назначения моделируется только в изолированном тесте.
+    $snapshot=EventBatch::parse(stream_get_contents(STDIN));
+    foreach ($snapshot as &$item) {
+        $item['organizerId']=$item['id']==='print-studio' ? ($argv[2] ?: null) : null;
+        $item['assignmentVersion']=(int)$argv[3];
+    }
+    unset($item);
+    (new EventProjection($db))->import($snapshot,$db->query('SELECT clock_timestamp()')->fetchColumn());
     break;
 case 'replaced':
     $id=$db->query("SELECT id FROM participant_exports WHERE state='ready' AND search_query IS NOT NULL")->fetchColumn();

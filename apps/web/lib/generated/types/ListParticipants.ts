@@ -38,7 +38,7 @@ export type ListParticipantsQueryParams = {
 };
 
 /**
- * @description До ста участников
+ * @description До ста участников со счётчиками всей выборки до пагинации
 */
 export type ListParticipants200 = {
     /**
@@ -49,6 +49,17 @@ export type ListParticipants200 = {
      * @type boolean
     */
     hasMore: boolean;
+    /**
+     * @minLength 0
+     * @type integer | undefined
+    */
+    total?: number;
+    /**
+     * @description Только при включении отменённых
+     * @minLength 0
+     * @type integer | undefined
+    */
+    cancelledTotal?: number;
 };
 
 /**

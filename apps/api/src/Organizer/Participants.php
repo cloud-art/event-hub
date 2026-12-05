@@ -10,7 +10,11 @@ final class Participants
 
     public function events(int $account, ?string $event = null): array
     {
-        $sql = "SELECT events.id,content->>'title' AS title,
+        $sql = "SELECT events.id,content->>'title' AS title, jsonb_strip_nulls(jsonb_build_object(
+            'startsAt',content->>'startsAt','timezone',content->>'timezone','city',content->>'city',
+            'venue',content->>'venue','theme',content->>'theme','occupied',(SELECT count(*) FROM seat_allocations
+                WHERE event_id=events.id AND (expires_at IS NULL OR expires_at>statement_timestamp()
+                    OR payment_unresolved(event_id,allocation_key))))) AS summary,
             EXISTS (SELECT FROM staff_roles admin_role WHERE admin_role.account_id=? AND admin_role.role='admin') AS can_cancel,
             CASE WHEN content->>'format' IN ('hybrid','onsite')
               AND (".SeatInventory::HALL_BALANCE_SQL.") < 0 THEN true ELSE false END AS over_capacity
@@ -29,15 +33,16 @@ final class Participants
         return array_map(static fn (array $row): array => [
             'id' => $row['id'],
             'title' => $row['title'],
+            'summary' => json_decode($row['summary'],true,flags:JSON_THROW_ON_ERROR),
             'overCapacity' => $row['over_capacity'] === true || $row['over_capacity'] === 't',
             'canCancel' => $row['can_cancel'] === true || $row['can_cancel'] === 't',
         ], $query->fetchAll(\PDO::FETCH_ASSOC));
     }
 
-    public function rows(string $event, bool $cancelled, int $limit, int $offset, ?string $search): \PDOStatement
+    private function selection(string $event, bool $cancelled, ?string $search): array
     {
         $sql = "SELECT r.id,r.name,r.email,CASE WHEN r.cancelled_at IS NULL THEN 'Подтверждена' ELSE 'Отменена' END AS status,
-            to_char(r.registered_at AT TIME ZONE (e.content->>'timezone'),'DD.MM') AS date
+            r.cancelled_at,r.registered_at,to_char(r.registered_at AT TIME ZONE (e.content->>'timezone'),'DD.MM') AS date
             FROM registrations r JOIN registration_groups g ON r.group_id=g.id JOIN events e ON e.id=g.event_id
             WHERE e.id=?".($cancelled ? '' : ' AND r.cancelled_at IS NULL');
         $args = [$event];
@@ -45,6 +50,27 @@ final class Participants
             $sql .= ' AND (strpos(lower(r.name),lower(?)) > 0 OR strpos(lower(r.email),lower(?)) > 0)';
             array_push($args,$search,$search);
         }
+        return [$sql,$args];
+    }
+
+    public function page(string $event, bool $cancelled, int $offset, ?string $search): array
+    {
+        [$sql,$args] = $this->selection($event,$cancelled,$search);
+        $query = $this->db->prepare("WITH selected AS ($sql), page AS (
+            SELECT * FROM selected ORDER BY registered_at,id LIMIT 100 OFFSET ?)
+            SELECT count(*) AS total,count(cancelled_at) AS cancelled,
+                (SELECT json_agg(to_jsonb(page)-'registered_at'-'cancelled_at' ORDER BY registered_at,id) FROM page) AS rows
+            FROM selected");
+        $query->execute([...$args,$offset]);
+        $row = $query->fetch();
+        $total = (int)$row['total'];
+        return ['participants'=>json_decode($row['rows'] ?? '[]',true,flags:JSON_THROW_ON_ERROR),
+            'hasMore'=>$total-$offset>100,'total'=>$total] + ($cancelled ? ['cancelledTotal'=>(int)$row['cancelled']] : []);
+    }
+
+    public function rows(string $event, bool $cancelled, int $limit, int $offset, ?string $search): \PDOStatement
+    {
+        [$sql,$args] = $this->selection($event,$cancelled,$search);
         $query = $this->db->prepare($sql.' ORDER BY r.registered_at,r.id LIMIT ? OFFSET ?');
         $query->execute([...$args,$limit,$offset]);
         return $query;

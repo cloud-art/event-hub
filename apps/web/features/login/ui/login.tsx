@@ -1,12 +1,13 @@
-import Head from "next/head";
+import { AccountEntry } from "./account-entry";
+import type { InferGetServerSidePropsType } from "next";
+import type { loginProps } from "../server";
 import { loginBrowser } from "@/lib/generated/clients";
 import { browserConfig } from "@/lib/transport";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { PublicLang } from "../../../app/events";
 
-export function Login({ apiOrigin, returnPath, lang }: { apiOrigin: string | null; returnPath: string; lang: PublicLang }) {
+export function Login({ apiOrigin, returnPath, lang, event, recoveryEnabled }: InferGetServerSidePropsType<typeof loginProps>) {
   const en = lang === "en";
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -33,18 +34,15 @@ export function Login({ apiOrigin, returnPath, lang }: { apiOrigin: string | nul
   }
   const message = apiOrigin ? error : (en ? "Sign-in is temporarily unavailable." : "Вход временно недоступен.");
   return (
-    <main>
-      <Head><title>{en ? "Sign in | EventHub" : "Вход | EventHub"}</title></Head>
-      <div className="mx-auto max-w-sm">
-        <a href={returnPath} className="inline-flex min-h-11 items-center underline">{en ? "Back" : "Назад"}</a>
-        <h1>{en ? "Sign in" : "Вход"}</h1>
+    <AccountEntry event={event} lang={lang} returnPath={returnPath} title={en ? "Sign in" : "Вход"}>
+        {event && <p className="mb-4">{en ? "Sign in to continue registering for this event." : "Войдите, чтобы продолжить запись на встречу."}</p>}
         {apiOrigin && (
-          <form className="grid gap-5" method="post" onSubmit={submit}>
-            <label className="grid gap-2">
+          <form className="grid gap-3.5 [&_label>span]:leading-[1.45] [&_label>span]:text-muted-foreground [&_input]:px-2.5 [&_input]:text-[CanvasText]" method="post" onSubmit={submit}>
+            <label className="grid gap-1">
               <span className="text-sm font-semibold">Email</span>
               <Input type="email" name="email" autoComplete="username" required />
             </label>
-            <label className="grid gap-2">
+            <label className="grid gap-1">
               <span className="text-sm font-semibold">{en ? "Password" : "Пароль"}</span>
               <Input type="password" name="password" autoComplete="current-password" required />
             </label>
@@ -56,10 +54,12 @@ export function Login({ apiOrigin, returnPath, lang }: { apiOrigin: string | nul
             {message}
           </div>
         )}
-        <a className="inline-flex min-h-11 items-center underline" href={`/register?${new URLSearchParams({ lang, returnTo: returnPath })}`}>
+        <a className="mt-2 -ms-px inline-flex min-h-11 items-center font-semibold no-underline hover:underline" href={`/register?${new URLSearchParams({ lang, returnTo: returnPath })}`}>
           {en ? "Create an account" : "Создать аккаунт"}
         </a>
-      </div>
-    </main>
+        {apiOrigin && recoveryEnabled && <a className="ms-4 inline-flex min-h-11 items-center underline" href={`/recover?${new URLSearchParams({ lang, returnTo: returnPath })}`}>
+          {en ? "Recover access" : "Восстановить доступ"}
+        </a>}
+    </AccountEntry>
   );
 }

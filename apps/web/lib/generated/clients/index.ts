@@ -17,3 +17,5 @@ export { listPublicEvents } from "./listPublicEvents.ts";
 export { loginBrowser } from "./loginBrowser.ts";
 export { logoutBrowser } from "./logoutBrowser.ts";
 export { registrationAccess } from "./registrationAccess.ts";
+export { requestPasswordRecovery } from "./requestPasswordRecovery.ts";
+export { resetRecoveredPassword } from "./resetRecoveredPassword.ts";

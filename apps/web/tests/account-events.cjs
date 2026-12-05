@@ -27,7 +27,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
         assert.equal(response.status, 200, "Не удалось прочитать почту в Mailpit");
         return response.json();
       };
-      const prefix = new URL("/confirm-email", api).href + "#";
+      const prefix = new URL("/confirm-email", web).href + "#";
       while (!deadline.aborted) {
         const { messages } = await read(search);
         for (const message of messages) {

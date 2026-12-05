@@ -33,6 +33,9 @@ final class EventBatch
             if (isset($row->theme) && (!is_string($row->theme) || trim($row->theme) === '')) {
                 throw new \UnexpectedValueException('Некорректная тема мероприятия.');
             }
+            if (isset($row->catalogPoster) && !in_array($row->catalogPoster,['press','plan'],true)) {
+                throw new \UnexpectedValueException('Неизвестное назначение афиши.');
+            }
             if (isset($row->hallCapacity) && (!is_int($row->hallCapacity) || $row->hallCapacity < 0)) {
                 throw new \UnexpectedValueException('Некорректная вместимость зала.');
             }
@@ -58,7 +61,7 @@ final class EventBatch
             $events[$row->id] = array_intersect_key((array) $row, array_flip([
                 'organizerId', 'assignmentVersion',
                 'id', 'title', 'city', 'venue', 'description', 'startsAt', 'timezone', 'program', 'speakers', 'published', 'hallCapacity', 'format',
-                'price', 'registrationOpensAt', 'streamUrl', 'theme',
+                'price', 'registrationOpensAt', 'streamUrl', 'theme','catalogPoster',
             ]));
             if (property_exists($row, 'translations')) {
                 if (!$row->translations instanceof \stdClass || array_keys((array)$row->translations) !== ['en']

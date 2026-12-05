@@ -82,7 +82,8 @@ services:
     build: apps/api
     environment:
       <<: *database
-      ACCOUNT_API_ORIGIN: ${ACCOUNT_API_ORIGIN:-}
+      ACCOUNT_WEB_ORIGIN: ${ACCOUNT_WEB_ORIGIN:-}
+      ACCOUNT_RECOVERY_WEB_ORIGIN: ${ACCOUNT_RECOVERY_WEB_ORIGIN:-}
     networks: [default, doubles]
     command: ["php", "bin/account-mail.php"]
     restart: on-failure:3

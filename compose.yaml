@@ -12,6 +12,7 @@ services:
     environment:
       APP_ENV: local
       ACCOUNT_WEB_ORIGIN: ${ACCOUNT_WEB_ORIGIN:-}
+      ACCOUNT_RECOVERY_WEB_ORIGIN: ${ACCOUNT_RECOVERY_WEB_ORIGIN:-}
       CONTENT_SOURCE: mock
       DB_DSN: pgsql:host=db;dbname=eventhub
       DB_USER: eventhub
@@ -23,6 +24,8 @@ services:
     environment:
       API_BASE_URL: http://api:8080
       ACCOUNT_API_ORIGIN: ${ACCOUNT_API_ORIGIN:-}
+      ACCOUNT_RECOVERY_REQUEST_PATH: ${ACCOUNT_RECOVERY_REQUEST_PATH:-}
+      ACCOUNT_RECOVERY_RESET_PATH: ${ACCOUNT_RECOVERY_RESET_PATH:-}
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"
   source:
