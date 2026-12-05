@@ -21,7 +21,9 @@ cleanup() {
 trap cleanup EXIT
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=pay.eventhub.test' \
     -addext 'subjectAltName=DNS:pay.eventhub.test' -keyout "$TEST_STATE/key" -out "$TEST_STATE/cert" 2>/dev/null
-"${compose[@]}" build init gateway
+EVENTHUB_BLUE_API=$(docker build -q --build-arg PHP_RUNTIME=fpm apps/api)
+export EVENTHUB_BLUE_API
+"${compose[@]}" build gateway
 "${compose[@]}" up -d --wait --wait-timeout 120 flags gateway pay-page relay http sync flag-sync \
     payment-notifications payment-reconciliation payment-refunds confirmations
 "${compose[@]}" run --rm --no-deps -T -v "$TEST_STATE/cert:/run/test-ca:ro" \

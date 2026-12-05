@@ -1,6 +1,7 @@
 name: eventhub-prod
 x-app: &app
-  image: ${COMPOSE_PROJECT_NAME}-api:local
+  image: ${EVENTHUB_BLUE_API:-eventhub-unselected-api:unselected}
+  pull_policy: never
   environment: &env
     APP_ENV: prod
     CONTENT_SOURCE: bitrix
@@ -32,14 +33,14 @@ services:
       retries: 30
   init:
     <<: *app
-    build:
-      context: apps/api
-      args: {PHP_RUNTIME: fpm}
+    environment:
+      <<: *env
+      PGOPTIONS: "-c lock_timeout=1s -c statement_timeout=5s"
     restart: "no"
     depends_on:
       db: {condition: service_healthy}
     command: ["php", "bin/prod-migrate.php"]
-  api:
+  api: &api
     <<: *app
     environment:
       <<: [*env, *gateway]
@@ -49,34 +50,73 @@ services:
       ACCOUNT_WEB_ORIGIN: ${ACCOUNT_WEB_ORIGIN:?}
       ACCOUNT_RECOVERY_WEB_ORIGIN: ${ACCOUNT_RECOVERY_WEB_ORIGIN:-}
     command: ["php-fpm", "-F"]
-  http:
+  http: &http
     image: nginx:alpine
     restart: unless-stopped
     depends_on: [api]
     volumes:
       - ./infra/nginx/access.conf:/etc/nginx/conf.d/00-access.conf:ro
-      - ./infra/prod/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-    ports: ["127.0.0.1:${PROD_API_PORT:-8280}:8080"]
+      - ./infra/prod/nginx.conf:/etc/nginx/templates/default.conf.template:ro
+    environment:
+      EVENTHUB_FPM: api:9000
+      NGINX_ENVSUBST_FILTER: "^EVENTHUB_FPM$$"
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/api/v1/events"]
       interval: 5s
       timeout: 4s
       retries: 20
-  web:
-    build: {context: apps/web, target: production}
+  web: &web
+    image: ${EVENTHUB_BLUE_WEB:-eventhub-unselected-web:unselected}
+    pull_policy: never
     restart: unless-stopped
     depends_on: [http]
-    environment:
+    environment: &web-env
       CONTENT_SOURCE: bitrix
       API_BASE_URL: http://http:8080
       ACCOUNT_API_ORIGIN: ${ACCOUNT_API_ORIGIN:?}
       ACCOUNT_RECOVERY_REQUEST_PATH: ${ACCOUNT_RECOVERY_REQUEST_PATH:-}
       ACCOUNT_RECOVERY_RESET_PATH: ${ACCOUNT_RECOVERY_RESET_PATH:-}
-    ports: ["127.0.0.1:${PROD_WEB_PORT:-3280}:3000"]
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/login"]
       interval: 5s
       timeout: 4s
+      retries: 20
+  api-green:
+    <<: *api
+    profiles: [candidate]
+    image: ${EVENTHUB_GREEN_API:-eventhub-unselected-api:unselected}
+    depends_on: {db: {condition: service_healthy}}
+  http-green:
+    <<: *http
+    profiles: [candidate]
+    depends_on: [api-green]
+    environment:
+      EVENTHUB_FPM: api-green:9000
+      NGINX_ENVSUBST_FILTER: "^EVENTHUB_FPM$$"
+  web-green:
+    <<: *web
+    profiles: [candidate]
+    image: ${EVENTHUB_GREEN_WEB:-eventhub-unselected-web:unselected}
+    depends_on: [http-green]
+    environment:
+      <<: *web-env
+      API_BASE_URL: http://http-green:8080
+  entry:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PROD_WEB_PORT:-3280}:3000"
+      - "127.0.0.1:${PROD_API_PORT:-8280}:8080"
+    volumes:
+      - ./infra/nginx/access.conf:/etc/nginx/conf.d/00-access.conf:ro
+      - ./infra/prod/entry.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      web: {condition: service_healthy}
+      http: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -T 3 -qO /dev/null http://127.0.0.1:8080/api/v1/events && wget -T 3 -qO /dev/null http://127.0.0.1:3000/login"]
+      interval: 5s
+      timeout: 7s
       retries: 20
   sync:
     <<: *app
@@ -129,3 +169,8 @@ services:
     command: ["php", "bin/participant-exports.php"]
 volumes:
   pgdata:
+    labels:
+      eventhub.release.topology: slots-v1
+      eventhub.release.volume-source: ${EVENTHUB_VOLUME_SOURCE:-empty}
+      eventhub.release.bootstrap-api: ${EVENTHUB_BLUE_API:-unselected}
+      eventhub.release.bootstrap-web: ${EVENTHUB_BLUE_WEB:-unselected}

@@ -1,5 +1,5 @@
 services:
-  http:
+  entry:
     ports: !reset []
   sync:
     networks: [default, test-content]

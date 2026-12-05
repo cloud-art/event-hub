@@ -27,6 +27,8 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=EventHub test' \
     -keyout "$TEST_STATE/tls/key" -out "$TEST_STATE/tls/ca.crt" 2>/dev/null
 "${fixture[@]}" up -d
 make
+EVENTHUB_BLUE_API=$(docker inspect -f '{{.Image}}' "$("${prod[@]}" ps -q api)")
+export EVENTHUB_BLUE_API
 snapshot() {
     "${prod[@]}" exec -T db psql -U postgres -d eventhub -Atc \
         "select (select count(*) from applied_migrations), (select count(*) from events), (select count(*) from accounts)"
