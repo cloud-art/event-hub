@@ -1,0 +1,19 @@
+services:
+  db:
+    # Установленная CMS уже содержит реквизиты своей БД. Проверку экспорта
+    # выполняем через CMS; готовность процесса MySQL проверяем без пароля.
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+  cms:
+    ports: !reset []
+    volumes: !override
+      - www:/www
+      - ./local/modules/eventhub.content:/www/local/modules/eventhub.content:ro
+      - ../../infra/source/events.json:/dist/events.json:ro
+      - ./export-router.php:/opt/export-router.php:ro
+    command: ["sh", "-ec", "test -s /www/bitrix/.settings.php && exec php83 -d short_open_tag=On -d date.timezone=Europe/Moscow -d memory_limit=512M -d max_input_vars=10000 -S 0.0.0.0:8080 -t /www"]
+  export:
+    volumes:
+      - ./export-router.php:/opt/export-router.php:ro
+networks:
+  default: {internal: true}

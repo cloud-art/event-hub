@@ -6,6 +6,7 @@ umask 077
 export TEST_STATE=$(mktemp -d)
 export POSTGRES_PASSWORD=$(openssl rand -hex 24) EVENTHUB_DB_PASSWORD=$(openssl rand -hex 24)
 export GATEWAY_SECRET=$(openssl rand -hex 24) GATEWAY_SHOP_ID=eventhub-shop
+export BITRIX_STATUS_TOKEN=$(openssl rand -hex 32)
 export GATEWAY_URL=http://gateway:8080 GATEWAY_PUBLIC_ORIGIN=https://pay.eventhub.test
 export ACCOUNT_WEB_ORIGIN=https://web.eventhub.test ACCOUNT_API_ORIGIN=https://api.eventhub.test
 export BITRIX_EXPORT_URL=http://export:8090/events UNLEASH_FEATURES_URL=http://flags/features.json

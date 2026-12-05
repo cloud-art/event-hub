@@ -39,8 +39,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             http_response_code(403); exit('Назначение недействительно.');
         }
         $element = new CIBlockElement();
-        if (!$element->Update($id, ['ACTIVE'=>$_POST['published']])) throw new RuntimeException();
         if ($_POST['capacity'] !== '') CIBlockElement::SetPropertyValuesEx($id,$block['ID'],['HALL_CAPACITY'=>$_POST['capacity']]);
+        if (!$element->Update($id, ['ACTIVE'=>$_POST['published']])) {
+            $db->rollbackTransaction();
+            http_response_code(422);
+            exit(htmlspecialcharsbx($element->LAST_ERROR));
+        }
         $db->commitTransaction();
     } catch (Throwable $error) {
         $db->rollbackTransaction();

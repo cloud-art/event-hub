@@ -96,8 +96,8 @@ assert public_status == 404 or (public_body.lstrip().startswith("<") and "print-
 assert len(json.loads(run(["make", "-s", "bitrix-export"]))) == 3
 previous = logs()
 wait(lambda: logs() != previous and "status=ok" in logs().splitlines()[-1], 50)
-assert json.loads(get(api + "/city-archive")[1]).get("hallCapacity") is None
-assert "Вместимость зала" not in get(web + "/events/city-archive")[1]
+assert json.loads(get(api + "/city-archive")[1])["hallCapacity"] == 20
+assert "Вместимость зала" in get(web + "/events/city-archive")[1]
 title = "Название " + stamp
 capacity = 36 if json.loads(get(api + "/print-studio")[1]).get("hallCapacity") == 35 else 35
 t = edit("print-studio", title, str(capacity))
@@ -110,9 +110,11 @@ for xml, label in [("anna-belova", "Спикер"), ("print-workshop", "Площ
     check(label, t, lambda: visible(name))
 assert [e["id"] for e in json.loads(get(api)[1])].count("print-studio") == 1
 
-# Некорректная вместимость делает всю новую версию неприменимой.
+# Некорректная вместимость отклоняется ещё в CMS.
 edit("print-studio", "Ошибка " + stamp, "1.5")
-wait(lambda: "status=error" in logs().splitlines()[-1], 50)
+source = json.loads(run(["make", "-s", "bitrix-export"]))
+saved = next(row for row in source if row["id"] == "print-studio")
+assert (saved["title"], saved["hallCapacity"]) == (title, capacity)
 assert visible(title)
 run(bx + ["stop", "export"])
 try:

@@ -1,3 +1,7 @@
+export function eventZone(event: { format?: string | null; timezone: string }) {
+  return event.format === "online" ? "Europe/Moscow" : event.timezone;
+}
+
 export function eventStamp(instant: string, timeZone: string, lang: "ru" | "en", separator: ", " | " · " = ", ") {
   const date = new Date(instant);
   const locale = lang === "en" ? "en-GB" : "ru-RU";

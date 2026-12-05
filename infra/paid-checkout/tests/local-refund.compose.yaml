@@ -1,0 +1,3 @@
+services:
+  notifications: {extends: {file: local-php.compose.yaml, service: api}}
+  refunds: {extends: {file: local-php.compose.yaml, service: api}}

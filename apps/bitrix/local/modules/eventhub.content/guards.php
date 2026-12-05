@@ -41,28 +41,77 @@ final class EventHubContentGuards
         return true;
     }
 
+    private const TERMS = ['PRICE','REGISTRATION_OPENS','TIMEZONE','EVENT_FORMAT','HALL_CAPACITY'];
+
+    public static function exactPrice(string $price): ?string
+    {
+        return preg_match('/^([0-9]+(?:\.[0-9]{1,2})?)0*$/D', $price, $parts)
+            ? $parts[1] : null;
+    }
+
+    public static function termErrors(array $terms): array
+    {
+        $errors = [];
+        if (self::exactPrice((string)($terms['PRICE'] ?? '')) === null) {
+            $errors['PRICE'] = 'Укажите цену в рублях с точностью до копейки (0 для бесплатного участия).';
+        }
+        $format = $terms['EVENT_FORMAT'] ?? '';
+        if (!in_array($format, ['очный','онлайн','гибридный'], true)) {
+            $errors['EVENT_FORMAT'] = 'Укажите формат: очный, онлайн или гибридный.';
+        }
+        $capacity = $terms['HALL_CAPACITY'] ?? '';
+        if (($format !== 'онлайн' || (string)$capacity !== '') &&
+            filter_var($capacity, FILTER_VALIDATE_INT, ['options'=>['min_range'=>0]]) === false) {
+            $errors['HALL_CAPACITY'] = 'Укажите целую неотрицательную вместимость зала.';
+        }
+        $opens = (string)($terms['REGISTRATION_OPENS'] ?? '');
+        $zone = $terms['TIMEZONE'] ?? '';
+        $date = in_array($zone, DateTimeZone::listIdentifiers(), true) && !str_contains($opens, "\0")
+            ? DateTimeImmutable::createFromFormat('!Y-m-d H:i', $opens, new DateTimeZone($zone)) : false;
+        if (!$date || $date->format('Y-m-d H:i') !== $opens) {
+            $errors['REGISTRATION_OPENS'] = 'Укажите время открытия записи и часовой пояс мероприятия.';
+        }
+        return $errors;
+    }
+
     public static function beforeSave(&$fields)
     {
         $block = $fields['IBLOCK_ID'] ?? (isset($fields['ID']) ? CIBlockElement::GetIBlockByID($fields['ID']) : null);
         if (!$block || CIBlock::GetArrayByID($block,'IBLOCK_TYPE_ID') !== 'eventhub'
-            || CIBlock::GetArrayByID($block,'CODE') !== 'events' || !isset($fields['PROPERTY_VALUES'])) return true;
-        foreach (['PRICE','EVENT_FORMAT'] as $code) {
-            $property = CIBlockProperty::GetList([], ['IBLOCK_ID'=>$block,'CODE'=>$code])->Fetch();
-            if (!$property) continue;
-            $input = $fields['PROPERTY_VALUES'][$property['ID']] ?? $fields['PROPERTY_VALUES'][$code] ?? null;
-            if ($input === null) continue;
-            foreach (is_array($input) && !array_key_exists('VALUE',$input) ? $input : [$input] as $entry) {
-                $value = is_array($entry) ? ($entry['VALUE'] ?? '') : $entry;
-                if ($value === null || $value === '') continue;
-                if ($code === 'PRICE' && !preg_match('/^[0-9]+(?:\.[0-9]{1,2}0*)?$/D',(string)$value)) {
-                    $GLOBALS['APPLICATION']->ThrowException('Укажите цену в рублях с точностью до копейки.');
-                    return false;
-                }
-                if ($code === 'EVENT_FORMAT' && !in_array($value,['очный','онлайн','гибридный'],true)) {
-                    $GLOBALS['APPLICATION']->ThrowException('Укажите формат: очный, онлайн или гибридный.');
-                    return false;
-                }
-            }
+            || CIBlock::GetArrayByID($block,'CODE') !== 'events') return true;
+        $id = $fields['ID'] ?? null;
+        $row = $id ? CIBlockElement::GetList([], ['IBLOCK_ID'=>$block,'ID'=>$id], false, false, ['XML_ID','ACTIVE'])->Fetch() : null;
+        if ($id && (!$row || (array_key_exists('XML_ID', $fields) && (string)$fields['XML_ID'] !== (string)$row['XML_ID']))) {
+            $GLOBALS['APPLICATION']->ThrowException('Нельзя изменить внешний код существующего мероприятия.');
+            return false;
+        }
+        if (!$id && isset($fields['XML_ID']) && $fields['XML_ID'] !== ''
+            && CIBlockElement::GetList([], ['IBLOCK_ID'=>$block,'=XML_ID'=>$fields['XML_ID']], false, false, ['ID'])->Fetch()) {
+            $GLOBALS['APPLICATION']->ThrowException('Мероприятие с таким внешним кодом уже существует.');
+            return false;
+        }
+        $published = ($fields['ACTIVE'] ?? $row['ACTIVE'] ?? 'Y') === 'Y';
+        $input = $fields['PROPERTY_VALUES'] ?? [];
+        if (!$input && $row && (!$published || $row['ACTIVE'] === 'Y')) return true;
+        $stored = $terms = [];
+        $props = $id ? CIBlockElement::GetProperty($block, $id, [], [])
+            : CIBlockProperty::GetList([], ['IBLOCK_ID'=>$block]);
+        while ($prop = $props->Fetch()) {
+            $code = $prop['CODE'];
+            if (!in_array($code, self::TERMS, true)) continue;
+            $stored[$code] = (string)($prop['VALUE'] ?? '');
+            // Непустой PROPERTY_VALUES в Update заменяет весь набор активных свойств.
+            $raw = $input[$code] ?? $input[$prop['ID']] ?? '';
+            if (is_array($raw) && !array_key_exists('VALUE', $raw)) $raw = reset($raw);
+            $terms[$code] = !$input ? $stored[$code] : (string)(is_array($raw) ? ($raw['VALUE'] ?? '') : $raw);
+        }
+        $oldErrors = $row && $row['ACTIVE'] === 'Y' ? self::termErrors($stored) : [];
+        foreach (self::termErrors($terms) as $code=>$message) {
+            if (!$published && (!in_array($code, ['PRICE','EVENT_FORMAT'], true) || ($terms[$code] ?? '') === '')) continue;
+            if (isset($oldErrors[$code]) && ($terms[$code] ?? '') === ($stored[$code] ?? '')
+                && ($code !== 'REGISTRATION_OPENS' || ($terms['TIMEZONE'] ?? '') === ($stored['TIMEZONE'] ?? ''))) continue;
+            $GLOBALS['APPLICATION']->ThrowException($message);
+            return false;
         }
         return true;
     }

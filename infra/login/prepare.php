@@ -62,6 +62,9 @@ function prepare(PDO $db, string $kind, string $prefix): int
     }
     $status = request($login, $account)[0];
     if ($status === 204 && $rows && $owns()) return (int)$rows[0]['id'];
+    if (getenv('REVIEW_EXISTING') === '1') {
+        throw new RuntimeException('Не подтверждён вход существующего владельца: '.$kind);
+    }
     if ($status !== 401 || request(API.'/api/v1/accounts', $account)[0] !== 202 || !$owns()) {
         throw new RuntimeException('Не удалось подготовить запись аккаунта.');
     }
@@ -91,13 +94,26 @@ try {
         throw new RuntimeException('Подготовка уже выполняется.');
     }
     $db = new PDO(getenv('DB_DSN'), 'eventhub', getenv('DB_PASSWORD'));
+    if (getenv('REVIEW_EXISTING') === '0' && $db->query('SELECT EXISTS(SELECT FROM accounts)
+        OR EXISTS(SELECT FROM organizer_assignments WHERE account_id IS NOT NULL)
+        OR EXISTS(SELECT FROM bitrix_staff_links)')->fetchColumn()) {
+        throw new RuntimeException('Первичная выдача ролей в непустой базе запрещена.');
+    }
     $ids = [];
     foreach (['account'=>'local-login-', 'organizer'=>'local-organizer-', 'admin'=>'local-admin-'] as $kind=>$prefix) {
+        if (getenv('REVIEW_EXISTING') === '1' && !is_file("/state/$kind.json")) {
+            throw new RuntimeException('Нет исходных реквизитов: '.$kind);
+        }
         $id = prepare($db,$kind,$prefix);
         $roles = $db->prepare('SELECT role FROM staff_roles WHERE account_id=?');
         $roles->execute([$id]);
-        foreach ($roles->fetchAll(PDO::FETCH_COLUMN) as $role) {
+        $assigned = $roles->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($assigned as $role) {
             if ($role !== $kind) throw new RuntimeException('Лишняя роль у демонстрационного аккаунта: '.$kind);
+        }
+        if (getenv('REVIEW_EXISTING') === '1'
+            && $kind !== 'account' && !in_array($kind, $assigned, true)) {
+            throw new RuntimeException('Ранее выданная роль отсутствует и не будет восстановлена: '.$kind);
         }
         if ($kind !== 'account') $ids[] = $id;
     }

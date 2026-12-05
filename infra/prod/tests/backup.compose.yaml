@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: eventhub
+      POSTGRES_PASSWORD: ${BACKUP_PASSWORD:?}
+      EVENTHUB_DB_PASSWORD: ${BACKUP_PASSWORD:?}
+    volumes:
+      - ../init.sql:/docker-entrypoint-initdb.d/10-eventhub.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "eventhub"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  app:
+    build: ../../../apps/api
+    environment:
+      DB_DSN: pgsql:host=db;dbname=eventhub
+      DB_USER: eventhub
+      DB_PASSWORD: ${BACKUP_PASSWORD:?}
+    volumes:
+      - ./backup-fixture.php:/opt/backup-fixture.php:ro
+      - ../../../infra/source/events.json:/opt/events.json:ro
+networks:
+  default:
+    internal: true

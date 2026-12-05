@@ -12,7 +12,7 @@ final class Participants
     public function events(int $account, ?string $event = null, string $lang = 'ru'): array
     {
         $sql = "SELECT events.id,content->'translations' AS translations,content->>'title' AS title, jsonb_strip_nulls(jsonb_build_object(
-            'startsAt',content->>'startsAt','timezone',content->>'timezone','city',content->>'city',
+            'startsAt',content->>'startsAt','timezone',content->>'timezone','format',content->>'format','city',content->>'city',
             'venue',content->>'venue','theme',content->>'theme','occupied',(SELECT count(*) FROM seat_allocations
                 WHERE event_id=events.id AND (expires_at IS NULL OR expires_at>statement_timestamp()
                     OR payment_unresolved(event_id,allocation_key))))) AS summary,

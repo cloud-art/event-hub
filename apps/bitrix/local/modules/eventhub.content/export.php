@@ -6,6 +6,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 try {
+    require_once __DIR__.'/guards.php';
     $_SERVER['DOCUMENT_ROOT'] = '/www';
     require_once '/www/bitrix/modules/main/include/prolog_before.php';
     if (!\Bitrix\Main\Loader::includeModule('iblock')) {
@@ -56,11 +57,12 @@ try {
             }
         }
         $assignment = $hasOrganizer ? ['organizerId' => $values['ORGANIZER_ID'][0] ?? null, 'assignmentVersion' => $snapshot] : [];
+        $terms = array_map(static fn ($items) => $items[0], $values);
         if ($row['ACTIVE'] !== 'Y' && (
             !trim((string)$row['DETAIL_TEXT']) || !trim((string)($values['CITY'][0] ?? ''))
             || !isset($names['venues'][$values['VENUE'][0] ?? ''])
             || !isset($values['STARTS_AT'][0], $values['TIMEZONE'][0])
-            || !in_array($values['EVENT_FORMAT'][0] ?? null, [null,'очный','онлайн','гибридный'],true)
+            || EventHubContentGuards::termErrors($terms)
         )) {
             // Снятие публикации передаём явно, не заменяя последнюю полную карточку черновиком.
             if (preg_match('/^[a-z0-9-]+$/D',(string)$row['XML_ID'])) {
@@ -91,6 +93,13 @@ try {
         foreach (['program'=>$programEn, 'speakers'=>$speakersEn] as $key => $items) {
             if (array_filter($items, fn ($v) => $v !== null)) $en[$key] = $items;
         }
+        $price = $values['PRICE'][0] ?? null;
+        if ($price !== null) {
+            $price = EventHubContentGuards::exactPrice((string)$price);
+            if ($price === null) {
+                throw new RuntimeException('Цена содержит долю копейки или имеет неверный формат.');
+            }
+        }
         $events[] = [
             ...$assignment,
             'id' => $row['XML_ID'], 'published' => $row['ACTIVE'] === 'Y', 'title' => $row['NAME'],
@@ -100,7 +109,7 @@ try {
             'venue' => $names['venues'][$values['VENUE'][0] ?? ''] ?? null,
             'program' => $values['PROGRAM'] ?? [],
             'hallCapacity' => $capacity === null ? null : (int) $capacity,
-            'price' => isset($values['PRICE']) ? (string) $values['PRICE'][0] : null,
+            'price' => $price,
             'catalogPoster' => $values['CATALOG_POSTER'][0] ?? null,
             'registrationOpensAt' => $opens,
             'streamUrl' => $values['STREAM_URL'][0] ?? null,

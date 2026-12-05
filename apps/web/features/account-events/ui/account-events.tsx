@@ -8,7 +8,7 @@ import { personalState } from "../model/personal-state";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { PublicLang } from "../../../app/events";
 import { cardReturnPath } from "../../login/model/return-path";
-import { eventStamp } from "@/lib/event-stamp";
+import { eventStamp, eventZone } from "@/lib/event-stamp";
 import { EventArtwork } from "../../event-poster/ui/event-artwork";
 
 const paymentLabels = {
@@ -36,8 +36,8 @@ function PaymentStates({ payments, lang }: Pick<Summary, "payments"> & { lang: P
   </div>)}</div>;
 }
 
-function Times({ event, lang }: { event: Summary; lang: PublicLang }) {
-  const zone = event.format === "online" ? "Europe/Moscow" : event.timezone;
+export function Times({ event, lang }: { event: Summary; lang: PublicLang }) {
+  const zone = eventZone(event);
   const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const format = (timeZone: string) => new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "ru-RU", {
     timeZone, dateStyle: "long", timeStyle: "short",

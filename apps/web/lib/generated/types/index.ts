@@ -22,7 +22,7 @@ export type { ListParticipantsPathParams, ListParticipantsQueryParamsIncludeCanc
 export type { ListPublicEventsQueryParamsLangEnum, ListPublicEventsQueryParamsSeatsEnum, ListPublicEventsQueryParamsSortEnum, ListPublicEventsQueryParams, ListPublicEvents200, ListPublicEvents400, ListPublicEventsQueryResponse, ListPublicEventsQuery } from "./ListPublicEvents.ts";
 export type { LoginBrowserHeaderParams, LoginBrowser204, LoginBrowser400, LoginBrowser401, LoginBrowser403, LoginBrowserMutationRequest, LoginBrowserMutationResponse, LoginBrowserMutation } from "./LoginBrowser.ts";
 export type { LogoutBrowserHeaderParams, LogoutBrowser204, LogoutBrowser403, LogoutBrowserMutationResponse, LogoutBrowserMutation } from "./LogoutBrowser.ts";
-export type { OrganizerEvent } from "./OrganizerEvent.ts";
+export type { SummaryFormatEnum, OrganizerEvent } from "./OrganizerEvent.ts";
 export type { ParticipantStatusEnum, Participant } from "./Participant.ts";
 export type { PublicEventFormatEnum, PublicEventCatalogPosterEnum, PublicEvent } from "./PublicEvent.ts";
 export type { RegistrationAccessPathParams, RegistrationAccess200ReasonEnum, RegistrationAccess200FormatEnum, RegistrationAccess200KindEnum, RegistrationAccess200, RegistrationAccess401, RegistrationAccess403AvailableEnum, RegistrationAccess403, RegistrationAccessQueryResponse, RegistrationAccessQuery } from "./RegistrationAccess.ts";
@@ -40,6 +40,7 @@ export { getPublicEventQueryParamsLangEnum } from "./GetPublicEvent.ts";
 export { participantsModeEnum } from "./Group.ts";
 export { listParticipantsQueryParamsIncludeCancelledEnum } from "./ListParticipants.ts";
 export { listPublicEventsQueryParamsLangEnum, listPublicEventsQueryParamsSeatsEnum, listPublicEventsQueryParamsSortEnum } from "./ListPublicEvents.ts";
+export { summaryFormatEnum } from "./OrganizerEvent.ts";
 export { participantStatusEnum } from "./Participant.ts";
 export { publicEventFormatEnum, publicEventCatalogPosterEnum } from "./PublicEvent.ts";
 export { registrationAccess200ReasonEnum, registrationAccess200FormatEnum, registrationAccess200KindEnum, registrationAccess403AvailableEnum } from "./RegistrationAccess.ts";

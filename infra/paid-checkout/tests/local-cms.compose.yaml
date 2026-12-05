@@ -1,0 +1,7 @@
+services:
+  cms:
+    image: ${AUDIT_CMS_IMAGE:?}
+    pull_policy: never
+  export:
+    image: ${AUDIT_CMS_IMAGE:?}
+    pull_policy: never

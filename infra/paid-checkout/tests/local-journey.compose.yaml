@@ -1,0 +1,35 @@
+services:
+  sync: {extends: {file: infra/paid-checkout/tests/local-php.compose.yaml, service: api}}
+  prepare: {extends: {file: infra/paid-checkout/tests/local-php.compose.yaml, service: api}}
+  confirmations: {extends: {file: infra/paid-checkout/tests/local-php.compose.yaml, service: api}}
+  account-mail: {extends: {file: infra/paid-checkout/tests/local-php.compose.yaml, service: api}}
+  payment-notifications: {extends: {file: infra/paid-checkout/tests/local-php.compose.yaml, service: api}}
+  payment-refunds: {extends: {file: infra/paid-checkout/tests/local-php.compose.yaml, service: api}}
+  web:
+    image: ${AUDIT_WEB_IMAGE:?}
+    pull_policy: never
+    command: [npm, run, dev, --, --hostname, 0.0.0.0]
+    tmpfs: [/app/.next]
+    volumes:
+      - ./apps/web/app:/app/app:ro
+      - ./apps/web/pages:/app/pages:ro
+      - ./apps/web/features:/app/features:ro
+      - ./apps/web/lib:/app/lib:ro
+      - ./apps/web/components:/app/components:ro
+      - ./apps/web/next.config.mjs:/app/next.config.mjs:ro
+      - ./apps/web/postcss.config.mjs:/app/postcss.config.mjs:ro
+      - ./apps/web/proxy.ts:/app/proxy.ts:ro
+      - ./apps/web/tsconfig.json:/app/tsconfig.json:ro
+  browser:
+    image: ${AUDIT_BROWSER_IMAGE:?}
+    pull_policy: never
+    volumes:
+      - ./infra/login/browser/launch.sh:/opt/launch.sh:ro
+  gateway:
+    image: node:22-alpine
+    pull_policy: never
+    working_dir: /app
+    volumes:
+      - ./product-test/doubles/src:/app/src:ro
+networks:
+  default: {internal: true}

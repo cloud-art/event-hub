@@ -8,8 +8,24 @@ import { z } from "zod";
 import { organizerApi, OrganizerRequestError, type OrganizerEvent } from "../api/organizer-events";
 import { Participants } from "./participants";
 import type { PublicLang } from "../../../app/events";
-import { eventStamp } from "@/lib/event-stamp";
+import { eventStamp, eventZone } from "@/lib/event-stamp";
 import { EventArtwork } from "../../event-poster/ui/event-artwork";
+
+export function OrganizerSummary({ selected, lang }: { selected?: OrganizerEvent; lang: PublicLang }) {
+  const summary = z.object({ startsAt: z.string().datetime({ offset: true }), timezone: z.string(),
+    format: z.enum(["online", "onsite", "hybrid"]).optional(),
+    city: z.string(), venue: z.string(), theme: z.string().optional(), occupied: z.number().int().nonnegative() }).safeParse(selected?.summary);
+  if (!summary.success) return null;
+  let time = "";
+  try { time = eventStamp(summary.data.startsAt, eventZone(summary.data), lang, " · "); }
+  catch { /* Не подменять неизвестную зону временем устройства. */ }
+  return <section className="mb-4 flex flex-wrap items-center gap-2.5 border-b border-border py-4 min-[681px]:gap-[18px]">
+    {summary.data.theme && <EventArtwork theme={summary.data.theme} className="h-[3.375rem] w-[4.75rem] rounded-lg" />}
+    <div className="min-w-0 flex-1">{time && <time className="font-semibold" dateTime={summary.data.startsAt}>{time}</time>}
+      <p className="m-0 text-sm text-muted-foreground">{summary.data.city}{selected?.fallbackFields?.includes("city") ? " (RU)" : ""}, {summary.data.venue}{selected?.fallbackFields?.includes("venue") ? " (RU)" : ""}</p></div>
+    <strong className="text-primary max-[680px]:basis-full">{lang === "en" ? "Occupied seats" : "Занято мест"}: {summary.data.occupied}</strong>
+  </section>;
+}
 
 export function OrganizerEvents({ origin, lang }: { origin: string | null; lang: PublicLang }) {
   const en = lang === "en";
@@ -58,13 +74,6 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
   }, [origin, attempt, onError, lang]);
 
   const selected = events.find(event => event.id === id);
-  const summary = z.object({ startsAt: z.string().datetime({ offset: true }), timezone: z.string(),
-    city: z.string(), venue: z.string(), theme: z.string().optional(), occupied: z.number().int().nonnegative() }).safeParse(selected && "summary" in selected ? selected.summary : null);
-  let time = "";
-  if (summary.success) {
-    try { time = eventStamp(summary.data.startsAt, summary.data.timezone, lang, " · "); }
-    catch { /* Не подменять неизвестную зону временем устройства. */ }
-  }
   return <main className="max-[680px]:mt-6"><Head><title>{en ? "Organizer dashboard | EventHub" : "Кабинет организатора | EventHub"}</title><meta name="robots" content="noindex" /></Head>
     <h1 className="mt-0 mb-4 font-serif text-[1.875rem]/[1.04] font-medium min-[681px]:mb-5 min-[681px]:text-[3.625rem]">{en ? "Participant list" : "Список участников"}</h1>
     {state === "loading" && <p className="text-muted-foreground" role="status">{en ? "Loading events…" : "Загружаем мероприятия…"}</p>}
@@ -83,12 +92,7 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
           {events.map(event => <option key={event.id} value={event.id}>{event.title}{event.fallbackFields?.includes("title") ? " (RU)" : ""}</option>)}
         </NativeSelect>
       </label>
-      {summary.success && <section className="mb-4 flex flex-wrap items-center gap-2.5 border-b border-border py-4 min-[681px]:gap-[18px]">
-        {summary.data.theme && <EventArtwork theme={summary.data.theme} className="h-[3.375rem] w-[4.75rem] rounded-lg" />}
-        <div className="min-w-0 flex-1">{time && <time className="font-semibold" dateTime={summary.data.startsAt}>{time}</time>}
-          <p className="m-0 text-sm text-muted-foreground">{summary.data.city}{selected?.fallbackFields?.includes("city") ? " (RU)" : ""}, {summary.data.venue}{selected?.fallbackFields?.includes("venue") ? " (RU)" : ""}</p></div>
-        <strong className="text-primary max-[680px]:basis-full">{en ? "Occupied seats" : "Занято мест"}: {summary.data.occupied}</strong>
-      </section>}
+      <OrganizerSummary selected={selected} lang={lang} />
       <div className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-2">
       <label className="grid w-full max-w-[22.5rem] gap-1 text-sm leading-[1.45] font-semibold text-muted-foreground">
         {en ? "Find participants" : "Поиск участников"}

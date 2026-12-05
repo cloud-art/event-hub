@@ -6,6 +6,7 @@ export EVENTHUB_ENV=prod EVENTHUB_PROD_PROJECT=eventhub-prod-test-$(openssl rand
 export POSTGRES_PASSWORD=$(openssl rand -hex 24) EVENTHUB_DB_PASSWORD=$(openssl rand -hex 24)
 export ACCOUNT_WEB_ORIGIN=https://web.eventhub.test ACCOUNT_API_ORIGIN=https://api.eventhub.test
 export BITRIX_EXPORT_URL=http://upstream/events.json SMTP_URL=smtp://relay:1025 MAIL_FROM=demo@example.invalid
+export BITRIX_STATUS_TOKEN=$(openssl rand -hex 32)
 export UNLEASH_FEATURES_URL=http://upstream/features.json UNLEASH_CLIENT_TOKEN=test REGISTRATION_EMPLOYEE_DOMAINS=staff.invalid
 export GATEWAY_URL=http://gateway:8080 GATEWAY_PUBLIC_ORIGIN=https://pay.eventhub.test GATEWAY_SHOP_ID=test GATEWAY_SECRET=test
 export PROD_API_PORT=${TEST_API_PORT:-18280} PROD_WEB_PORT=${TEST_WEB_PORT:-13280}

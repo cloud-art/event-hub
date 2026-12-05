@@ -79,6 +79,7 @@ export type PublicEvent = {
     */
     registrationOpensAt?: string | null;
     /**
+     * @pattern ^[0-9]+(?:\.[0-9]{1,2}0*)?$
      * @type string
     */
     price?: string | null;

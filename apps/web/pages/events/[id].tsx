@@ -2,10 +2,10 @@ import Link from "next/link";
 import Head from "next/head";
 import { useEffect, useState } from "react";
 import type { GetServerSidePropsContext, InferGetServerSidePropsType } from "next";
-import { availability, detail, eventTime, publicLang, startTime, type PublicLang } from "../../app/events";
+import { availability, detail, eventTime, publicLang, publicPrice, startTime, type PublicLang } from "../../app/events";
 import { Registration } from "../../features/registration";
 import { accountApiOrigin } from "../../lib/account-api-origin";
-import { eventStamp } from "../../lib/event-stamp";
+import { eventStamp, eventZone } from "../../lib/event-stamp";
 import { EventArtwork } from "../../features/event-poster";
 
 export async function getServerSideProps({ params, query, req, res, resolvedUrl }: GetServerSidePropsContext<{ id: string }>) {
@@ -77,8 +77,7 @@ export default function EventPage({ event, time, remaining, resolvedUrl, apiOrig
   </main>;
   const content = (field: string, value: string) => en && event.fallbackFields?.includes(field)
     ? <><span lang="ru">{value}</span> <small>(in Russian)</small></> : value;
-  const price = event.price !== null && event.price !== undefined && /^\d+(?:\.\d{1,2})?$/.test(event.price)
-    ? Number(event.price) : null;
+  const price = publicPrice(event.price, lang);
   const termsTime = event.registrationOpensAt ? eventTime(event, event.registrationOpensAt, lang) : null;
   return <main className="mt-1 min-[681px]:mt-3.5">
     <Head>
@@ -95,14 +94,12 @@ export default function EventPage({ event, time, remaining, resolvedUrl, apiOrig
       <h1 className="m-0 mb-3 max-w-[19ch] [font:500_2.375rem/1.04_Georgia,serif] min-[681px]:mb-4 min-[681px]:text-[3.625rem]">{content("title", event.title)}</h1>
       <p className="mb-5 max-w-[42ch] text-lg leading-[1.45] text-muted-foreground min-[681px]:mb-6 min-[681px]:text-[1.3125rem]">{content("description", event.description)}</p>
     <dl className="grid grid-cols-[4rem_minmax(0,1fr)] gap-x-2 gap-y-3 [&_dt]:text-muted-foreground">
-      <dt>{en ? "When" : "Когда"}</dt><dd><time className="font-[650]" dateTime={event.startsAt} title={event.timezone}>{time}</time>{event.format === "online" && ` (${en ? "Moscow time" : "Московское время"})`}</dd>
+      <dt>{en ? "When" : "Когда"}</dt><dd><time className="font-[650]" dateTime={event.startsAt} title={eventZone(event)}>{time}</time>{event.format === "online" && ` (${en ? "Moscow time" : "Московское время"})`}</dd>
       <dt>{en ? "Where" : "Где"}</dt><dd><strong>{content("city", event.city)}</strong><span className="block text-muted-foreground">{content("venue", event.venue)}</span></dd>
     </dl>
     <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-border pt-4 max-[359px]:grid-cols-1" aria-label={en ? "Event terms" : "Условия участия"}>
       <div className="min-w-0 text-sm leading-[1.45] [&_p]:m-0"><div className="flex flex-wrap items-baseline gap-x-2">
-      {price !== null && <p className="text-base leading-[1.45] font-bold">{price === 0
-        ? (en ? "Free" : "Бесплатно")
-        : `${en ? "Price" : "Стоимость"}: ${price.toLocaleString(en ? "en-GB" : "ru-RU", { style: "currency", currency: "RUB" })}`}</p>}
+      {price !== null && <p className="text-base leading-[1.45] font-bold">{price}</p>}
       {event.theme && <p className="text-muted-foreground">{en ? "Theme" : "Тема"}: {content("theme", event.theme)}</p>}</div>
       {termsTime && <p className="m-0">{en ? "Registration opens" : "Запись открывается"}: <time dateTime={event.registrationOpensAt!}>{termsTime}</time>
         {" "}({event.format === "online" ? (en ? "Moscow time" : "Московское время") : event.timezone})</p>}

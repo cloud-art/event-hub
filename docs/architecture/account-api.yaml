@@ -490,7 +490,7 @@ components:
         theme: { type: string, nullable: true }
         catalogPoster: { type: string, nullable: true, enum: [press, plan, null], description: Назначение сеанса из контента. Без известного назначения баннера нет. }
         registrationOpensAt: { type: string, format: date-time, nullable: true }
-        price: { type: string, nullable: true }
+        price: { type: string, nullable: true, pattern: '^[0-9]+(?:\.[0-9]{1,2}0*)?$' }
         fallbackFields: *strings
         filterValues: { type: object, required: [city], properties: { city: *string, theme: { type: string, nullable: true } } }
     OrganizerEvent:
@@ -505,7 +505,7 @@ components:
         summary:
           type: object
           required: [startsAt, timezone, city, venue, occupied]
-          properties: { startsAt: { type: string, format: date-time }, timezone: *string, city: *string, venue: *string, theme: *string, occupied: { type: integer, minimum: 0 } }
+          properties: { startsAt: { type: string, format: date-time }, timezone: *string, format: { type: string, enum: [online, onsite, hybrid] }, city: *string, venue: *string, theme: *string, occupied: { type: integer, minimum: 0 } }
     Participant:
       type: object
       required: [id,name,email,status,date]

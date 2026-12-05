@@ -28,14 +28,49 @@ catalog() {
     if [ -n "$overlay" ]; then set -- -f "$overlay" "$@"; fi
     ${COMPOSE:-docker compose} -p "$BITRIX_PROJECT-catalog" -f compose.yaml -f compose.bitrix-catalog.yaml -f infra/login/compose.yaml "$@"
 }
+cms() {
+    ${COMPOSE:-docker compose} -p "$BITRIX_PROJECT" --env-file apps/bitrix/.local/settings.env \
+        -f apps/bitrix/compose.yaml exec -T "$@"
+}
 case "$1" in
 login-up|login-localhost-up)
     if [ ! -s apps/bitrix/.local/settings.env ] && [ "${BITRIX_ACCEPT_LICENSE:-}" != 1 ]; then
         echo 'Для первой установки требуется принятие условий демоверсии Битрикса.' >&2
         exit 1
     fi
-    sh infra/prepare-doubles.sh
+    exec 9<.
+    flock -n 9 || { echo 'Подготовка этого клона уже выполняется.' >&2; exit 1; }
     umask 077
+    pending=.local-login/build-pending
+    owner="$BITRIX_PROJECT:$(pwd -P)"
+    existing=1
+    if [ -f .local-login/demo-staff ]; then
+        marker=$(cat .local-login/demo-staff)
+        [ -z "$marker" ] || [ "$marker" = "$BITRIX_PROJECT" ] || { echo 'Маркер другого проекта.' >&2; exit 1; }
+    elif [ -f "$pending" ]; then
+        [ "$(cat "$pending")" = "$owner" ] || { echo 'Незавершённая сборка другого проекта или клона.' >&2; exit 1; }
+        existing=0
+    else
+        state=
+        if [ -d .local-login ]; then state=$(ls -A .local-login); fi
+        if [ -z "$state" ]; then
+            volumes=$(docker volume ls --format '{{.Name}}')
+            existing=0
+            for volume in "$BITRIX_PROJECT"_db "$BITRIX_PROJECT"_www "$BITRIX_PROJECT-catalog_postgres"; do
+                if printf '%s\n' "$volumes" | grep -Fxq -- "$volume"; then existing=1; fi
+            done
+            if [ "$existing" = 0 ]; then
+                mkdir -p .local-login
+                printf '%s\n' "$owner" > "$pending"
+            fi
+        fi
+    fi
+    if [ "$existing" = 1 ]; then
+        for kind in account organizer admin; do
+            [ -s ".local-login/$kind.json" ] || { echo "Нет исходных реквизитов $kind. Роли не выдаются." >&2; exit 1; }
+        done
+    fi
+    sh infra/prepare-doubles.sh
     mkdir -p .local-login
     if [ -n "$overlay" ] && [ "${EVENTHUB_DEV_ALIASES:-0}" = 1 ]; then
         demo_payments=1
@@ -77,15 +112,37 @@ login-up|login-localhost-up)
         ${COMPOSE:-docker compose} -p "$BITRIX_PROJECT" --env-file apps/bitrix/.local/settings.env -f apps/bitrix/compose.yaml \
             exec -T -e EVENTHUB_DEV_REGISTRATION=1 cms php83 -d short_open_tag=On /www/local/modules/eventhub.content/seed.php
     fi
-    ids=$(catalog run -T --rm --no-deps --user "$(id -u):$(id -g)" -e EVENTHUB_DEV_REGISTRATION="$demo" prepare)
+    # После начала подготовки аккаунтов повторный запуск может только проверять права.
+    if [ "$existing" = 0 ]; then rm -- "$pending"; fi
+    ids=$(catalog run -T --rm --no-deps --user "$(id -u):$(id -g)" -e EVENTHUB_DEV_REGISTRATION="$demo" -e REVIEW_EXISTING="$existing" prepare)
     organizer=${ids% *}
     admin=${ids#* }
     case "$organizer:$admin" in *[!0-9:]*|:*|*:) echo 'Подготовка не вернула ID сотрудников.' >&2; exit 1;; esac
     test "$organizer" != "$admin" || exit 1
-    ${COMPOSE:-docker compose} -p "$BITRIX_PROJECT" --env-file apps/bitrix/.local/settings.env -f apps/bitrix/compose.yaml \
-        exec -T -e REVIEW_ORGANIZER_ID="$organizer" cms php83 -d short_open_tag=On < infra/login/assign-organizer.php
-    catalog exec -T api php bin/staff-role.php grant "$organizer" organizer
-    catalog exec -T api php bin/staff-role.php grant "$admin" admin
+    if [ "$existing" = 0 ]; then
+        cms -e REVIEW_ORGANIZER_ID="$organizer" cms php83 -d short_open_tag=On < infra/login/assign-organizer.php
+        catalog exec -T api php bin/staff-role.php grant "$organizer" organizer
+        catalog exec -T api php bin/staff-role.php grant "$admin" admin
+    fi
+    if [ "$demo" = 1 ]; then
+        bx=$(REVIEW_CREDENTIALS="$(cat .local-login/organizer.json)" cms -e REVIEW_CREDENTIALS \
+            -e REVIEW_EXISTING="$existing" cms php83 -d short_open_tag=On < infra/login/cms-organizer.php)
+        case "$bx" in ''|0*|*[!0-9]*) echo 'CMS не вернула ID сотрудника.' >&2; exit 1;; esac
+        linked() {
+            cms cms php83 -r '
+                $token = getenv("BITRIX_STATUS_TOKEN");
+                if (!$token || !getenv("EVENTHUB_STATUS_API")) exit(1);
+                $context = stream_context_create(["http"=>["timeout"=>3, "follow_location"=>0,
+                    "header"=>"Authorization: Bearer ".$token."\r\n"]]);
+                $body = @file_get_contents(getenv("EVENTHUB_STATUS_API")."/internal/bitrix/organizer/".$argv[1], false, $context);
+                exit((json_decode($body ?: "null", true)["accountId"] ?? null) === $argv[2] ? 0 : 1);' "$bx" "$organizer"
+        }
+        if ! linked; then
+            [ "$existing" = 0 ] || { echo 'Действующая связь CMS с организатором не подтверждена.' >&2; exit 1; }
+            catalog exec -T api php bin/bitrix-staff-link.php link "$bx" "$organizer"
+            linked || { echo 'CMS не подтвердила привязку через API.' >&2; exit 1; }
+        fi
+    fi
     catalog exec -T api php -r '
         require "vendor/autoload.php";
         $access = new App\Organizer\Participants(new PDO(getenv("DB_DSN"),getenv("DB_USER"),getenv("DB_PASSWORD")));
@@ -97,10 +154,14 @@ login-up|login-localhost-up)
         fwrite(STDERR,"Не подтверждено назначение из Битрикса.\n"); exit(1);' "$organizer"
     if [ -n "$overlay" ]; then
         echo "Откройте $ACCOUNT_WEB_ORIGIN/login в обычном браузере. Организатор: .local-login/organizer.json"
-        if [ "$demo" = 1 ]; then echo "Бесплатная запись: $ACCOUNT_WEB_ORIGIN/events/dev-open-meeting"; fi
+        if [ "$demo" = 1 ]; then
+            python3 infra/login/check-delivery.py
+            echo "CMS организатора: http://$host:$BITRIX_PORT/bitrix/admin/eventhub_organizer.php"
+        fi
     else
         echo 'Реквизиты: .local-login/account.json, organizer.json и admin.json в том же каталоге. Для входа выполните make login-browser.'
     fi
+    printf '%s\n' "$BITRIX_PROJECT" > .local-login/demo-staff
     ;;
 login-down)
     if [ -s .local-login/gateway-secret ]; then

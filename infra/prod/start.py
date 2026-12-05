@@ -38,6 +38,7 @@ api = endpoint("ACCOUNT_API_ORIGIN", {"https"}, True)
 if web == api:
     fail("ACCOUNT_API_ORIGIN (нужен отдельный адрес API)")
 endpoint("BITRIX_EXPORT_URL", {"http", "https"})
+required("BITRIX_STATUS_TOKEN")
 endpoint("UNLEASH_FEATURES_URL", {"https", "http"})
 required("UNLEASH_CLIENT_TOKEN")
 required("REGISTRATION_EMPLOYEE_DOMAINS")

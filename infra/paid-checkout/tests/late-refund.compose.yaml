@@ -1,0 +1,49 @@
+x-api: &api
+  image: ${COMPOSE_PROJECT_NAME:?}-api:local
+  environment:
+    DB_DSN: pgsql:host=db;dbname=postgres
+    DB_USER: postgres
+    DB_PASSWORD: ${AUDIT_DB_PASSWORD:?}
+    GATEWAY_SECRET: ${AUDIT_GATEWAY_SECRET:?}
+    GATEWAY_URL: http://gateway:8080
+    CONTENT_SOURCE: bitrix
+    ISOLATED_AUDIT_TEST: "1"
+  depends_on:
+    init: {condition: service_completed_successfully}
+services:
+  db:
+    image: postgres:17-alpine
+    environment: {POSTGRES_PASSWORD: "${AUDIT_DB_PASSWORD:?}"}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck: {test: [CMD, pg_isready, -U, postgres], interval: 1s, timeout: 2s, retries: 30}
+  init:
+    <<: *api
+    build: ../../../apps/api
+    command: [php, bin/prod-migrate.php]
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    <<: *api
+    command: [sh, bin/start.sh]
+  notifications:
+    <<: *api
+    command: [php, bin/payment-notifications.php]
+  refunds:
+    <<: *api
+    command: [php, bin/payment-refunds.php]
+  gateway:
+    image: node:22-alpine
+    volumes: [../../../product-test/doubles/src:/src:ro]
+    command: [node, /src/gateway.js]
+    environment:
+      STATE_FILE: /tmp/gateway.json
+      GATEWAY_SECRET: ${AUDIT_GATEWAY_SECRET:?}
+      GATEWAY_WEBHOOK_URL: http://api:8080/webhooks/gateway
+      GATEWAY_WEBHOOK_DUPLICATE_RATE: "1"
+      GATEWAY_WEBHOOK_LATE_RATE: "0"
+      GATEWAY_WEBHOOK_LATE_MAX_SECONDS: "5"
+      GATEWAY_ERROR_RATE: "0"
+      GATEWAY_TIMEOUT_RATE: "0"
+    healthcheck: {test: [CMD, wget, -qO-, "http://127.0.0.1:8080/health"], interval: 1s, timeout: 2s, retries: 30}
+networks:
+  default: {internal: true}

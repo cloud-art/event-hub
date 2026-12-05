@@ -1,0 +1,13 @@
+x-php: &php
+  image: ${AUDIT_PHP_IMAGE:?}
+  pull_policy: never
+  volumes:
+    - ${AUDIT_ROOT:?}/apps/api/src:/app/src:ro
+    - ${AUDIT_ROOT:?}/apps/api/bin:/app/bin:ro
+    - ${AUDIT_ROOT:?}/apps/api/config:/app/config:ro
+    - ${AUDIT_ROOT:?}/apps/api/tests:/app/tests:ro
+    - ${AUDIT_ROOT:?}/apps/api/public:/app/public:ro
+    - ${AUDIT_ROOT:?}/apps/api/migrations:/app/migrations:ro
+services:
+  init: *php
+  api: *php

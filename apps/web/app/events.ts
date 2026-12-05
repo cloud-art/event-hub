@@ -1,4 +1,5 @@
 import { getAvailability, getPublicEvent, listPublicEvents } from "../lib/generated/clients/index.ts";
+import { eventZone } from "../lib/event-stamp.ts";
 import type { PublicEvent as EventItem, GetPublicEventQueryParams, ListPublicEventsQueryParams } from "../lib/generated/types/index.ts";
 export type { EventItem };
 export type PublicLang = NonNullable<GetPublicEventQueryParams["lang"]>;
@@ -32,13 +33,20 @@ export async function availability(id: string) {
 }
 
 export function startTime(event: EventItem, lang: PublicLang = "ru") {
-  return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "ru-RU", {
-    timeZone: event.format === "online" ? "Europe/Moscow" : event.timezone, dateStyle: "long", timeStyle: "short",
-  }).format(new Date(event.startsAt));
+  return eventTime(event, event.startsAt, lang);
 }
 
 export function eventTime(event: EventItem, value: string, lang: PublicLang = "ru") {
   return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "ru-RU", {
-    timeZone: event.format === "online" ? "Europe/Moscow" : event.timezone, dateStyle: "long", timeStyle: "short",
+    timeZone: eventZone(event), dateStyle: "long", timeStyle: "short",
   }).format(new Date(value));
+}
+
+export function publicPrice(value: EventItem["price"], lang: PublicLang) {
+  if (typeof value !== "string" || !/^\d+(?:\.\d{1,2}0*)?$/.test(value)) return null;
+  if (!/[1-9]/.test(value)) return lang === "en" ? "Free" : "Бесплатно";
+  const amount = new Intl.NumberFormat(lang === "en" ? "en-GB" : "ru-RU", {
+    style: "currency", currency: "RUB",
+  }).format(value as `${number}`);
+  return `${lang === "en" ? "Price" : "Стоимость"}: ${amount}`;
 }

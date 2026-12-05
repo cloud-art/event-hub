@@ -9,6 +9,11 @@ env = dict(PATH=os.environ["PATH"], POSTGRES_PASSWORD="test-postgres", EVENTHUB_
 env.update(GATEWAY_URL="http://gateway:8080", GATEWAY_PUBLIC_ORIGIN="https://pay.example.test",
            GATEWAY_SHOP_ID="test-shop", GATEWAY_SECRET="test-secret", REGISTRATION_EMPLOYEE_DOMAINS="staff.invalid",
            UNLEASH_FEATURES_URL="http://flags/api/client/features", UNLEASH_CLIENT_TOKEN="test-token")
+compose = ["docker", "compose", "--env-file", "/dev/null", "-f", "compose.prod.yaml", "config"]
+for token in ({}, {"BITRIX_STATUS_TOKEN": ""}):
+    result = subprocess.run(compose + ["--quiet"], env=env | token, capture_output=True, timeout=15)
+    assert result.returncode and b"BITRIX_STATUS_TOKEN" in result.stderr
+env.update(BITRIX_STATUS_TOKEN="prod-test-only", EVENTHUB_DEV_ALIASES="1", EVENTHUB_DEV_REGISTRATION="1")
 for enabled in (False, True):
     recovery = dict(ACCOUNT_RECOVERY_WEB_ORIGIN="https://recovery.example.test",
                     ACCOUNT_RECOVERY_REQUEST_PATH="/accounts/recovery/request",
@@ -16,6 +21,10 @@ for enabled in (False, True):
     config = subprocess.check_output(["docker", "compose", "--env-file", "/dev/null", "-f", "compose.prod.yaml",
                                       "config", "--format", "json"], env=env | (recovery if enabled else {}), timeout=15)
     services = json.loads(config)["services"]
+    assert services["api"]["environment"]["BITRIX_STATUS_TOKEN"] == env["BITRIX_STATUS_TOKEN"]
+    assert not {"prepare", "gateway", "mailpit", "cms"} & services.keys()
+    for service in services.values():
+        assert not {"EVENTHUB_DEV_ALIASES", "EVENTHUB_DEV_REGISTRATION"} & service.get("environment", {}).keys()
     for service, keys in (("flag-sync", ["UNLEASH_FEATURES_URL", "UNLEASH_CLIENT_TOKEN"]),
                           ("api", ["GATEWAY_SECRET", "GATEWAY_URL", "GATEWAY_PUBLIC_ORIGIN", "REGISTRATION_EMPLOYEE_DOMAINS"]),
                           ("payment-refunds", ["SMTP_URL", "MAIL_FROM", "GATEWAY_SECRET"]),

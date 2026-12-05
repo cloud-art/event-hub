@@ -1,9 +1,12 @@
 COMPOSE ?= docker compose
 .DEFAULT_GOAL := start
 
-.PHONY: start
+.PHONY: start demo
 start:
 	@sh infra/start.sh
+
+demo:
+	@EVENTHUB_ENV=dev sh infra/start.sh
 
 .PHONY: up check down
 up:
@@ -68,3 +71,7 @@ bitrix-down:
 .PHONY: login-up login-localhost-up login-down login-browser login-browser-wsl login-check
 login-up login-localhost-up login-down login-browser login-browser-wsl login-check:
 	@sh infra/login/stand.sh $@
+
+.PHONY: demo-check-revoke
+demo-check-revoke:
+	@python3 infra/login/tests/revoke.py

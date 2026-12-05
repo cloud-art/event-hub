@@ -19,3 +19,9 @@ foreach (['first','second'] as $name) {
     echo "$name=$cms\n";
 }
 CIBlockElement::SetPropertyValuesEx($id,$block,['ORGANIZER_ID'=>'401']);
+$element = new CIBlockElement();
+if (!$element->Update($id, ['ACTIVE'=>'N'])) throw new RuntimeException($element->LAST_ERROR);
+CIBlockElement::SetPropertyValuesEx($id,$block,['HALL_CAPACITY'=>false]);
+if (!$element->Add(['IBLOCK_ID'=>$block,'XML_ID'=>'audit-rollback','NAME'=>'Черновик без цены','ACTIVE'=>'N',
+    'PROPERTY_VALUES'=>['ORGANIZER_ID'=>'401','EVENT_FORMAT'=>'очный','HALL_CAPACITY'=>'3',
+        'TIMEZONE'=>'Europe/Moscow','REGISTRATION_OPENS'=>'2027-03-01 09:00']])) throw new RuntimeException($element->LAST_ERROR);

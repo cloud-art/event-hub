@@ -13,6 +13,35 @@ if (!\Bitrix\Main\Loader::includeModule('iblock')) {
 }
 
 $type = 'eventhub';
+require_once __DIR__.'/guards.php';
+$eventsBlock = CIBlock::GetList([], ['TYPE'=>$type,'=CODE'=>'events','CHECK_PERMISSIONS'=>'N'])->Fetch();
+if ($eventsBlock) {
+    $keys = $sessions = [];
+    $ambiguous = false;
+    $existing = CIBlockElement::GetList([], ['IBLOCK_ID'=>$eventsBlock['ID']], false, false,
+        ['ID','XML_ID','NAME','ACTIVE']);
+    while ($row = $existing->Fetch()) {
+        $id = $row['ID'];
+        $key = $row['XML_ID'];
+        if (isset($keys[$key])) {
+            fwrite(STDERR, "Повтор внешнего кода: элементы {$keys[$key]} и $id.\n");
+            $ambiguous = true;
+        }
+        $keys[$key] = $id;
+        $values = [];
+        $props = CIBlockElement::GetProperty($eventsBlock['ID'], $id, [], []);
+        while ($prop = $props->Fetch()) $values[$prop['CODE']] = $prop['VALUE'];
+        $session = $row['NAME']."\0".($values['STARTS_AT'] ?? '');
+        if (isset($sessions[$session])) {
+            fwrite(STDERR, "Проверьте совпадение названия и начала: элементы {$sessions[$session]} и $id.\n");
+        }
+        $sessions[$session] = $id;
+        if ($row['ACTIVE'] === 'Y' && ($errors = EventHubContentGuards::termErrors($values))) {
+            fwrite(STDERR, "Опубликованное мероприятие $id: ".implode(' ', $errors)."\n");
+        }
+    }
+    if ($ambiguous) throw new RuntimeException('Наполнение остановлено до разбора повторяющихся ключей.');
+}
 if (!CIBlockType::GetByID($type)->Fetch()) {
     $types = new CIBlockType();
     if (!$types->Add(['ID' => $type, 'SECTIONS' => 'N', 'LANG' => [
@@ -101,7 +130,7 @@ $venues = ['Мастерская на набережной' => 'print-workshop',
 $speakers = ['Анна Белова' => 'anna-belova', 'Олег Лапин' => 'oleg-lapin'];
 $participation = [
     'print-studio' => ['THEME' => 'Печать', 'EVENT_FORMAT' => 'гибридный', 'HALL_CAPACITY' => 1, 'PRICE' => '0', 'REGISTRATION_OPENS' => '2027-03-01 09:00'],
-    'city-archive' => ['THEME' => 'История', 'EVENT_FORMAT' => 'очный'],
+    'city-archive' => ['THEME' => 'История', 'EVENT_FORMAT' => 'очный', 'HALL_CAPACITY'=>20, 'PRICE'=>'125.00', 'REGISTRATION_OPENS'=>'2027-03-01 09:00'],
     'draft-session' => ['EVENT_FORMAT' => 'онлайн'],
 ];
 foreach (json_decode(file_get_contents('/dist/events.json'), true, flags: JSON_THROW_ON_ERROR) as $event) {
@@ -119,7 +148,7 @@ foreach (json_decode(file_get_contents('/dist/events.json'), true, flags: JSON_T
 if (getenv('EVENTHUB_DEV_REGISTRATION') === '1') {
     $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Moscow'));
     $start = $now->modify('+30 days')->setTime(12, 0)->format(DateTimeInterface::ATOM);
-    $id = ensureElement($blocks['events'], 'dev-open-meeting', 'Открытая онлайн-встреча', [
+    ensureElement($blocks['events'], 'dev-open-meeting', 'Открытая онлайн-встреча', [
         'ACTIVE' => 'Y', 'DETAIL_TEXT' => 'Знакомство с EventHub и ответы на вопросы участников.',
         'PROPERTY_VALUES' => [
             'CITY' => 'Москва', 'VENUE' => ensureElement($blocks['venues'], 'dev-online', 'Онлайн'),
@@ -128,18 +157,10 @@ if (getenv('EVENTHUB_DEV_REGISTRATION') === '1') {
             'EVENT_FORMAT' => 'онлайн', 'PRICE' => '0',
         ],
     ]);
-    $previous = CIBlockElement::GetProperty($blocks['events'], $id, [], ['CODE'=>'STARTS_AT'])->Fetch();
-    if (new DateTimeImmutable($previous['VALUE']) <= $now) {
-        CIBlockElement::SetPropertyValuesEx($id, $blocks['events'], ['STARTS_AT'=>$start]);
-    }
-    $paid = ensureElement($blocks['events'], 'dev-paid-meeting', 'Платная онлайн-встреча', [
+    ensureElement($blocks['events'], 'dev-paid-meeting', 'Платная онлайн-встреча', [
         'ACTIVE'=>'Y', 'DETAIL_TEXT'=>'Демонстрационная встреча для проверки оплаты.',
         'PROPERTY_VALUES'=>['CITY'=>'Москва','VENUE'=>ensureElement($blocks['venues'],'dev-online','Онлайн'),
             'STARTS_AT'=>$start,'TIMEZONE'=>'Europe/Moscow','REGISTRATION_OPENS'=>$now->modify('-1 day')->format('Y-m-d H:i'),
             'EVENT_FORMAT'=>'онлайн','PRICE'=>'125.00'],
     ]);
-    $previous = CIBlockElement::GetProperty($blocks['events'], $paid, [], ['CODE'=>'STARTS_AT'])->Fetch();
-    if (new DateTimeImmutable($previous['VALUE']) <= $now) {
-        CIBlockElement::SetPropertyValuesEx($paid, $blocks['events'], ['STARTS_AT'=>$start]);
-    }
 }

@@ -38,6 +38,11 @@ try {
     assert($cookie->getName() === '__Host-eventhub' && $cookie->isSecure() && $cookie->isHttpOnly()
         && $cookie->getSameSite() === 'lax' && $cookie->getDomain() === null && $cookie->getPath() === '/');
     $jar = [$cookie->getName() => $cookie->getValue()];
+    // Оба срока выданы одним INSERT: отсчитываем сутки от момента выдачи, а не от часов PHP.
+    $issued = $db->prepare("SELECT expires_at = access_until - interval '15 minutes' + interval '24 hours'
+        FROM account_sessions WHERE refresh_hash=?");
+    $issued->execute([hash('sha256', $cookie->getValue())]);
+    assert($issued->fetchColumn() === true);
     assert($call("$browser/refresh", cookies: $jar)->getStatusCode() === 403);
     assert($call($browser, 'DELETE', cookies: $jar)->getStatusCode() === 403);
     $renewed = $call("$browser/refresh", cookies: $jar, headers: $origin)->headers->getCookies()[0];
@@ -47,12 +52,27 @@ try {
     assert($logout->getStatusCode() === 204 && $logout->headers->getCookies()[0]->isCleared());
     assert($call("$browser/refresh", cookies: $jar, headers: $origin)->getStatusCode() === 401);
 
+    $cookie = $call($browser, body: $credentials, headers: $origin)->headers->getCookies()[0];
+    $deadline = $db->prepare("UPDATE account_sessions SET expires_at=clock_timestamp() + CAST(? AS interval)
+        WHERE client='browser' AND refresh_hash=? RETURNING extract(epoch FROM expires_at)::bigint");
+    $deadline->execute(['30 seconds', hash('sha256', $cookie->getValue())]);
+    $absoluteExpiry = (int)$deadline->fetchColumn();
+    $response = $call("$browser/refresh", cookies: [$cookie->getName()=>$cookie->getValue()], headers: $origin);
+    assert($response->getStatusCode() === 204);
+    $cookie = $response->headers->getCookies()[0];
+    assert($cookie->getExpiresTime() === $absoluteExpiry);
+    $deadline->execute(['0 seconds', hash('sha256', $cookie->getValue())]);
+    assert($deadline->fetchColumn() !== false);
+    assert($call("$browser/refresh", cookies: [$cookie->getName()=>$cookie->getValue()], headers: $origin)->getStatusCode() === 401);
+
     $path = 'sessions/token';
     $login = fn () => json_decode($call($path, body: $credentials)->getContent(), true);
     $refresh = fn ($pair) => $call("$path/refresh", body: ['refresh_token' => $pair['refresh_token']]);
     $exit = fn ($pair) => $call($path, 'DELETE', headers: ['HTTP_AUTHORIZATION' => 'Bearer '.$pair['access_token']]);
     $first = $login();
     assert($first['expires_in'] === 900);
+    $issued->execute([hash('sha256', $first['refresh_token'])]);
+    assert($issued->fetchColumn() === true);
     $db->exec("UPDATE account_sessions SET access_until=now()");
     assert($exit($first)->getStatusCode() === 401);
     $second = json_decode($refresh($first)->getContent(), true);

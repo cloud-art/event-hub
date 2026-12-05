@@ -40,7 +40,7 @@ case 'export':
     $summary=request($base)['events'][0]['summary'];
     $content=(new EventProjection($db))->find('print-studio');
     assert($summary['occupied']===0);
-    foreach (['startsAt','timezone','city','venue','theme'] as $key) assert(($summary[$key] ?? null)===($content[$key] ?? null));
+    foreach (['startsAt','timezone','format','city','venue','theme'] as $key) assert(($summary[$key] ?? null)===($content[$key] ?? null));
     request($event.'/participants',2,'GET',403);
     request($event.'/participants',4,'GET',403);
     assert(count(request($base,3)['events']) >= 3);

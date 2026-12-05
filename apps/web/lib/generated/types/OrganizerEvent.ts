@@ -4,6 +4,14 @@
 */
 
 
+export const summaryFormatEnum = {
+    "online": "online",
+    "onsite": "onsite",
+    "hybrid": "hybrid"
+} as const;
+
+export type SummaryFormatEnum = (typeof summaryFormatEnum)[keyof typeof summaryFormatEnum];
+
 export type OrganizerEvent = {
     /**
      * @type string
@@ -37,6 +45,10 @@ export type OrganizerEvent = {
          * @type string
         */
         timezone: string;
+        /**
+         * @type string | undefined
+        */
+        format?: SummaryFormatEnum;
         /**
          * @type string
         */

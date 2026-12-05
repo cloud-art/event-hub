@@ -75,7 +75,8 @@ final class PaymentNotifications
         if ($group['captured_at'] !== null) return 'already_processed';
         if (!$canceled && $group['same_instant']) return 'withdrawal_time_conflict';
         $timelyRescheduled = $group['timely'] && $group['shortened_to_start'] && $group['withdrawal_requested_at'] === null;
-        if (!$canceled && ((!$group['timely'] && !$group['late']) || (!$group['before_start'] && !$group['paid_after'] && !$timelyRescheduled))) return 'deferred_recovery';
+        $afterStart = !$group['before_start'] && !$group['paid_after'] && !$timelyRescheduled;
+        if (!$canceled && ((!$group['timely'] && !$group['late']) || ($afterStart && !$group['late']))) return 'deferred_recovery';
         $people = json_decode($group['participants'], true, flags: JSON_THROW_ON_ERROR);
         $this->db->exec('SAVEPOINT confirmation');
         try {
@@ -101,6 +102,20 @@ final class PaymentNotifications
         if ($group['late']) {
             $modes = [];
             foreach ($people as [,$email,$mode]) $modes[$email] = $mode;
+            if ($afterStart) {
+                // После фиксации captured_at баланс уже не учитывает свою истёкшую бронь.
+                $balance = $this->db->prepare('SELECT '.SeatInventory::HALL_BALANCE_SQL." FROM events
+                    WHERE id=? AND content->>'format' IN ('onsite','hybrid')");
+                $balance->execute([$group['event_id']]);
+                $remaining = $balance->fetchColumn();
+                $hall = count(array_keys($modes, 'hall', true));
+                if (!$hall || $remaining === false || $remaining === null || $remaining >= $hall) {
+                    $this->db->exec('ROLLBACK TO SAVEPOINT confirmation');
+                    return 'deferred_recovery';
+                }
+                $this->queueRefund($payment,$amount);
+                return 'refund_required_insufficient';
+            }
             $result = (new SeatInventory($this->db))->recoverInTransaction($group['event_id'], $hold, $modes, $group['booker_id']);
             if ($result !== 'allocated') {
                 $this->queueRefund($payment,$amount);
