@@ -1,0 +1,233 @@
+{
+  "revision": "194683d",
+  "browser": "142.0.7444.59",
+  "workers": 1,
+  "cases": [
+    {
+      "role": "participant",
+      "lang": "ru",
+      "ok": true,
+      "stage": "завершено",
+      "card": "https://web.eventhub.test/events/print-studio?lang=ru#program",
+      "cardTitle": "Студия печатной графики",
+      "guest": 401,
+      "link": "/login?lang=ru&returnTo=%2Fevents%2Fprint-studio%3Flang%3Dru%23program",
+      "loginUrl": "https://web.eventhub.test/login?lang=ru&returnTo=%2Fevents%2Fprint-studio%3Flang%3Dru%23program",
+      "loginHeadings": [
+        "Студия печатной графики",
+        "Вход"
+      ],
+      "button": "Войти",
+      "passwordLabel": "Пароль",
+      "loginStatus": 204,
+      "returnUrl": "https://web.eventhub.test/events/print-studio?lang=ru#program",
+      "afterHeadings": [
+        "Студия печатной графики"
+      ],
+      "memberStatus": 200,
+      "navigation": [
+        "Каталог",
+        "Мои мероприятия"
+      ],
+      "roles": {
+        "status": 403,
+        "events": []
+      }
+    },
+    {
+      "role": "participant",
+      "lang": "en",
+      "ok": true,
+      "stage": "завершено",
+      "card": "https://web.eventhub.test/events/print-studio?lang=en#program",
+      "cardTitle": "Printmaking studio",
+      "guest": 401,
+      "link": "/login?lang=en&returnTo=%2Fevents%2Fprint-studio%3Flang%3Den%23program",
+      "loginUrl": "https://web.eventhub.test/login?lang=en&returnTo=%2Fevents%2Fprint-studio%3Flang%3Den%23program",
+      "loginHeadings": [
+        "Printmaking studio",
+        "Sign in"
+      ],
+      "button": "Sign in",
+      "passwordLabel": "Password",
+      "loginStatus": 204,
+      "returnUrl": "https://web.eventhub.test/events/print-studio?lang=en#program",
+      "afterHeadings": [
+        "Printmaking studio"
+      ],
+      "memberStatus": 200,
+      "navigation": [
+        "Catalog",
+        "My events"
+      ],
+      "roles": {
+        "status": 403,
+        "events": []
+      }
+    },
+    {
+      "role": "organizer",
+      "lang": "ru",
+      "ok": false,
+      "stage": "сверка",
+      "card": "https://web.eventhub.test/events/print-studio?lang=ru#program",
+      "cardTitle": "Студия печатной графики",
+      "guest": 401,
+      "link": "/login?lang=ru&returnTo=%2Fevents%2Fprint-studio%3Flang%3Dru%23program",
+      "loginUrl": "https://web.eventhub.test/login?lang=ru&returnTo=%2Fevents%2Fprint-studio%3Flang%3Dru%23program",
+      "loginHeadings": [
+        "Студия печатной графики",
+        "Вход"
+      ],
+      "button": "Войти",
+      "passwordLabel": "Пароль",
+      "loginStatus": 204,
+      "returnUrl": "https://web.eventhub.test/events/print-studio?lang=ru#program",
+      "afterHeadings": [
+        "Студия печатной графики"
+      ],
+      "memberStatus": 200,
+      "navigation": [
+        "Каталог",
+        "Мои мероприятия"
+      ],
+      "roles": {
+        "status": 403,
+        "events": []
+      },
+      "observedUrl": "https://web.eventhub.test/events/print-studio?lang=ru#program",
+      "observedHeadings": [
+        "Студия печатной графики",
+        "Бесплатная запись",
+        "Программа",
+        "Спикеры"
+      ],
+      "alerts": [
+        ""
+      ]
+    },
+    {
+      "role": "organizer",
+      "lang": "en",
+      "ok": false,
+      "stage": "сверка",
+      "card": "https://web.eventhub.test/events/print-studio?lang=en#program",
+      "cardTitle": "Printmaking studio",
+      "guest": 401,
+      "link": "/login?lang=en&returnTo=%2Fevents%2Fprint-studio%3Flang%3Den%23program",
+      "loginUrl": "https://web.eventhub.test/login?lang=en&returnTo=%2Fevents%2Fprint-studio%3Flang%3Den%23program",
+      "loginHeadings": [
+        "Printmaking studio",
+        "Sign in"
+      ],
+      "button": "Sign in",
+      "passwordLabel": "Password",
+      "loginStatus": 204,
+      "returnUrl": "https://web.eventhub.test/events/print-studio?lang=en#program",
+      "afterHeadings": [
+        "Printmaking studio"
+      ],
+      "memberStatus": 200,
+      "navigation": [
+        "Catalog",
+        "My events"
+      ],
+      "roles": {
+        "status": 403,
+        "events": []
+      },
+      "observedUrl": "https://web.eventhub.test/events/print-studio?lang=en#program",
+      "observedHeadings": [
+        "Printmaking studio",
+        "Free registration",
+        "Program",
+        "Speakers"
+      ],
+      "alerts": [
+        ""
+      ]
+    },
+    {
+      "role": "admin",
+      "lang": "ru",
+      "ok": false,
+      "stage": "сверка",
+      "card": "https://web.eventhub.test/events/print-studio?lang=ru#program",
+      "cardTitle": "Студия печатной графики",
+      "guest": 401,
+      "link": "/login?lang=ru&returnTo=%2Fevents%2Fprint-studio%3Flang%3Dru%23program",
+      "loginUrl": "https://web.eventhub.test/login?lang=ru&returnTo=%2Fevents%2Fprint-studio%3Flang%3Dru%23program",
+      "loginHeadings": [
+        "Студия печатной графики",
+        "Вход"
+      ],
+      "button": "Войти",
+      "passwordLabel": "Пароль",
+      "loginStatus": 204,
+      "returnUrl": "https://web.eventhub.test/events/print-studio?lang=ru#program",
+      "afterHeadings": [
+        "Студия печатной графики"
+      ],
+      "memberStatus": 200,
+      "navigation": [
+        "Каталог",
+        "Мои мероприятия"
+      ],
+      "roles": {
+        "status": 403,
+        "events": []
+      },
+      "observedUrl": "https://web.eventhub.test/events/print-studio?lang=ru#program",
+      "observedHeadings": [
+        "Студия печатной графики",
+        "Бесплатная запись",
+        "Программа",
+        "Спикеры"
+      ],
+      "alerts": [
+        ""
+      ]
+    },
+    {
+      "role": "admin",
+      "lang": "en",
+      "ok": false,
+      "stage": "сверка",
+      "card": "https://web.eventhub.test/events/print-studio?lang=en#program",
+      "cardTitle": "Printmaking studio",
+      "guest": 401,
+      "link": "/login?lang=en&returnTo=%2Fevents%2Fprint-studio%3Flang%3Den%23program",
+      "loginUrl": "https://web.eventhub.test/login?lang=en&returnTo=%2Fevents%2Fprint-studio%3Flang%3Den%23program",
+      "loginHeadings": [
+        "Printmaking studio",
+        "Sign in"
+      ],
+      "button": "Sign in",
+      "passwordLabel": "Password",
+      "loginStatus": 204,
+      "returnUrl": "https://web.eventhub.test/events/print-studio?lang=en#program",
+      "afterHeadings": [
+        "Printmaking studio"
+      ],
+      "memberStatus": 200,
+      "navigation": [
+        "Catalog",
+        "My events"
+      ],
+      "roles": {
+        "status": 403,
+        "events": []
+      },
+      "observedUrl": "https://web.eventhub.test/events/print-studio?lang=en#program",
+      "observedHeadings": [
+        "Printmaking studio",
+        "Free registration",
+        "Program",
+        "Speakers"
+      ],
+      "alerts": [
+        ""
+      ]
+    }
+  ]
+}
