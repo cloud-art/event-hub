@@ -53,12 +53,19 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     await page.waitForFunction(() => !document.querySelector("main [role=alert]") && !document.body.innerText.includes("Загрузка"));
     assert.deepEqual(deleted, ["first", "first", "first", "second"]);
     assert.equal(await page.getByText("Мероприятие недоступно.").count(), 0);
-    rows = [{ id: "third", email: "three@example.invalid" }];
+    const third = "38a175c2-7cf8-41cf-b8dc-ab18853a8e8f";
+    rows = [{ id: third, email: "three@example.invalid", canCancel: true }];
     result = 401;
     await page.reload();
     await select(rows[0].email);
     await button("Подтвердить отмену").click();
-    await page.waitForURL(u => u.pathname === "/login" && u.searchParams.get("returnTo") === "/me/events/lesson");
+    await page.waitForURL(u => u.pathname === "/login" && u.searchParams.get("returnTo") === `/me/events/lesson#cancel=${third}`);
     assert.equal(await page.getByText(rows[0].email).count(), 0);
+    const before = deleted.length;
+    await page.goto(new URL(new URL(page.url()).searchParams.get("returnTo"), process.env.WEB_URL).href);
+    await page.getByRole("dialog").getByText(rows[0].email).waitFor();
+    assert.equal(deleted.length, before);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.getByRole("dialog").count(), 0);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

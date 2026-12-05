@@ -115,10 +115,7 @@ function ParticipantList({ origin, id, cancelled, q, canCancel, onError, lang }:
   if (pages.isError) return null;
   return <>
     {notice && <p className="my-4 text-destructive" role="alert">{notice}</p>}
-    <ParticipantsView rows={pages.data?.pages.flatMap(page => page.participants) ?? []} hasMore={pages.hasNextPage} loading={loading} lang={lang} canCancel={canCancel} canceling={canceling}
-      cancelRegistration={cancelRegistration}
-      loadMore={() => { void pages.fetchNextPage({ cancelRefetch: false }); }} />
-    <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground min-[851px]:ms-auto">
       {job?.state === "queued" && <p role="status">{en ? "Preparing file…" : "Готовим файл…"}</p>}
       {job?.state === "ready" && <p role="status">{en ? "File ready." : "Файл готов."}</p>}
       {job?.state === "failed" && <p role="alert" className="text-destructive">{en ? "Could not prepare file." : "Не удалось подготовить файл."}</p>}
@@ -127,5 +124,8 @@ function ParticipantList({ origin, id, cancelled, q, canCancel, onError, lang }:
         {job?.state === "ready" ? (en ? "Download CSV" : "Скачать CSV") : (en ? "Prepare CSV" : "Подготовить CSV")}
       </Button>
     </div>
+    <ParticipantsView rows={pages.data?.pages.flatMap(page => page.participants) ?? []} total={pages.data?.pages.at(-1)?.total} cancelledTotal={cancelled ? pages.data?.pages.at(-1)?.cancelledTotal : undefined} hasMore={pages.hasNextPage} loading={loading} lang={lang} canCancel={canCancel} canceling={canceling}
+      cancelRegistration={cancelRegistration}
+      loadMore={() => { void pages.fetchNextPage({ cancelRefetch: false }); }} />
   </>;
 }

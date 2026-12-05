@@ -16,8 +16,8 @@
   --accent-foreground: var(--primary);
   --destructive: #992b31;
   --destructive-foreground: #ffffff;
-  --success: #dcf0e2;
-  --success-foreground: #165139;
+  --success: #e1f1e7;
+  --success-foreground: #235c45;
   --border: #e8d6ca;
   --input: #9c6856;
   --ring: #275a99;
@@ -25,6 +25,7 @@
 }
 
 @theme inline {
+  --font-serif: Georgia, "Times New Roman", serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

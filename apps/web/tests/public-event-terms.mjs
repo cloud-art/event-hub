@@ -42,7 +42,7 @@ try {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium" });
   try {
     for (const lang of ["ru", "en"]) {
-      for (const [id, expected] of [["paid", "125.50"], ["free", "Бесплатное участие"], ["unknown", null]]) {
+      for (const [id, expected] of [["paid", "125.50"], ["free", "Бесплатно"], ["unknown", null]]) {
         const page = await browser.newPage({ timezoneId: "Asia/Vladivostok", javaScriptEnabled: false });
         const response = await page.goto(`${base}/events/terms-${id}?lang=${lang}`);
         assert.equal(response.status(), 200);
@@ -53,10 +53,11 @@ try {
           await terms.waitFor();
           assert.match(await terms.innerText(), id === "paid"
             ? new RegExp(lang === "ru" ? "125,50" : "125\\.50")
-            : new RegExp(lang === "ru" ? expected : "Free participation"));
+            : new RegExp(lang === "ru" ? expected : "\\bFree\\b"));
           assert.match(await terms.innerText(), lang === "ru" ? /1 марта 2027/ : /1 March 2027/);
         } else {
-          assert.equal(await terms.count(), 0);
+          await terms.waitFor();
+          assert.doesNotMatch(await terms.innerText(), /Бесплатно|\bFree\b|Стоимость:|Price:|Запись открывается|Registration opens|₽|RUB/);
         }
         assert.equal(await page.locator("main").getByRole("link", { name: lang === "ru" ? "Войти" : "Sign in" }).count(), 1);
         assert.equal(await page.locator("form").count(), 0);

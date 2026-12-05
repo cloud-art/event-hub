@@ -39,21 +39,22 @@ const base = process.env.WEB_URL || "http://web:3000";
       for (const query of ["", "?lang=ru", "?lang=en"]) {
         await page.goto(base + "/" + query);
         const lang = query.endsWith("en") ? "en" : "ru";
-        const rows = page.locator(".catalog > li");
+        const rows = page.locator(".catalog li");
         assert.equal(await rows.count(), events.length);
         for (const [i, event] of events.entries()) {
           const row = rows.nth(i), link = row.getByRole("link");
           assert.equal(await link.getAttribute("href"), `/events/${event.id}${query}`);
           const date = new Date(event.startsAt);
-          assert.equal(await row.locator("b").innerText(), new Intl.DateTimeFormat(lang, {
-            day: "numeric", month: "short", timeZone: event.timezone,
+          const timeZone = event.format === "online" ? "Europe/Moscow" : event.timezone;
+          assert.equal(await row.locator("xpath=ancestor::section[1]").locator("h2 time").innerText(), new Intl.DateTimeFormat(lang, {
+            day: "numeric", month: "long", timeZone,
           }).format(date));
-          assert.equal(await row.locator("time").innerText(), new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "ru-RU", {
-            dateStyle: "long", timeStyle: "short", timeZone: event.timezone,
-          }).format(date));
+          assert.equal((await row.locator("time").innerText()).replace(/\s+/g, " "), new Intl.DateTimeFormat(lang, {
+            hourCycle: "h23", hour: "2-digit", minute: "2-digit", timeZoneName: "shortOffset", timeZone,
+          }).format(date).replace("GMT", "UTC"));
           if (lang === "en") {
-            assert.deepEqual(await row.locator("bdi[lang=ru]").allTextContents(), [event.title, event.city, event.venue]);
-            assert.equal(await row.getByText("(Russian)", { exact: true }).count(), 3);
+            assert.deepEqual(await row.locator("bdi[lang=ru]").allTextContents(), [event.title, event.venue]);
+            assert.equal(await row.locator("xpath=ancestor::ul/preceding-sibling::h3[1]").locator("bdi[lang=ru]").innerText(), event.city);
           }
           await row.evaluate(el => el.scrollIntoView({ block: "center" }));
           assert.ok(await row.evaluate(el => {

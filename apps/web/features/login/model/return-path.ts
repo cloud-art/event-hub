@@ -1,11 +1,8 @@
 export function cardReturnPath(value: string | string[] | undefined): string {
-  if (typeof value !== "string" || !value.startsWith("/") || /[\\\u0000-\u001f\u007f]/.test(value)) return "/";
-  const base = "https://eventhub.invalid";
-  try {
-    const url = new URL(value, base);
-    if (url.origin !== base || !/^\/(?:(?:(?:ru|en)\/)?events\/[^/]+|me\/events(?:\/[a-z0-9-]+)?|organizer\/events)\/?$/.test(url.pathname)) return "/";
-    return url.pathname + url.search + url.hash;
-  } catch {
-    return "/";
-  }
+  if (typeof value !== "string" || new TextEncoder().encode(value).length > 2048 || /[\\\u0000-\u0020\u007f]/.test(value)) return "/";
+  const parts = /^(\/(?:(?:(?:(?:ru|en)\/)?events\/[a-z0-9-]+|me\/events(?:\/[a-z0-9-]+)?|organizer\/events)\/?)?)(?:\?[^#]*)?(?:#(.*))?$/u.exec(value);
+  if (!parts) return "/";
+  const [, route, fragment] = parts;
+  if (fragment === undefined || /^[a-zA-Z0-9_-]+$/.test(fragment)) return value;
+  return /^\/me\/events\/[a-z0-9-]+\/?$/.test(route) && /^(?:cancel|withdraw)=[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$/.test(fragment) ? value : "/";
 }

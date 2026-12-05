@@ -23,6 +23,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     await page.getByRole("link", { name: "Встреча" }).click();
     await page.waitForURL("**/me/events/lesson");
     await page.getByRole("heading", { name: "Встреча", level: 1 }).waitFor();
+    if (process.env.SHOTS) {
+      await page.getByText("Проверяем оплату", { exact: true }).waitFor();
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+        await page.screenshot({ fullPage: true, path: `${process.env.SHOTS}/paid-${width}.png` });
+      }
+    }
     for (const [label, next] of [["Проверяем оплату", "refunding"], ["Возврат в процессе", "refunded"], ["Оплата возвращена", null]]) {
       await page.getByText(label, { exact: true }).waitFor({ timeout: 12000 });
       assert.equal(await page.getByRole("button", { name: /оплатить/i }).count(), 0);

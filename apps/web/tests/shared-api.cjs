@@ -7,6 +7,18 @@ const query = "?lang=en&from=2000-01-01&sort=start";
 async function direct(path, init) {
   return fetch(api + path, { ...init, redirect: "error", signal: AbortSignal.timeout(10000) });
 }
+async function mailLink(email, path) {
+  for (let attempt=0;attempt<30;attempt++) {
+    const inbox=await (await fetch("http://mailpit:8025/api/v1/search?query="+encodeURIComponent("to:"+email))).json();
+    for (const {ID} of inbox.messages) {
+      const letter=await (await fetch("http://mailpit:8025/api/v1/message/"+ID)).json();
+      const link=letter.Text.trim().split("\n").at(-1);
+      if (link.startsWith(web+path+"?")) return new URL(link);
+    }
+    await new Promise(resolve=>setTimeout(resolve,500));
+  }
+  throw Error("Нет ожидаемого письма "+path);
+}
 async function main() {
   const accounts = JSON.parse(readFileSync(0, "utf8"));
   const guest = await direct("/me/events");
@@ -24,7 +36,7 @@ async function main() {
     assert.deepEqual(ids, (await catalog.json()).map(e => e.id));
     console.log("Подборка:", ids.join(", "));
     await publicPage.close();
-    for (const [i, { email, password, event, registration, organizer }] of accounts.entries()) {
+    for (const [i, { email, password, event, registration, organizer, hold }] of accounts.entries()) {
       const peer = accounts[1 - i];
       const token = await direct("/sessions/token", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }) });
@@ -53,17 +65,22 @@ async function main() {
       await link.waitFor();
       const data = await compare("/me/events", 200);
       assert.deepEqual(data.events.map(e => e.id), [event]);
+      assert.equal(data.events[0].isBooker,true);
+      assert.equal(data.events[0].invitationSource,en?undefined:"inviter@example.invalid");
+      assert.equal(data.events[0].freeParticipation,en?undefined:true);
+      if (!en) await page.getByText("Запись оформил: inviter@example.invalid",{exact:true}).waitFor();
+      assert.equal(await page.locator("main li").filter({hasText:en?" · Free":" · Бесплатно"}).count(),en?0:1);
       assert.equal(await page.locator('main li h2 a').count(), 1);
       assert.deepEqual((await compare("/me/navigation",200)).identity,{email});
       const path = `/me/events/${event}`;
       await link.click();
       await page.getByRole("listitem").filter({ hasText: email }).waitFor();
       const detail = await compare(path, 200);
-      assert.deepEqual(detail.registrations, [{ id: registration, email,canCancel:!!data.events[0].cancellableOwnSeatId }]);
+      assert.deepEqual(detail.registrations.find(r=>r.email===email), { id: registration, email,canCancel:!!data.events[0].cancellableOwnSeatId });
       assert.equal(detail.isParticipant, true);
       assert.equal(await page.getByText(peer.email, { exact: false }).count(), 0);
       assert.equal(detail.registrations[0].canCancel,true);
-      await page.getByRole("button",{name:en?"Cancel registration":"Отменить запись",exact:true}).click();
+      await page.getByRole("listitem").filter({hasText:email}).getByRole("button",{name:en?"Cancel registration":"Отменить запись",exact:true}).click();
       await page.getByRole("dialog").getByRole("button",{name:en?"Confirm cancellation":"Подтвердить отмену"}).click();
       await page.getByRole("heading",{name:en?"History":"История",exact:true}).waitFor();
       await page.reload();
@@ -124,26 +141,67 @@ async function main() {
         await page.getByText("Registration confirmed. Participants: 1.",{exact:true}).waitFor();
         assert.equal((await compare("/me"+free,200)).registrations.length,3);
       }
-      await page.goto(web+"/recover?lang="+(en?"en":"ru")+"&returnTo=/me/events");
+      await page.goto(web+"/me/events"+suffix);
+      const freeCard=page.locator("main li").filter({has:page.locator(`a[href="/me${free}${suffix}"]`)});
+      await freeCard.getByText(en?/ · Free$/:/ · Бесплатно$/).waitFor();
+      const lang=en?"en":"ru";
+      const target=en?`${path}?lang=en&from=mail#withdraw=${hold}`:`/me${free}?lang=ru&from=mail#cancel=${group.registrations.find(r=>r.email===email).id}`;
+      await page.goto(web+"/recover?"+new URLSearchParams({lang,returnTo:target}));
       await page.getByLabel("Email",{exact:true}).fill(email);
+      const accepted=page.waitForResponse(r=>r.url()===api+"/accounts/recovery/request" && r.request().method()==="POST");
       await page.getByRole("button",{name:en?"Send link":"Отправить ссылку"}).click();
+      assert.equal((await accepted).status(),202);
       await page.getByText(en?"If the account exists, check your email for a recovery link.":"Если аккаунт существует, ссылка для восстановления придёт на почту.").waitFor();
-      let reset;
-      for (let attempt=0;attempt<30 && !reset;attempt++) {
-        const inbox=await (await fetch("http://mailpit:8025/api/v1/search?query="+encodeURIComponent("to:"+email))).json();
-        if (inbox.messages.length) {
-          const letter=await (await fetch("http://mailpit:8025/api/v1/message/"+inbox.messages[0].ID)).json();
-          reset=new URL(letter.Text.trim().split("\n").at(-1));
-        } else await new Promise(resolve=>setTimeout(resolve,500));
-      }
+      const reset=await mailLink(email,"/recover");
       assert.equal(reset?.origin,web);
       assert.equal(reset.pathname,"/recover");
+      assert.equal(reset.searchParams.get("returnTo"),target);
       assert.equal(reset.searchParams.get("lang"),en?"en":"ru");
       await page.goto(reset.href);
       await page.getByLabel(en?"New password":"Новый пароль",{exact:true}).fill(password+"2");
       await page.getByRole("button",{name:en?"Change password":"Изменить пароль"}).click();
       await page.getByText(en?"Your password has been changed.":"Пароль изменён.",{exact:true}).waitFor();
+      let deletes=0;
+      page.on("request",r=>{if(r.method()==="DELETE") deletes++;});
+      await page.getByRole("link",{name:en?"Return to sign in":"Вернуться ко входу"}).click();
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel(en?"Password":"Пароль",{exact:true}).fill(password+"2");
+      await page.getByRole("button",{name:en?"Sign in":"Войти",exact:true}).click();
+      await page.waitForURL(web+target);
+      await page.getByRole("dialog").waitFor();
+      await page.keyboard.press("Escape");
+      await page.goto(web+path+`?lang=${lang}#cancel=${registration}`);
+      await page.getByRole("heading",{name:en?"History":"История",exact:true}).waitFor();
+      assert.equal(await page.getByRole("dialog").count(),0);
+      assert.equal(deletes,0);
       await context.close();
+      const guest=accounts[i].guest;
+      const invite=await browser.newPage({ignoreHTTPSErrors:true});
+      const returnTo=`/me/events/print-studio?lang=${lang}&from=invite#cancel=${guest.seat}`;
+      let guestDeletes=0;
+      invite.on("request",r=>{if(r.method()==="DELETE") guestDeletes++;});
+      await invite.goto(web+"/register?"+new URLSearchParams({lang,returnTo}));
+      const fill=async()=>{
+        await invite.getByLabel("Email",{exact:true}).fill(guest.email);
+        await invite.locator("main input[type=password]").fill(password);
+      };
+      await fill();
+      await invite.locator("main button[type=submit]").click();
+      const verification=await mailLink(guest.email,"/confirm-email");
+      assert.equal(verification.searchParams.get("returnTo"),returnTo);
+      await invite.goto(verification.href);
+      await invite.getByRole("button",{name:en?"Verify email":"Подтвердить email"}).click();
+      await invite.getByText(en?"Email verified.":"Email подтверждён.",{exact:true}).waitFor();
+      await invite.locator('main a[href^="/login?"]').click();
+      await fill();
+      await invite.locator("main button[type=submit]").click();
+      await invite.waitForURL(web+returnTo);
+      await invite.getByRole("dialog").getByText(guest.email,{exact:true}).waitFor();
+      assert.equal(guestDeletes,0);
+      await invite.goto(web+"/me/events?lang="+lang);
+      await invite.getByText((en?"Registered by":"Запись оформил")+": inviter@example.invalid",{exact:true}).waitFor();
+      assert.equal(await invite.locator("main li").filter({hasText:en?" · Free":" · Бесплатно"}).count(),0);
+      await invite.close();
       console.log(`${en?"EN":"RU"}: ${event}, вход, отмена, история после обновления; чужая карточка: 404.`);
     }
     console.log("Гость: 401 без данных участника.");

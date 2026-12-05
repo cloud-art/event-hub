@@ -45,8 +45,8 @@ async function tabTo(page, control) {
     const text = value => main.getByText(value, { exact: true });
     const button = name => main.getByRole("button", { name, exact: true });
     const select = main.getByRole("combobox", { name: "Мероприятие" });
-    const search = main.getByRole("searchbox", { name: "Поиск по имени или почте" });
-    const filter = main.getByRole("checkbox", { name: "Включить отменённые записи" });
+    const search = main.getByRole("searchbox", { name: "Поиск участников" });
+    const filter = main.getByRole("checkbox", { name: "Включить отменённые" });
     const more = button("Показать ещё"), prepare = button("Подготовить CSV"), download = button("Скачать CSV");
     const table = main.getByRole("table");
     const open = () => page.goto(`${web}/organizer/events`, { waitUntil: "domcontentloaded" });
@@ -82,7 +82,7 @@ async function tabTo(page, control) {
     // Исходный сценарий: отзыв права после подготовки файла скрывает прежние данные.
     respond = success;
     await open();
-    await page.getByRole("banner").getByRole("link", { name: "Кабинет организатора", exact: true }).waitFor();
+    await page.getByRole("banner").getByRole("link", { name: "Участники", exact: true }).waitFor();
     await text(row.email).waitFor();
     await prepare.click();
     await text("Готовим файл…").waitFor();
@@ -226,7 +226,7 @@ async function tabTo(page, control) {
       if (key.startsWith("GET /studio/participants?")) return list(removed ? [] : [target]);
     };
     await page.goto(`${web}/organizer/events?lang=en`, { waitUntil: "domcontentloaded" });
-    await main.getByRole("searchbox", { name: "Search by name or email" }).fill(target.email);
+    await main.getByRole("searchbox", { name: "Find participants" }).fill(target.email);
     await text(target.email).waitFor();
     page.once("dialog", dialog => dialog.accept());
     await button("Cancel").click();
@@ -263,7 +263,7 @@ async function tabTo(page, control) {
       await open();
       await text(longEmail).waitFor();
       assert.equal(await select.locator("option:checked").textContent(), events[0].title);
-      assert.deepEqual(await table.getByRole("columnheader").allTextContents(), ["Имя", "Электронная почта", "Статус", "Дата записи"]);
+      assert.deepEqual(await table.getByRole("columnheader").allTextContents(), ["Имя", "Email", "Статус", "Дата записи"]);
       for (const field of [select, filter, prepare]) await tabTo(page, field);
       await page.keyboard.press("Enter");
       const ready = text("Файл готов.");
@@ -271,7 +271,7 @@ async function tabTo(page, control) {
       const message = await ready.boundingBox(), action = await download.boundingBox();
       assert.ok(message && action && (message.y + message.height <= action.y || action.y + action.height <= message.y ||
         message.x + message.width <= action.x || action.x + action.width <= message.x), `Сообщение перекрывает кнопку при ${width}px`);
-      const date = table.getByRole("cell", { name: row.date, exact: true });
+      const date = table.getByRole("cell", { name: width <= 680 ? `Дата записи: ${row.date}` : row.date, exact: true });
       await date.scrollIntoViewIfNeeded();
       assert.ok(await date.evaluate(el => {
         const r = el.getBoundingClientRect();

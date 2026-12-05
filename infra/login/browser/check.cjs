@@ -21,7 +21,7 @@ async function check(browser, kind) {
         const nav = page.getByRole('navigation').first();
         await nav.getByRole('link', {name:'Войти', exact:true}).waitFor();
         assert.equal(await nav.getByText('Мои мероприятия').count(), 0);
-        assert.equal(await nav.getByText('Кабинет организатора').count(), 0);
+        assert.equal(await nav.getByRole('link', {name:'Участники',exact:true}).count(), 0);
         await nav.getByRole('link', {name:'Войти', exact:true}).click();
         await page.getByLabel('Email').fill(creds.email);
         await page.getByLabel('Пароль').fill(creds.password);
@@ -29,7 +29,7 @@ async function check(browser, kind) {
         await page.waitForURL(card);
         assert.equal(await personal(), 200);
         await nav.getByText('Мои мероприятия').waitFor();
-        assert.equal(await nav.getByText('Кабинет организатора').count(), kind === 'account' ? 0 : 1);
+        assert.equal(await nav.getByRole('link', {name:'Участники',exact:true}).count(), kind === 'account' ? 0 : 1);
         const session = (await context.cookies()).find(cookie =>
             cookie.name === '__Host-eventhub' && cookie.domain === new URL(api).hostname);
         assert.ok(session?.secure && session.httpOnly && session.sameSite === 'Lax' && session.path === '/');

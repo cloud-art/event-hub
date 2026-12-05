@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { participantStatusEnum } from "../../../lib/generated/types/Participant.ts";
-import type { ListParticipants200 } from "../../../lib/generated/types/ListParticipants.ts";
 
 const page = z.object({
   participants: z.array(z.object({
@@ -11,8 +10,10 @@ const page = z.object({
     date: z.string().nullable(),
   })).max(100),
   hasMore: z.boolean(),
+  total: z.number().int().nonnegative().optional(),
+  cancelledTotal: z.number().int().nonnegative().optional(),
 });
 
-export function parseParticipantsPage(value: unknown): ListParticipants200 {
+export function parseParticipantsPage(value: unknown) {
   return page.parse(value);
 }

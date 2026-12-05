@@ -16,6 +16,8 @@ compose up -d --wait db
 compose run --rm --no-deps init
 compose run --rm --no-deps sync php bin/sync.php
 compose up -d api web proxy sync participant-exports mailpit account-mail
+compose exec -T api php -d zend.assertions=1 tests/accounts.php
+compose exec -T api php -d zend.assertions=1 tests/account-events.php
 # Реквизиты существуют только в канале между двумя процессами.
 compose exec -T -e SHARED_API_FIXTURE=isolated api php < apps/api/tests/shared-api-fixture.php |
     compose run --rm -T --no-deps browser

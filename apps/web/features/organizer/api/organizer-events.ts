@@ -18,8 +18,8 @@ export function organizerApi(origin: string, signal: AbortSignal) {
     return result;
   }
   return {
-    async events() {
-      const response = await listOrganizerEvents(config());
+    async events(lang: "ru" | "en" = "ru") {
+      const response = await listOrganizerEvents({ ...config(), headers: { "Accept-Language": lang } });
       if (!response.ok) throw new OrganizerRequestError(response.status);
       return response.json();
     },

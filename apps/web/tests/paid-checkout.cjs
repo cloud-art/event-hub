@@ -75,7 +75,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || '/opt/node_modules/p
       await row(n).getByLabel('Имя').fill(name);
       await row(n).getByLabel('Email').fill(email);
     };
-    const pay = page.getByRole('button', { name: 'Перейти к оплате' });
+    const pay = page.getByRole('button', { name: 'Забронировать группу' });
     await fill(1, 'Анна', 'anna@example.invalid');
     await fill(2, 'Иван', 'occupied@example.invalid');
     await row(2).getByLabel('Формат').selectOption('online');
@@ -92,6 +92,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || '/opt/node_modules/p
     await Promise.all([page.waitForEvent('requestfailed', r => r.url() === `${api}/events/${id}/paid-checkout`), pay.click()]);
     await alert.waitFor();
     await pay.click();
+    await page.getByRole('status').filter({ hasText: 'Места забронированы. Участников: 2' }).waitFor();
+    assert.equal(gatewayVisits, 0);
+    await page.getByRole('link', { name: 'Перейти к оплате' }).click();
     await page.waitForURL(confirmationUrl);
     assert.equal(paidCommands.length, 3);
     assert.ok(paidCommands[1].key);

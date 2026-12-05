@@ -10,7 +10,7 @@ const { chromium } = require('/opt/node_modules/playwright-core');
     const selection = `${base}/?lang=ru&sort=start`;
     const response = await page.goto(selection);
     assert.equal(response.status(), 200);
-    const card = page.locator('.catalog h2 a').first();
+    const card = page.locator('.catalog h4 a').first();
     await card.waitFor();
     const path = await card.getAttribute('href');
     const title = await card.innerText();
@@ -18,7 +18,7 @@ const { chromium } = require('/opt/node_modules/playwright-core');
       if (view === 'карточка') await page.waitForURL(target);
       const heading = page.getByRole('heading', { level: 1 });
       await heading.waitFor();
-      if (view === 'каталог') await page.locator('details > summary').click();
+      if (view === 'каталог') await page.locator('[aria-controls=catalog-extra-filters]').click();
       const snapshot = await page.locator('main').ariaSnapshot();
       assert(snapshot.includes(view === 'каталог' ? 'searchbox' : title));
       const metrics = await page.evaluate(() => {
@@ -47,6 +47,12 @@ const { chromium } = require('/opt/node_modules/playwright-core');
       assert(Number(metrics.headingContrast) >= 3 && Number(metrics.linkContrast) >= 4.5);
       await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
       const large = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert.equal(large, metrics.width);
+      if (view === 'каталог') {
+        await page.locator('#catalog-dates summary').click();
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), metrics.width);
+        await page.keyboard.press('Escape');
+      }
       console.log(JSON.stringify({ view, ...metrics, widthAtDoubleText: large }));
       if (view === 'каталог') {
         for (let i = 0; i < 40 && !await card.evaluate(e => e === document.activeElement); i++)

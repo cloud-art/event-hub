@@ -17,15 +17,19 @@ const { chromium } = require('playwright-core');
         await page.getByRole('button', {name:'Войти'}).click();
         await page.waitForURL(card);
         const email = `dev-check-${randomUUID()}@example.invalid`;
+        await page.getByRole('button', {name:'Записаться', exact:true}).click();
         await page.getByLabel('Имя', {exact:true}).fill('Проверка записи');
         await page.getByLabel('Email').fill(email);
         await page.getByRole('button', {name:'Подтвердить запись'}).click();
         await page.getByText('Запись подтверждена. Участников: 1').waitFor();
+        if (process.env.CHECK_STAFF === '1') {
+            await page.getByRole('banner').getByRole('link', {name:'Участники',exact:true}).waitFor();
+        }
         await page.locator('header').getByText('Мои мероприятия').click();
         await page.locator('main').getByRole('link', {name:'Открытая онлайн-встреча'}).click();
         const row = page.getByRole('listitem').filter({hasText:email});
         await row.getByRole('button', {name:'Отменить запись'}).click();
-        await row.getByRole('button', {name:'Подтвердить отмену'}).click();
+        await page.getByRole('dialog').getByRole('button', {name:'Подтвердить отмену'}).click();
         await page.getByText('Запись отменена.', {exact:true}).waitFor();
         assert.equal(new URL(page.url()).pathname, '/me/events/dev-open-meeting');
         console.log('Запись подтверждена, видна в кабинете и отменена.');

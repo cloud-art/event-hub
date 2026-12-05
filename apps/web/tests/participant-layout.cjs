@@ -26,7 +26,7 @@ const fs = require("node:fs/promises");
     });
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
-      for (const [name, url] of [["login", "/login"], ["registration", "/events/print-studio"],
+      for (const [name, url] of [["login", "/login?returnTo=%2Fevents%2Fprint-studio"], ["registration", "/events/print-studio"],
         ["account", "/me/events"], ["account-detail", "/me/events/print-studio"]]) {
         await page.goto(web + url);
         await page.waitForFunction(() => window.next?.router?.isReady);

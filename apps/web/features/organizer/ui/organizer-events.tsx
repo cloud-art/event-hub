@@ -4,9 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
+import { z } from "zod";
 import { organizerApi, OrganizerRequestError, type OrganizerEvent } from "../api/organizer-events";
 import { Participants } from "./participants";
 import type { PublicLang } from "../../../app/events";
+import { eventStamp } from "@/lib/event-stamp";
+import { EventArtwork } from "../../event-poster/ui/event-artwork";
 
 export function OrganizerEvents({ origin, lang }: { origin: string | null; lang: PublicLang }) {
   const en = lang === "en";
@@ -36,7 +39,7 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
       const controller = new AbortController();
       active = controller;
       try {
-        const result = await organizerApi(origin, controller.signal).events();
+        const result = await organizerApi(origin, controller.signal).events(lang);
         if (controller.signal.aborted) return;
         setEvents(result.events); setId(result.events[0]?.id ?? ""); setState("ready");
       } catch (error) { if (!controller.signal.aborted) onError(error); }
@@ -52,10 +55,18 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
       window.removeEventListener("pageshow", restore);
       document.removeEventListener("visibilitychange", load);
     };
-  }, [origin, attempt, onError]);
+  }, [origin, attempt, onError, lang]);
 
-  return <main><Head><title>{en ? "Organizer dashboard | EventHub" : "Кабинет организатора | EventHub"}</title><meta name="robots" content="noindex" /></Head>
-    <h1 className="border-b-2 border-foreground pb-4 font-serif">{en ? "Organizer dashboard" : "Кабинет организатора"}</h1>
+  const selected = events.find(event => event.id === id);
+  const summary = z.object({ startsAt: z.string().datetime({ offset: true }), timezone: z.string(),
+    city: z.string(), venue: z.string(), theme: z.string().optional(), occupied: z.number().int().nonnegative() }).safeParse(selected && "summary" in selected ? selected.summary : null);
+  let time = "";
+  if (summary.success) {
+    try { time = eventStamp(summary.data.startsAt, summary.data.timezone, lang, " · "); }
+    catch { /* Не подменять неизвестную зону временем устройства. */ }
+  }
+  return <main className="max-[680px]:mt-6"><Head><title>{en ? "Organizer dashboard | EventHub" : "Кабинет организатора | EventHub"}</title><meta name="robots" content="noindex" /></Head>
+    <h1 className="mt-0 mb-4 font-serif text-[1.875rem]/[1.04] font-medium min-[681px]:mb-5 min-[681px]:text-[3.625rem]">{en ? "Participant list" : "Список участников"}</h1>
     {state === "loading" && <p className="text-muted-foreground" role="status">{en ? "Loading events…" : "Загружаем мероприятия…"}</p>}
     {state === "login" && <Link className="inline-flex min-h-11 items-center font-semibold underline hover:text-primary-hover" href={{ pathname: "/login", query: { returnTo: `/organizer/events${en ? "?lang=en" : ""}`, lang } }}>{en ? "Sign in" : "Войти"}</Link>}
     {(state === "denied" || state === "error") && <>
@@ -63,25 +74,32 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
       <Button variant="outline" onClick={() => setAttempt(n => n + 1)}>{en ? "Retry" : "Повторить"}</Button>
     </>}
     {state === "ready" && (events.length === 0 ? <p className="text-muted-foreground">{en ? "No events available." : "Нет доступных мероприятий."}</p> : <>
-      {events.find(event => event.id === id)?.overCapacity && <p className="border-s-4 border-destructive bg-muted p-3 text-destructive" role="alert">
+      {selected?.overCapacity && <p className="border-s-4 border-destructive bg-muted p-3 text-destructive" role="alert">
         {en ? "This event is over capacity. Existing registrations remain unchanged." : "Мероприятие переполнено. Существующие записи не изменены."}
       </p>}
-      <label className="grid w-full max-w-md gap-1 text-sm font-medium text-foreground">
+      <label className="grid w-full max-w-[35rem] gap-1 text-sm leading-[1.45] font-semibold text-muted-foreground">
         {en ? "Event" : "Мероприятие"}
-        <NativeSelect className="truncate" value={id} onChange={e => setId(e.target.value)}>
-          {events.map(event => <option key={event.id} value={event.id}>{event.title}</option>)}
+        <NativeSelect className="truncate text-base font-normal text-foreground" value={id} onChange={e => setId(e.target.value)}>
+          {events.map(event => <option key={event.id} value={event.id}>{event.title}{event.fallbackFields?.includes("title") ? " (RU)" : ""}</option>)}
         </NativeSelect>
       </label>
-      <h2>{en ? "Participants" : "Участники"}</h2>
-      <label className="grid w-full max-w-md gap-1 text-sm font-medium text-foreground">
-        {en ? "Search by name or email" : "Поиск по имени или почте"}
-        <Input type="search" autoComplete="off" value={search} onChange={event => setSearch(event.target.value)} />
+      {summary.success && <section className="mb-4 flex flex-wrap items-center gap-2.5 border-b border-border py-4 min-[681px]:gap-[18px]">
+        {summary.data.theme && <EventArtwork theme={summary.data.theme} className="h-[3.375rem] w-[4.75rem] rounded-lg" />}
+        <div className="min-w-0 flex-1">{time && <time className="font-semibold" dateTime={summary.data.startsAt}>{time}</time>}
+          <p className="m-0 text-sm text-muted-foreground">{summary.data.city}{selected?.fallbackFields?.includes("city") ? " (RU)" : ""}, {summary.data.venue}{selected?.fallbackFields?.includes("venue") ? " (RU)" : ""}</p></div>
+        <strong className="text-primary max-[680px]:basis-full">{en ? "Occupied seats" : "Занято мест"}: {summary.data.occupied}</strong>
+      </section>}
+      <div className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-2">
+      <label className="grid w-full max-w-[22.5rem] gap-1 text-sm leading-[1.45] font-semibold text-muted-foreground">
+        {en ? "Find participants" : "Поиск участников"}
+        <Input className="text-base font-normal text-foreground" type="search" autoComplete="off" aria-description={en ? "Search by name or email" : "Поиск по имени или почте"} placeholder={en ? "Name or email" : "Имя или email"} value={search} onChange={event => setSearch(event.target.value)} />
       </label>
-      <label className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 text-sm text-foreground">
-        <input className="size-4 shrink-0 accent-primary" type="checkbox" checked={cancelled} onChange={e => setCancelled(e.target.checked)} />
-        {en ? "Include canceled registrations" : "Включить отменённые записи"}
+      <label className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 text-sm font-semibold text-muted-foreground">
+        <input className="size-[18px] shrink-0 accent-primary" type="checkbox" checked={cancelled} onChange={e => setCancelled(e.target.checked)} />
+        {en ? "Include canceled" : "Включить отменённые"}
       </label>
-      {origin && <Participants key={JSON.stringify([origin, id, cancelled, q])} origin={origin} id={id} cancelled={cancelled} q={q} canCancel={events.find(event => event.id === id)?.canCancel ?? false} onError={onError} lang={lang} />}
+      {origin && <Participants key={JSON.stringify([origin, id, cancelled, q])} origin={origin} id={id} cancelled={cancelled} q={q} canCancel={selected?.canCancel ?? false} onError={onError} lang={lang} />}
+      </div>
     </>)}
   </main>;
 }

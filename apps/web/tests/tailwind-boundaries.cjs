@@ -3,11 +3,11 @@ const { writeFile } = require("node:fs/promises");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/playwright-core");
 
 const widths = [320, 390, 639, 640, 641, 703, 704, 705, 767, 768, 769, 1280];
-const card = 'li:has(h2 a[href^="/events/print-studio"])';
-const toggle = 'summary[aria-controls="catalog-filters"]';
+const card = 'li:has(h4 a[href^="/events/print-studio"])';
+const toggle = 'summary[aria-controls="catalog-extra-filters"]';
 const filters = [toggle, "#catalog-filters", "#catalog-filters label", ...["q", "city", "theme", "from", "to", "seats"]
   .map(name => `#catalog-filters [name="${name}"]`), "#catalog-filters button"];
-const covers = ["main li [data-theme]", "main li [data-theme] b"];
+const covers = ["main .event-poster[data-theme]"];
 const common = ["header", "header nav", "header a", "main", "main h1"];
 
 async function snapshot(page, selectors) {
@@ -58,8 +58,8 @@ async function snapshot(page, selectors) {
               "main time", "#program", "#program h2", "#program ol", "#program ul"]);
             continue;
           }
-          await page.locator(`${card} h2 a`).waitFor();
-          await take("catalog", [...common, ...filters, "main ul:has(li h2)", card, `${card} h2`, ...covers]);
+          await page.locator(`${card} h4 a`).waitFor();
+          await take("catalog", [...common, ...filters, "main ul:has(li h4)", card, `${card} h4`, ...covers]);
           await page.keyboard.press("Tab");
           if (await page.locator(toggle).isVisible()) {
             await page.locator(toggle).focus();
@@ -69,7 +69,7 @@ async function snapshot(page, selectors) {
           }
           for (const [state, selector, selectors] of [
             ["search-focus", '[name="q"]', filters],
-            ["poster-focus", `${card} h2 a`, [card, `${card} h2 a`]],
+            ["poster-focus", `${card} h4 a`, [card, `${card} h4 a`]],
           ]) {
             const target = page.locator(selector);
             await target.focus();

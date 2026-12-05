@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import "./globals.css";
 import { SiteHeader } from "../features/navigation";
+import { CatalogLanguage } from "../features/navigation/ui/catalog-language";
 import { headers } from "next/headers";
 import { publicLang } from "./events";
 import { accountApiOrigin } from "../lib/account-api-origin";
@@ -16,7 +17,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const request = await headers();
   const lang = publicLang(request.get("x-eventhub-catalog-lang"));
   return <html lang={lang} data-eventhub-theme=""><body>
-    <SiteHeader lang={lang} origin={accountApiOrigin(request.get("host") ?? undefined)} />
+    <SiteHeader lang={lang} origin={accountApiOrigin(request.get("host") ?? undefined)} languageSwitch={<CatalogLanguage en={lang === "en"} />} />
     {children}
     <footer className="site-footer">EventHub</footer>
   </body></html>;

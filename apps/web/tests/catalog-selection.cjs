@@ -9,12 +9,12 @@ const { chromium } = require('/opt/node_modules/playwright-core');
     const seedEvents = process.env.REVIEW_ONLINE === '1' ? ['review-online', 'print-studio', 'city-archive'] : ['print-studio', 'city-archive'];
     const p = await browser.newPage({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Kaliningrad' });
     const q = p.locator('[name=q]');
-    const ids = page => page.locator('main a[href^="/events/"]').evaluateAll(links =>
+    const ids = page => page.locator('.catalog a[href^="/events/"]').evaluateAll(links =>
       links.map(a => new URL(a.href).pathname.split('/').pop()));
     const wait = async page => {
       await page.getByRole('heading', {level:1}).waitFor();
-      if (page.viewportSize().width < 768 && !await page.locator('details').evaluate(el => el.open))
-        await page.locator('details > summary').click();
+      if (page.viewportSize().width < 768 && !await page.locator('details.peer').evaluate(el => el.open))
+        await page.locator('[aria-controls=catalog-extra-filters]').click();
       await page.locator('form [name=q]').waitFor();
     };
     const submit = async () => {
@@ -41,6 +41,7 @@ const { chromium } = require('/opt/node_modules/playwright-core');
     await p.goto(root);
     await wait(p);
     await q.fill('встреча');
+    await p.locator('#catalog-dates summary').click();
     await p.locator('[name=from]').fill('2026-01-01');
     await submit();
     const url = p.url();

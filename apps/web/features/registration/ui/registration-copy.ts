@@ -1,5 +1,6 @@
 export const registrationCopy = {
   ru: {
+    reserve: "Забронировать группу", reserved: "Места забронированы. Участников:",
     loading: "Проверяем доступность записи…", accessError: "Не удалось проверить доступность записи.", retryAccess: "Проверить ещё раз", denied: "Нет доступа к оформлению записи.",
     signIn: "Войти", free: "Бесплатная запись", paid: "Платная запись", participant: "Участник", name: "Имя",
     format: "Формат", hall: "В зале", online: "Онлайн", remove: "Удалить", removeParticipant: "Удалить участника",
@@ -14,6 +15,7 @@ export const registrationCopy = {
     },
   },
   en: {
+    reserve: "Reserve group seats", reserved: "Seats reserved. Participants:",
     loading: "Checking registration availability…", accessError: "Could not check registration availability.", retryAccess: "Check again", denied: "You do not have access to registration.",
     signIn: "Sign in", free: "Free registration", paid: "Paid registration", participant: "Participant", name: "Name",
     format: "Attendance", hall: "In person", online: "Online", remove: "Remove", removeParticipant: "Remove participant",

@@ -2,20 +2,22 @@ import { Button } from "@/components/ui/button";
 import type { Participant } from "../api/organizer-events";
 import type { PublicLang } from "../../../app/events";
 
-export function ParticipantsView({ rows, hasMore, loading, loadMore, lang, canCancel, canceling, cancelRegistration }: {
+export function ParticipantsView({ rows, total, cancelledTotal, hasMore, loading, loadMore, lang, canCancel, canceling, cancelRegistration }: {
+  total?: number; cancelledTotal?: number;
   rows: Participant[]; hasMore: boolean; loading: boolean; loadMore: () => void; lang: PublicLang;
   canCancel: boolean; canceling: string | null; cancelRegistration: (id: string) => void;
 }) {
   const en = lang === "en";
   return <>
-    {rows.length > 0 && <div className="my-4 min-w-0 max-w-full overflow-x-auto border border-border" role="region" aria-label={en ? "Participants" : "Участники"} tabIndex={0}>
-      <table className="w-full min-w-[36rem] border-collapse text-start">
-        <thead><tr>{(en ? ["Name", "Email", "Status", "Registration date"] : ["Имя", "Электронная почта", "Статус", "Дата записи"]).map(label =>
+    {!loading && rows.length > 0 && <p className="mt-2 mb-1 basis-full border-t border-border pt-3 text-muted-foreground" role="status">{en ? "Showing" : "Показано"} {rows.length}{total !== undefined && total >= rows.length && <> {en ? "of" : "из"} {total}{cancelledTotal !== undefined && cancelledTotal <= total && `, ${en ? "including canceled" : "из них отменённых"}: ${cancelledTotal}`}</>}</p>}
+    {rows.length > 0 && <div className="mb-4 w-full min-w-0 overflow-x-auto" role="region" aria-label={en ? "Participants" : "Участники"} tabIndex={0}>
+      <table className="w-full border-collapse text-start max-[680px]:block">
+        <thead className="text-primary max-[680px]:sr-only"><tr>{(en ? ["Name", "Email", "Status", "Registration date"] : ["Имя", "Email", "Статус", "Дата записи"]).map(label =>
           <th key={label} scope="col" className="bg-muted px-3 py-2.5 text-start align-top whitespace-nowrap">{label}</th>)}
           {canCancel && <th scope="col" className="bg-muted px-3 py-2.5 text-start align-top whitespace-nowrap">{en ? "Action" : "Действие"}</th>}
         </tr></thead>
-        <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-top [&_td]:wrap-anywhere">{rows.map(row => <tr key={row.id}>
-          <td>{row.name}</td><td>{row.email}</td><td>{en ? (row.status === "Отменена" ? "Canceled" : "Confirmed") : row.status}</td><td>{row.date}</td>
+        <tbody className="max-[680px]:block [&_td]:wrap-anywhere [&_tr+tr]:border-t [&_tr+tr]:border-border min-[681px]:[&_td]:px-3 min-[681px]:[&_td]:py-[11px] max-[680px]:[&_td:nth-child(even)]:text-muted-foreground max-[680px]:[&_td:nth-child(even)]:leading-[1.45] max-[680px]:[&_td:first-child]:font-[650]">{rows.map(row => <tr key={row.id} className="max-[680px]:grid max-[680px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] max-[680px]:gap-x-3 max-[680px]:gap-y-1 max-[680px]:py-3">
+          <td className="max-[680px]:font-semibold">{row.name}</td><td className="max-[680px]:col-start-1 max-[680px]:row-start-2 max-[680px]:text-sm">{row.email}</td><td className="max-[680px]:col-start-2 max-[680px]:row-start-1"><span className={`inline-block rounded-lg px-2 py-[3px] text-sm leading-[1.35] font-[550] max-[680px]:text-[.8125rem] ${row.status === "Отменена" ? "bg-muted text-destructive" : "bg-success text-success-foreground"}`}>{row.status === "Отменена" ? (en ? "Registration canceled" : "Запись отменена") : (en ? "Registration confirmed" : "Запись подтверждена")}</span></td><td className="max-[680px]:text-sm">{row.date && <><span className="min-[681px]:hidden">{en ? "Registration date: " : "Дата записи: "}</span>{row.date}</>}</td>
           {canCancel && <td><Button type="button" variant="outline" disabled={canceling !== null}
             onClick={() => { if (window.confirm(en ? "Cancel this registration?" : "Отменить эту запись?")) cancelRegistration(row.id); }}>
             {canceling === row.id ? (en ? "Canceling…" : "Отменяем…") : (en ? "Cancel" : "Отменить")}

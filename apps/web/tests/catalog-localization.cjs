@@ -25,15 +25,23 @@ async function checkContent(scope, heading, i, lang) {
   } else {
     assert.equal(await heading.innerText(), lang === 'ru' ? ru : translated[i]);
   }
-  const time = scope.locator('time');
+  const time = scope.locator('time').first();
   assert.equal(Date.parse(await time.getAttribute('datetime')), Date.parse(starts[i]));
   const zone = i === 0 ? 'Asia/Novosibirsk' : 'Europe/Moscow';
-  const formatted = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ru-RU', {
-    timeZone: zone, dateStyle: 'long', timeStyle: 'short',
-  }).format(new Date(starts[i]));
+  const inSchedule = await scope.evaluate(el => el.tagName === 'LI');
+  const formatted = new Intl.DateTimeFormat(inSchedule ? lang : lang === 'en' ? 'en-GB' : 'ru-RU', inSchedule ?
+    { timeZone: zone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit', timeZoneName: 'shortOffset' } :
+    { timeZone: zone, dateStyle: 'long', timeStyle: 'short' }).format(new Date(starts[i]));
   const normalize = s => s.replace(/[\s\u00a0\u202f]+/g, ' ').trim();
-  assert.equal(normalize(await time.innerText()), normalize(formatted));
-  assert.match(await scope.innerText(), i === 0 ? /Новосибирск|Novosibirsk/i :
+  if (inSchedule || i !== 0) assert.equal(normalize(await time.innerText()), normalize(inSchedule ? formatted.replace('GMT', 'UTC') : formatted));
+  else {
+    const instant = new Date(starts[i]);
+    const date = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ru-RU', { timeZone: zone, day: 'numeric', month: 'long' }).format(instant);
+    const clock = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit' }).format(instant);
+    assert.equal(normalize(await time.innerText()), `${date} ${instant.getUTCFullYear()}, ${clock} UTC+7`);
+    assert.equal(await time.getAttribute('title'), zone);
+  }
+  if (!inSchedule) assert.match(await scope.innerText(), i === 0 ? /Новосибирск|Novosibirsk/i :
     lang === 'en' ? /Moscow time/i : /Московское время/i);
 }
 
@@ -55,7 +63,7 @@ async function run() {
         const url = `/?lang=${lang}&city=${encodeURIComponent('Казань')}&sort=start`;
         await open(page, url, lang);
         assert.equal(await page.locator('[name=city]').inputValue(), 'Казань');
-        const links = page.locator('.catalog h2 a');
+        const links = page.locator('.catalog h4 a');
         assert.equal(await links.count(), 1);
         assert.equal(new URL(await links.first().getAttribute('href'), base).pathname, '/events/print-studio');
         await links.first().click();
@@ -71,12 +79,12 @@ async function run() {
       const path = `/?lang=${lang}`;
       if (lang === 'ru') {
         await open(page, '/', 'ru');
-        await page.getByRole('heading', { name: 'Мероприятия', exact: true }).waitFor();
+        await page.getByRole('heading', { name: 'Расписание встреч', exact: true }).waitFor();
         await open(page, '/events/city-archive', 'ru');
         await page.getByRole('heading', { name: originals.find(e => e.id === ids[1]).title }).waitFor();
       }
       await open(page, path, lang);
-      const links = page.locator('main li h2 a');
+      const links = page.locator('.catalog h4 a');
       assert.deepEqual(await links.evaluateAll(items => items.map(a => new URL(a.href).pathname)),
         ids.map(id => `/events/${id}`));
       for (const [i, id] of ids.entries()) {
@@ -93,10 +101,10 @@ async function run() {
         await checkCard();
         await open(page, card, lang);
         await checkCard();
-        await main.getByRole('link', { name: lang === 'en' ? 'All events' : 'Все мероприятия' }).click();
+        await main.getByRole('link', { name: lang === 'en' ? 'Back to events' : 'К расписанию' }).click();
         await page.waitForURL(url => url.origin === base && url.pathname === '/' &&
           (url.searchParams.get('lang') ?? 'ru') === lang);
-        await page.getByRole('heading', { name: lang === 'en' ? 'Events' : 'Мероприятия', exact: true }).waitFor();
+        await page.getByRole('heading', { name: lang === 'en' ? 'Event schedule' : 'Расписание встреч', exact: true }).waitFor();
         await open(page, path, lang);
       }
 
@@ -105,6 +113,7 @@ async function run() {
       const form = page.getByRole('search');
       await form.locator('[name=q]').fill(q);
       await form.locator('[name=city]').selectOption('online');
+      await form.locator('#catalog-dates summary').click();
       await form.locator('[name=from]').fill('2027-03-27');
       await form.getByRole('button', { name: lang === 'en' ? 'Search' : 'Найти' }).click();
       await page.waitForURL(url => url.searchParams.get('q') === q);
@@ -116,7 +125,7 @@ async function run() {
           assert.equal(new URL(p.url()).searchParams.get(key), value);
           assert.equal(await p.locator(`form [name="${key}"]`).inputValue(), value);
         }
-        assert.deepEqual(await p.locator('main li h2 a').allTextContents(),
+        assert.deepEqual(await p.locator('.catalog h4 a').allTextContents(),
           [lang === 'en' ? translated[1] : originals.find(e => e.id === ids[1]).title]);
       }
       await copy.getByRole('link', { name: lang === 'en' ? 'Reset filters' : 'Сбросить фильтры' }).click();

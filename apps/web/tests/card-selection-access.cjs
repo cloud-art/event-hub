@@ -8,12 +8,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
     p.setDefaultTimeout(10000);
     const headers = { "Access-Control-Allow-Origin": web, "Access-Control-Allow-Credentials": "true" };
-    let access = 401, seats = null, posts = 0;
+    let access = 401, seats = null, posts = 0, closed = false;
     await p.route(`${api}/**`, route => {
       const request = route.request();
       if (request.method() === "POST") posts++;
       if (request.url().endsWith("/registration-access")) return route.fulfill({ status: access, headers,
-        json: access === 200 ? { available: true, format: "hybrid" } : {} });
+        json: access === 200 ? { available: !closed, format: closed ? null : "hybrid" } : {} });
+      if (closed && request.url().endsWith("/me/events/print-studio"))
+        return route.fulfill({ headers, json: { isParticipant: true, isBooker: false } });
       return route.fulfill({ status: 401, headers, json: {} });
     });
     await p.route("**/api/events/print-studio/availability", route => route.fulfill({ json: { remaining: seats } }));
@@ -51,6 +53,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     await p.getByRole("alert").filter({ hasText: "Participant 2" }).waitFor();
     assert.equal(posts, 0);
     await p.keyboard.press("Escape");
+    closed = true;
+    await p.reload();
+    await p.getByText("Hall: No seats available").waitFor();
+    assert.equal(await p.getByRole("button", { name: "Register", exact: true }).count(), 0);
+    const own = p.getByRole("link", { name: "View my registration" });
+    await own.waitFor();
+    assert.equal(await own.getAttribute("href"), "/me/events/print-studio?lang=en");
     await back.click();
     assert.equal(new URL(p.url()).searchParams.get("q"), "оттиска");
     console.log("Проверены подборка EN, вход и возврат, остаток, повтор чтения допуска и дубликат до отправки.");

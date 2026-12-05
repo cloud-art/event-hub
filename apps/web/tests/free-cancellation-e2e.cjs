@@ -55,7 +55,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     await row.getByRole("button", { name: "Отменить запись" }).click();
     const [cancel] = await Promise.all([
       page.waitForResponse(r => r.request().method() === "DELETE" && r.url().includes("/registrations/")),
-      row.getByRole("button", { name: "Подтвердить отмену" }).click(),
+      page.getByRole("dialog").getByRole("button", { name: "Подтвердить отмену" }).click(),
     ]);
     assert.equal(cancel.status(), 204);
     await page.getByText("Запись отменена.", { exact: true }).waitFor();

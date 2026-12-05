@@ -50,23 +50,38 @@ const fs = require("node:fs/promises");
         if (width === 390 && name === "catalog") {
           await page.evaluate(() => document.documentElement.style.fontSize = "100%");
           const toggle = page.locator("summary"), input = page.getByRole("searchbox");
+          const city = page.getByLabel("Город"), theme = page.getByLabel("Тема");
+          assert.ok(await input.isVisible() && await city.isVisible() && !await theme.isVisible());
           await toggle.focus();
           await page.keyboard.press("Enter");
-          const city = page.getByLabel("Город");
           await city.selectOption("online");
           assert.equal(await city.inputValue(), "online");
           await page.getByLabel("Тема").fill("Печатная графика");
           await input.fill("архив");
           await toggle.focus();
           await page.keyboard.press("Space");
-          assert.ok(!await input.isVisible());
+          assert.ok(await input.isVisible() && await city.isVisible() && !await theme.isVisible());
+          assert.equal(await city.inputValue(), "online");
           await page.keyboard.press("Enter");
           assert.equal(await input.inputValue(), "архив");
+          assert.equal(await theme.inputValue(), "Печатная графика");
           assert.equal(new URL(page.url()).search, "");
-          await page.locator(".catalog h2 a").first().evaluate(el => {
+          await page.locator(".catalog h4 a").first().evaluate(el => {
             el.textContent = "Междисциплинарная программа городской мастерской ".repeat(6);
           });
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          await toggle.focus();
+          await page.keyboard.press("Space");
+          await page.getByRole("button", { name: "Найти" }).click();
+          await page.waitForURL(url => url.searchParams.get("q") === "архив");
+          const selection = new URL(page.url());
+          assert.equal(selection.searchParams.get("city"), "online");
+          assert.equal(selection.searchParams.get("theme"), "Печатная графика");
+          await page.reload();
+          assert.equal(await input.inputValue(), "архив");
+          assert.equal(await city.inputValue(), "online");
+          await toggle.click();
+          assert.equal(await theme.inputValue(), "Печатная графика");
         }
       }
       await page.close();

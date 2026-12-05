@@ -1,4 +1,4 @@
-import { EventPosters, PosterMessage } from "../features/event-poster";
+import { EventPosters, EventSchedule, PosterMessage } from "../features/event-poster";
 import { CatalogFilters } from "../features/catalog-filters";
 import { catalog, publicLang } from "./events";
 
@@ -19,14 +19,12 @@ export default async function Home({ searchParams }: {
   const results = catalog({ ...Object.fromEntries(params), seats: params.has("seats") ? "1" : undefined, sort: "start" }, lang);
   // Варианты фильтров не должны зависеть от того, есть ли совпадения в текущей подборке.
   const [events, all] = await Promise.all([results, filtered ? catalog(undefined, lang) : results]);
-  const alternate = new URLSearchParams(params);
-  alternate.set("lang", en ? "ru" : "en");
   const selection = new URLSearchParams(params);
   if (langQuery) selection.set("lang", lang);
-  return <main><nav aria-label={en ? "Language" : "Язык"}><a href={`/?${alternate}`} lang={en ? "ru" : "en"} hrefLang={en ? "ru" : "en"}>{en ? "Русский" : "English"}</a></nav>
-    <h1 className="font-serif">{en ? "Events" : "Мероприятия"}</h1>
+  return <main className="mt-3 min-[681px]:mt-4">
+    {!!events?.length && <EventPosters events={events} lang={lang} langQuery={filtered ? `?${selection}` : langQuery} />}
     <CatalogFilters lang={lang} langQuery={langQuery} params={params.toString()} options={all ?? events ?? []} />
-    {events?.length ? <EventPosters events={events} lang={lang} langQuery={filtered ? `?${selection}` : langQuery} /> :
+    {events?.length ? <EventSchedule events={events} lang={lang} citySelected={params.has("city")} langQuery={filtered ? `?${selection}` : langQuery} /> :
       <PosterMessage state={events === null ? "error" : filtered ? "noMatches" : "unpublished"} lang={lang} />}
   </main>;
 }
