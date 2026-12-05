@@ -9,10 +9,12 @@ const assert = require('node:assert/strict');
         const page = await browser.newPage();
         const card = 'https://web.eventhub.test/events/print-studio';
         await page.goto(card);
-        await page.getByRole('link', {name:'Войти', exact:true}).click();
-        await page.getByLabel('Email').fill(creds.email);
-        await page.getByLabel('Пароль').fill(creds.password);
-        await page.getByRole('button', {name:'Войти', exact:true}).click();
+        await page.getByRole('region', {name:'Участие', exact:true})
+            .getByRole('link', {name:'Войти', exact:true}).click();
+        const form = page.getByRole('main').locator('form');
+        await form.getByLabel('Email', {exact:true}).fill(creds.email);
+        await form.getByLabel('Пароль', {exact:true}).fill(creds.password);
+        await form.getByRole('button', {name:'Войти', exact:true}).click();
         await page.waitForURL(card);
         assert.equal(await page.evaluate(async () =>
             (await fetch('https://api.eventhub.test/api/v1/me/events', {credentials:'include'})).status), 200);

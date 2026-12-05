@@ -21,7 +21,8 @@ else
         contents=$(find product-test -mindepth 1 -maxdepth 1 -print -quit)
         [ -z "$contents" ] || conflict
     fi
-    GIT_TERMINAL_PROMPT=0 git submodule update --init --checkout -- product-test || {
+    # Новые исходники читает пользователь node в контейнере.
+    (umask 022 && GIT_TERMINAL_PROMPT=0 git submodule update --init --checkout -- product-test) || {
         echo "Не удалось получить закреплённую версию двойников product-test." >&2
         exit 1
     }
