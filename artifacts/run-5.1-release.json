@@ -1,0 +1,1597 @@
+{
+  "sourceOld": "0534eb9",
+  "sourceNew": "7ee271f49bd9e27b60a006649ac873a64da2cefd",
+  "project": "eh51-3k3ml7pv",
+  "events": [
+    {
+      "event": "compose_up_start",
+      "unix": 1796504525.972619
+    },
+    {
+      "event": "allow_gateway_capture",
+      "unix": 1796504529.5948462
+    },
+    {
+      "event": "compose_up_end",
+      "unix": 1796504542.8012614
+    }
+  ],
+  "scope": "Local PHP runtime release only. Production compose adapted, no start.py, old image reconstructed on the same runtime; no different schema or Next build; no public traffic, HA or rollback.",
+  "runtimeSourceDelta": [
+    "apps/api/src/Organizer/Participants.php",
+    "apps/api/src/Registration/PaymentNotifications.php"
+  ],
+  "containersBefore": {
+    "web": {
+      "id": "ab9d4b2c254cc2e71ae9fa4f00049ed454700e129b664144ae9a1bbcb3731a2e",
+      "image": "sha256:921dff3f94f0d94740f4ec3a468e8ec280758842f2f92f2e704458a75941138f",
+      "state": "running",
+      "health": "starting"
+    },
+    "http": {
+      "id": "9e423b247dd8c7b3e92ca9ca5c88d699259fe76b038235fa1ba49ed77a8c2e28",
+      "image": "sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae",
+      "state": "running",
+      "health": "starting"
+    },
+    "sync": {
+      "id": "f0f5a57d683fde2ab6404431ff762eb5e6181e91b44fba0e8f43a76faa42d479",
+      "image": "sha256:91033586f4c368e76b87b72e631c724c3bacfd637f3ece4ad3cdf96a9ca7e495",
+      "state": "running",
+      "health": "starting"
+    },
+    "payment-refunds": {
+      "id": "5ce5e459c7f1347192b7e9e917f17af56d6c687216a752f07005aac0a0f92a78",
+      "image": "sha256:91033586f4c368e76b87b72e631c724c3bacfd637f3ece4ad3cdf96a9ca7e495",
+      "state": "running",
+      "health": null
+    },
+    "confirmations": {
+      "id": "ca24abe9cac7876e9a5c749a3bf80a367079a764a44c6c1e5ced24662f6a6d7f",
+      "image": "sha256:91033586f4c368e76b87b72e631c724c3bacfd637f3ece4ad3cdf96a9ca7e495",
+      "state": "running",
+      "health": null
+    },
+    "api": {
+      "id": "eebf19f5e70fde13211f4dfb19d3c61692957697cdf6134c8cb956475281b88c",
+      "image": "sha256:91033586f4c368e76b87b72e631c724c3bacfd637f3ece4ad3cdf96a9ca7e495",
+      "state": "running",
+      "health": null
+    },
+    "payment-reconciliation": {
+      "id": "16e6aa4cb42be928ac4ec337d14beea003db544f6bef483d0775cfa18f5c9ccc",
+      "image": "sha256:91033586f4c368e76b87b72e631c724c3bacfd637f3ece4ad3cdf96a9ca7e495",
+      "state": "running",
+      "health": null
+    },
+    "flag-sync": {
+      "id": "e16ea46fa21bb0440ef6b9f1dd96c071ee147e2699ad2ba6cfb263e1346cfb92",
+      "image": "sha256:91033586f4c368e76b87b72e631c724c3bacfd637f3ece4ad3cdf96a9ca7e495",
+      "state": "running",
+      "health": null
+    },
+    "account-mail": {
+      "id": "5dfb00e2de17a743e4f847def5727e8e30f982d279a302715279d6ff3b97aedb",
+      "image": "sha256:91033586f4c368e76b87b72e631c724c3bacfd637f3ece4ad3cdf96a9ca7e495",
+      "state": "running",
+      "health": null
+    },
+    "payment-notifications": {
+      "id": "74291223fb7a45a0016d7802420d55314b816dcbd7e9b6fb8cc910363f0fd87a",
+      "image": "sha256:91033586f4c368e76b87b72e631c724c3bacfd637f3ece4ad3cdf96a9ca7e495",
+      "state": "running",
+      "health": null
+    },
+    "init": {
+      "id": "931ef038042fe891e95aa3eda20ed88c3ccfc4792511301f9c538ebc3fc826d8",
+      "image": "sha256:91033586f4c368e76b87b72e631c724c3bacfd637f3ece4ad3cdf96a9ca7e495",
+      "state": "exited",
+      "health": null
+    },
+    "db": {
+      "id": "429a8657372b866758839b749b822d9093fa7b881b3be11691cb561cb5221d50",
+      "image": "sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73",
+      "state": "running",
+      "health": "healthy"
+    },
+    "actor": {
+      "id": "3b73c3fc940cc16c1baf18565850cc7807b795f79975ce8d3da9e6634570adc9",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "state": "running",
+      "health": null
+    },
+    "tls": {
+      "id": "9d1a851db3900b3d4bcbff9822556bca59e7e2cabf883d1008e1e0ac3e816c3d",
+      "image": "sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae",
+      "state": "running",
+      "health": null
+    },
+    "fixtures": {
+      "id": "fe743fdacd3acc2ce76bde1996b1484bcc9cac1790a81907b93bb195fd1e7e02",
+      "image": "sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae",
+      "state": "running",
+      "health": null
+    },
+    "gateway": {
+      "id": "b777319cf41b65a222948052d90ab14a1d3f95ac55981bc16b73cdde6984e4c8",
+      "image": "sha256:d7dac9c6fc7f99596b3dac830c42c06b84082feed7e3f4942ceee8618acd1242",
+      "state": "running",
+      "health": null
+    },
+    "relay": {
+      "id": "c742ccd848b5fb5b510ef075fd240066c9d5919b0b8cd8173dfdd5a7db4850ad",
+      "image": "sha256:0790692be935ea4420d085694f7985b1f692ca6a8771ab0e0bd8ba75ac180498",
+      "state": "running",
+      "health": "healthy"
+    }
+  },
+  "gitFilesMatched": {
+    "old": 87,
+    "new": 87
+  },
+  "operatorDuringError": {
+    "unix": 1796504528.3742535,
+    "symptom": {
+      "unixMs": 1796504526788,
+      "api": {
+        "status": null,
+        "error": "TimeoutError",
+        "ms": 1404
+      },
+      "web": {
+        "status": null,
+        "error": "TimeoutError",
+        "ms": 1406
+      }
+    },
+    "composePs": [
+      "api Created",
+      "sync Created",
+      "payment-notifications Created",
+      "payment-refunds Created",
+      "confirmations Created",
+      "flag-sync Created",
+      "payment-reconciliation Created",
+      "account-mail Created",
+      "init Created",
+      "web Up 10 seconds (healthy)",
+      "http Up 10 seconds (healthy)",
+      "sync Up 10 seconds (healthy)",
+      "payment-refunds Up 10 seconds",
+      "confirmations Up 10 seconds",
+      "payment-reconciliation Up 10 seconds",
+      "flag-sync Up 10 seconds",
+      "account-mail Up 10 seconds",
+      "payment-notifications Up 10 seconds",
+      "db Up 15 seconds (healthy)",
+      "actor Up 15 seconds",
+      "tls Up 15 seconds",
+      "fixtures Up 15 seconds",
+      "gateway Up 15 seconds",
+      "relay Up 15 seconds (healthy)"
+    ],
+    "dbRegistrationsAndAttempts": "1|2"
+  },
+  "composeExit": 0,
+  "operations": [
+    {
+      "stage": "before",
+      "unix": 1796504523.849145,
+      "data": {
+        "schema": {
+          "n": 33,
+          "digest": "6bc8f15abcae22bb1160ac92169053c2"
+        },
+        "activeRegistrations": 1,
+        "allocations": 2,
+        "attempts": 2,
+        "dbRefunds": 0,
+        "payments": [
+          {
+            "id": "88c3ca78-fffd-4a4f-bdda-7b6a0fc40fb4",
+            "status": "succeeded",
+            "amount": 250,
+            "refunded": 0
+          },
+          {
+            "id": "5724b42f-d1c0-47c2-8a7f-6a9e2432173b",
+            "status": "pending",
+            "amount": 250,
+            "refunded": 0
+          }
+        ],
+        "refunds": [],
+        "deliveries": [
+          {
+            "event": "payment.succeeded",
+            "attempt": 1,
+            "status": 204,
+            "ok": true
+          }
+        ],
+        "confirmedRegistrationId": "d46065bc-806e-4279-8eca-f51cae7cc27a",
+        "remaining": 0
+      }
+    },
+    {
+      "stage": "paymentCapturedDuringUpdate",
+      "unix": 1796504529.611081,
+      "data": {
+        "http": 303,
+        "gatewayAndDb": {
+          "schema": {
+            "n": 33,
+            "digest": "6bc8f15abcae22bb1160ac92169053c2"
+          },
+          "activeRegistrations": 1,
+          "allocations": 2,
+          "attempts": 2,
+          "dbRefunds": 0,
+          "payments": [
+            {
+              "id": "88c3ca78-fffd-4a4f-bdda-7b6a0fc40fb4",
+              "status": "succeeded",
+              "amount": 250,
+              "refunded": 0
+            },
+            {
+              "id": "5724b42f-d1c0-47c2-8a7f-6a9e2432173b",
+              "status": "succeeded",
+              "amount": 250,
+              "refunded": 0
+            }
+          ],
+          "refunds": [],
+          "deliveries": [
+            {
+              "event": "payment.succeeded",
+              "attempt": 1,
+              "status": 204,
+              "ok": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "unix": 1796504543.162681,
+      "data": {
+        "schema": {
+          "n": 33,
+          "digest": "6bc8f15abcae22bb1160ac92169053c2"
+        },
+        "activeRegistrations": 2,
+        "allocations": 2,
+        "attempts": 2,
+        "dbRefunds": 0,
+        "payments": [
+          {
+            "id": "88c3ca78-fffd-4a4f-bdda-7b6a0fc40fb4",
+            "status": "succeeded",
+            "amount": 250,
+            "refunded": 0
+          },
+          {
+            "id": "5724b42f-d1c0-47c2-8a7f-6a9e2432173b",
+            "status": "succeeded",
+            "amount": 250,
+            "refunded": 0
+          }
+        ],
+        "refunds": [],
+        "deliveries": [
+          {
+            "event": "payment.succeeded",
+            "attempt": 1,
+            "status": 204,
+            "ok": true
+          },
+          {
+            "event": "payment.succeeded",
+            "attempt": 1,
+            "status": 502,
+            "ok": false
+          },
+          {
+            "event": "payment.succeeded",
+            "attempt": 2,
+            "status": 204,
+            "ok": true
+          }
+        ],
+        "remaining": 0,
+        "confirmedRegistrationIds": [
+          "4cbcd68b-be74-48c1-b479-67bf2775cbcd",
+          "d46065bc-806e-4279-8eca-f51cae7cc27a"
+        ]
+      }
+    },
+    {
+      "stage": "refund",
+      "unix": 1796504544.475043,
+      "data": {
+        "schema": {
+          "n": 33,
+          "digest": "6bc8f15abcae22bb1160ac92169053c2"
+        },
+        "activeRegistrations": 1,
+        "allocations": 1,
+        "attempts": 2,
+        "dbRefunds": 1,
+        "payments": [
+          {
+            "id": "88c3ca78-fffd-4a4f-bdda-7b6a0fc40fb4",
+            "status": "succeeded",
+            "amount": 250,
+            "refunded": 250
+          },
+          {
+            "id": "5724b42f-d1c0-47c2-8a7f-6a9e2432173b",
+            "status": "succeeded",
+            "amount": 250,
+            "refunded": 0
+          }
+        ],
+        "refunds": [
+          {
+            "id": "cb18b050-ac1b-4fe6-ab3e-077b602b9b7f",
+            "payment_id": "88c3ca78-fffd-4a4f-bdda-7b6a0fc40fb4",
+            "status": "succeeded",
+            "amount": 250
+          }
+        ],
+        "deliveries": [
+          {
+            "event": "payment.succeeded",
+            "attempt": 1,
+            "status": 204,
+            "ok": true
+          },
+          {
+            "event": "payment.succeeded",
+            "attempt": 1,
+            "status": 502,
+            "ok": false
+          },
+          {
+            "event": "payment.succeeded",
+            "attempt": 2,
+            "status": 204,
+            "ok": true
+          },
+          {
+            "event": "refund.succeeded",
+            "attempt": 1,
+            "status": 204,
+            "ok": true
+          }
+        ],
+        "remaining": 1
+      }
+    }
+  ],
+  "probes": [
+    {
+      "unixMs": 1796504524374,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 520
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 216
+      }
+    },
+    {
+      "unixMs": 1796504525177,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 16
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 94
+      }
+    },
+    {
+      "unixMs": 1796504525452,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 16
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 38
+      }
+    },
+    {
+      "unixMs": 1796504525671,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 15
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 38
+      }
+    },
+    {
+      "unixMs": 1796504525890,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 17
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 39
+      }
+    },
+    {
+      "unixMs": 1796504526112,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 17
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 44
+      }
+    },
+    {
+      "unixMs": 1796504526336,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 16
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 38
+      }
+    },
+    {
+      "unixMs": 1796504526555,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 18
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 52
+      }
+    },
+    {
+      "unixMs": 1796504526788,
+      "api": {
+        "status": null,
+        "error": "TimeoutError",
+        "ms": 1404
+      },
+      "web": {
+        "status": null,
+        "error": "TimeoutError",
+        "ms": 1406
+      }
+    },
+    {
+      "unixMs": 1796504528375,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 1
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 14
+      }
+    },
+    {
+      "unixMs": 1796504528570,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 2
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 9
+      }
+    },
+    {
+      "unixMs": 1796504528760,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 2
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 8
+      }
+    },
+    {
+      "unixMs": 1796504528948,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 2
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 6
+      }
+    },
+    {
+      "unixMs": 1796504529136,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 2
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 7
+      }
+    },
+    {
+      "unixMs": 1796504529323,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 2
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 10
+      }
+    },
+    {
+      "unixMs": 1796504529513,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 2
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 5
+      }
+    },
+    {
+      "unixMs": 1796504529699,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 2
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 7
+      }
+    },
+    {
+      "unixMs": 1796504529888,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 1
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 9
+      }
+    },
+    {
+      "unixMs": 1796504530077,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 2
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 9
+      }
+    },
+    {
+      "unixMs": 1796504530266,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 1
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 6
+      }
+    },
+    {
+      "unixMs": 1796504530455,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 2
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 7
+      }
+    },
+    {
+      "unixMs": 1796504530642,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 2
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 6
+      }
+    },
+    {
+      "unixMs": 1796504530829,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 2
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 7
+      }
+    },
+    {
+      "unixMs": 1796504531017,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 2
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 8
+      }
+    },
+    {
+      "unixMs": 1796504531205,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 2
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 8
+      }
+    },
+    {
+      "unixMs": 1796504531394,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 1
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 9
+      }
+    },
+    {
+      "unixMs": 1796504531585,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 1
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 7
+      }
+    },
+    {
+      "unixMs": 1796504531773,
+      "api": {
+        "status": 502,
+        "valid": false,
+        "ms": 5
+      },
+      "web": {
+        "status": 503,
+        "valid": false,
+        "ms": 10
+      }
+    },
+    {
+      "unixMs": 1796504531963,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 486
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 508
+      }
+    },
+    {
+      "unixMs": 1796504532652,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 15
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 37
+      }
+    },
+    {
+      "unixMs": 1796504532871,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 15
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 36
+      }
+    },
+    {
+      "unixMs": 1796504533087,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 15
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 38
+      }
+    },
+    {
+      "unixMs": 1796504533307,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 19
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 41
+      }
+    },
+    {
+      "unixMs": 1796504533529,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 17
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 47
+      }
+    },
+    {
+      "unixMs": 1796504533756,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 15
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 43
+      }
+    },
+    {
+      "unixMs": 1796504533979,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 16
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 37
+      }
+    },
+    {
+      "unixMs": 1796504534197,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 19
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 44
+      }
+    },
+    {
+      "unixMs": 1796504534423,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 23
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 48
+      }
+    },
+    {
+      "unixMs": 1796504534654,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 15
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 117
+      }
+    },
+    {
+      "unixMs": 1796504534952,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 17
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 38
+      }
+    },
+    {
+      "unixMs": 1796504535171,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 16
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 38
+      }
+    },
+    {
+      "unixMs": 1796504535391,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 14
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 34
+      }
+    },
+    {
+      "unixMs": 1796504535605,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 22
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 43
+      }
+    },
+    {
+      "unixMs": 1796504535828,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 15
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 38
+      }
+    },
+    {
+      "unixMs": 1796504536046,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 18
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 46
+      }
+    },
+    {
+      "unixMs": 1796504536273,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 18
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 48
+      }
+    },
+    {
+      "unixMs": 1796504536501,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 16
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 38
+      }
+    },
+    {
+      "unixMs": 1796504536720,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 17
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 34
+      }
+    },
+    {
+      "unixMs": 1796504536935,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 15
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 36
+      }
+    },
+    {
+      "unixMs": 1796504537152,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 16
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 38
+      }
+    },
+    {
+      "unixMs": 1796504537370,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 15
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 33
+      }
+    },
+    {
+      "unixMs": 1796504537584,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 18
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 40
+      }
+    },
+    {
+      "unixMs": 1796504537805,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 16
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 37
+      }
+    },
+    {
+      "unixMs": 1796504538023,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 18
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 45
+      }
+    },
+    {
+      "unixMs": 1796504538250,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 17
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 40
+      }
+    },
+    {
+      "unixMs": 1796504538470,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 58
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 63
+      }
+    },
+    {
+      "unixMs": 1796504538714,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 16
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 39
+      }
+    },
+    {
+      "unixMs": 1796504538935,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 15
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 36
+      }
+    },
+    {
+      "unixMs": 1796504539152,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 14
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 32
+      }
+    },
+    {
+      "unixMs": 1796504539365,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 19
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 46
+      }
+    },
+    {
+      "unixMs": 1796504539592,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 16
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 38
+      }
+    },
+    {
+      "unixMs": 1796504539810,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 13
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 33
+      }
+    },
+    {
+      "unixMs": 1796504540023,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 17
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 33
+      }
+    },
+    {
+      "unixMs": 1796504540236,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 13
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 33
+      }
+    },
+    {
+      "unixMs": 1796504540449,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 15
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 35
+      }
+    },
+    {
+      "unixMs": 1796504540664,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 13
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 35
+      }
+    },
+    {
+      "unixMs": 1796504540879,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 14
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 34
+      }
+    },
+    {
+      "unixMs": 1796504541094,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 15
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 33
+      }
+    },
+    {
+      "unixMs": 1796504541308,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 15
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 34
+      }
+    },
+    {
+      "unixMs": 1796504541523,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 16
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 36
+      }
+    },
+    {
+      "unixMs": 1796504541739,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 14
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 39
+      }
+    },
+    {
+      "unixMs": 1796504541958,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 14
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 36
+      }
+    },
+    {
+      "unixMs": 1796504542175,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 14
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 38
+      }
+    },
+    {
+      "unixMs": 1796504542394,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 14
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 34
+      }
+    },
+    {
+      "unixMs": 1796504542608,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 13
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 31
+      }
+    },
+    {
+      "unixMs": 1796504542819,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 13
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 35
+      }
+    },
+    {
+      "unixMs": 1796504543036,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 16
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 36
+      }
+    },
+    {
+      "unixMs": 1796504543253,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 13
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 33
+      }
+    },
+    {
+      "unixMs": 1796504543467,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 13
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 38
+      }
+    },
+    {
+      "unixMs": 1796504543685,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 17
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 41
+      }
+    },
+    {
+      "unixMs": 1796504543906,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 14
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 33
+      }
+    },
+    {
+      "unixMs": 1796504544119,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 13
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 32
+      }
+    },
+    {
+      "unixMs": 1796504544331,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 14
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 32
+      }
+    },
+    {
+      "unixMs": 1796504544544,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 14
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 36
+      }
+    },
+    {
+      "unixMs": 1796504544760,
+      "api": {
+        "status": 200,
+        "valid": true,
+        "ms": 13
+      },
+      "web": {
+        "status": 200,
+        "valid": true,
+        "ms": 34
+      }
+    }
+  ],
+  "containersAfter": {
+    "api": {
+      "id": "62591aff4e9eb39b500839bcbac77643aef259c2eaabe73eea2c39f697bd1b01",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "state": "running",
+      "health": null
+    },
+    "sync": {
+      "id": "197116d843e142a998569c015e7f45dcaf5d612834a4466617a0450fec705853",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "state": "running",
+      "health": "healthy"
+    },
+    "payment-notifications": {
+      "id": "7b13e095a3a65933e5e1b91007853bc534e032e1d3cc477def13f049f1172657",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "state": "running",
+      "health": null
+    },
+    "payment-refunds": {
+      "id": "85279ea498e95ebf8f157a8b3d3788bc89dd91a9472e6690ab933d6d0cc845d2",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "state": "running",
+      "health": null
+    },
+    "confirmations": {
+      "id": "ab4862d3ffd3cf431b70a4465d363153063cd456e4d1676e9c99953f38f3e4e2",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "state": "running",
+      "health": null
+    },
+    "flag-sync": {
+      "id": "c0b4a587103b7a81d39c51fdc02f3b0a7deb4c57cb340e8103196c001a8d7ff9",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "state": "running",
+      "health": null
+    },
+    "payment-reconciliation": {
+      "id": "63a4944bbf8d4ecb6e2d39e71b3b5e5f59f1d8a689894df976b367b3a5fcf5f9",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "state": "running",
+      "health": null
+    },
+    "account-mail": {
+      "id": "b6a9dcc65df68b50d4a9fd470680b36c5284726caf9550a4f76b1a351d9d7a24",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "state": "running",
+      "health": null
+    },
+    "init": {
+      "id": "b7772e77933660dd58c2a10c47c19f7c7b72cb53ff497cd605c3ca122a00d948",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "state": "exited",
+      "health": null
+    },
+    "web": {
+      "id": "ab9d4b2c254cc2e71ae9fa4f00049ed454700e129b664144ae9a1bbcb3731a2e",
+      "image": "sha256:921dff3f94f0d94740f4ec3a468e8ec280758842f2f92f2e704458a75941138f",
+      "state": "running",
+      "health": "healthy"
+    },
+    "http": {
+      "id": "9e423b247dd8c7b3e92ca9ca5c88d699259fe76b038235fa1ba49ed77a8c2e28",
+      "image": "sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae",
+      "state": "running",
+      "health": "healthy"
+    },
+    "db": {
+      "id": "429a8657372b866758839b749b822d9093fa7b881b3be11691cb561cb5221d50",
+      "image": "sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73",
+      "state": "running",
+      "health": "healthy"
+    },
+    "actor": {
+      "id": "3b73c3fc940cc16c1baf18565850cc7807b795f79975ce8d3da9e6634570adc9",
+      "image": "sha256:f79feb1f998c02453ad8593e9da64b1b83cf3fb5f13b4abf08b52179b431c254",
+      "state": "running",
+      "health": null
+    },
+    "tls": {
+      "id": "9d1a851db3900b3d4bcbff9822556bca59e7e2cabf883d1008e1e0ac3e816c3d",
+      "image": "sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae",
+      "state": "running",
+      "health": null
+    },
+    "fixtures": {
+      "id": "fe743fdacd3acc2ce76bde1996b1484bcc9cac1790a81907b93bb195fd1e7e02",
+      "image": "sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae",
+      "state": "running",
+      "health": null
+    },
+    "gateway": {
+      "id": "b777319cf41b65a222948052d90ab14a1d3f95ac55981bc16b73cdde6984e4c8",
+      "image": "sha256:d7dac9c6fc7f99596b3dac830c42c06b84082feed7e3f4942ceee8618acd1242",
+      "state": "running",
+      "health": null
+    },
+    "relay": {
+      "id": "c742ccd848b5fb5b510ef075fd240066c9d5919b0b8cd8173dfdd5a7db4850ad",
+      "image": "sha256:0790692be935ea4420d085694f7985b1f692ca6a8771ab0e0bd8ba75ac180498",
+      "state": "running",
+      "health": "healthy"
+    }
+  },
+  "actuallyReplaced": [
+    "account-mail",
+    "api",
+    "confirmations",
+    "flag-sync",
+    "init",
+    "payment-notifications",
+    "payment-reconciliation",
+    "payment-refunds",
+    "sync"
+  ],
+  "cleanup": "0 containers/networks/volumes for project; previous private image tag removed"
+}
