@@ -1,5 +1,6 @@
-import { EventPosters, EventSchedule, PosterMessage } from "../features/event-poster";
-import { CatalogFilters } from "../features/catalog-filters";
+import { NuqsAdapter } from "nuqs/adapters/next/app";
+import { CatalogSelection } from "../features/catalog-filters/ui/catalog-selection";
+import { catalogQuery, readCatalogFilters } from "../features/catalog-filters/query";
 import { catalog, publicLang } from "./events";
 
 export default async function Home({
@@ -9,58 +10,23 @@ export default async function Home({
 }) {
   const search = await searchParams;
   const lang = publicLang(search.lang);
-  const en = lang === "en";
-  const langQuery = en || search.lang === "ru" ? `?lang=${lang}` : "";
-  const params = new URLSearchParams();
-  for (const key of ["q", "city", "from", "to", "theme", "seats"]) {
-    const value = search[key];
-    if (typeof value === "string" && value && (key !== "seats" || value === "1"))
-      params.set(key, value);
-  }
-  const filtered = params.size > 0;
-  params.set("sort", "start");
-  const results = catalog(
-    { ...Object.fromEntries(params), seats: params.has("seats") ? "1" : undefined, sort: "start" },
-    lang,
-  );
-  // Варианты фильтров не должны зависеть от того, есть ли совпадения в текущей подборке.
-  const [events, all] = await Promise.all([results, filtered ? catalog(undefined, lang) : results]);
-  const selection = new URLSearchParams(params);
-  if (langQuery) selection.set("lang", lang);
+  const langQuery = search.lang === "en" || search.lang === "ru" ? `?lang=${lang}` : "";
+  const filters = readCatalogFilters(search);
+  const selection = catalogQuery(filters);
+  const results = catalog(Object.fromEntries(new URLSearchParams(selection)), lang);
+  const [events, all] = await Promise.all([
+    results,
+    selection ? catalog(undefined, lang) : results,
+  ]);
   return (
-    <main className="mt-3 min-[681px]:mt-4">
-      {!!events?.length && (
-        <EventPosters
-          events={events}
-          lang={lang}
-          langQuery={filtered ? `?${selection}` : langQuery}
-        />
-      )}
-      <CatalogFilters
+    <NuqsAdapter defaultOptions={{ shallow: true, scroll: false }}>
+      <CatalogSelection
         lang={lang}
         langQuery={langQuery}
-        params={params.toString()}
+        initialQuery={selection}
+        initialEvents={events}
         options={all ?? events ?? []}
       />
-      <section
-        id="catalog-results"
-        tabIndex={-1}
-        aria-label={en ? "Search results" : "Результаты поиска"}
-      >
-        {events?.length ? (
-          <EventSchedule
-            events={events}
-            lang={lang}
-            citySelected={params.has("city")}
-            langQuery={filtered ? `?${selection}` : langQuery}
-          />
-        ) : (
-          <PosterMessage
-            state={events === null ? "error" : filtered ? "noMatches" : "unpublished"}
-            lang={lang}
-          />
-        )}
-      </section>
-    </main>
+    </NuqsAdapter>
   );
 }

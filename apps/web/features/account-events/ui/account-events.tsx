@@ -1,4 +1,5 @@
 import Head from "next/head";
+import { Spinner } from "@/components/ui/spinner";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -11,6 +12,7 @@ import type { AccountEvent as Summary, GetAccountEvent200 as Details } from "@/l
 import { browserConfig } from "@/lib/transport";
 import { personalState } from "../model/personal-state";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Dialog, AlertDialog, DialogContent } from "@/components/ui/dialog";
 import type { PublicLang } from "../../../app/events";
 import { cardReturnPath } from "../../login/model/return-path";
 import { eventStamp, eventZone } from "@/lib/event-stamp";
@@ -136,7 +138,7 @@ export function AccountEvents({
     return () => window.removeEventListener("hashchange", sync);
   }, []);
   const cancellation = useRef<AbortController | null>(null);
-  const confirmation = useRef<HTMLDialogElement>(null);
+  const [logoutError, setLogoutError] = useState(false);
   const path = `/me/events${id ? `/${encodeURIComponent(id)}` : ""}${en ? "?lang=en" : ""}`;
   useEffect(() => {
     if (view === "login") {
@@ -359,9 +361,7 @@ export function AccountEvents({
       window.location.replace(en ? "/me/events?lang=en" : "/me/events");
     } catch {
       setLeaving(false);
-      window.alert(
-        en ? "Could not sign out. Please try again." : "Не удалось выйти. Попробуйте ещё раз.",
-      );
+      setLogoutError(true);
     }
   }
   const detail = typeof view === "object" && "detail" in view ? view.detail : null;
@@ -380,11 +380,6 @@ export function AccountEvents({
         )
       : null;
   const canConfirm = Boolean(selectedRow || selectedHold);
-  useEffect(() => {
-    const dialog = confirmation.current;
-    if (canConfirm && dialog && !dialog.open) dialog.showModal();
-    else if (!canConfirm && dialog?.open) dialog.close();
-  }, [canConfirm]);
   return (
     <main
       className={
@@ -397,6 +392,16 @@ export function AccountEvents({
         <title>{en ? "My events | EventHub" : "Мои мероприятия | EventHub"}</title>
         <meta name="robots" content="noindex" />
       </Head>
+      <AlertDialog.Root open={logoutError} onOpenChange={setLogoutError}>
+        <DialogContent>
+          <AlertDialog.Title>
+            {en ? "Could not sign out. Please try again." : "Не удалось выйти. Попробуйте ещё раз."}
+          </AlertDialog.Title>
+          <AlertDialog.Close render={<Button type="button" />}>
+            {en ? "Close" : "Закрыть"}
+          </AlertDialog.Close>
+        </DialogContent>
+      </AlertDialog.Root>
       {id && (
         <Link
           className="mb-1 inline-flex min-h-11 items-center gap-1 font-semibold no-underline min-[681px]:mb-3.5"
@@ -414,7 +419,6 @@ export function AccountEvents({
             (id ? (en ? "Event" : "Мероприятие") : en ? "My events" : "Мои мероприятия")}
         </h1>
       )}
-      {view === "loading" && <p role="status">{en ? "Loading…" : "Загрузка…"}</p>}
       {view === "denied" && <p role="alert">{en ? "Access denied." : "Нет доступа."}</p>}
       {view === "error" && (
         <>
@@ -431,7 +435,7 @@ export function AccountEvents({
       {view === "missing" && !notice && (
         <p>{en ? "Event is unavailable." : "Мероприятие недоступно."}</p>
       )}
-      {hasHistory && (
+      {(hasHistory || (!id && view === "loading")) && (
         <nav
           aria-label={en ? "Event views" : "Разделы записей"}
           className="flex gap-1.5 border-b border-border max-[680px]:py-1 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:border-b-2 [&_a]:border-transparent [&_a]:px-3.5 [&_a]:py-2.5 [&_a]:font-semibold [&_a]:no-underline [&_a:not([aria-current])]:text-foreground [&_[aria-current]]:border-primary"
@@ -443,6 +447,31 @@ export function AccountEvents({
             {en ? "History" : "История"}
           </a>
         </nav>
+      )}
+      {view === "loading" && (
+        <section
+          aria-busy="true"
+          aria-label={
+            id
+              ? en
+                ? "Event details"
+                : "Данные мероприятия"
+              : en
+                ? "My events"
+                : "Мои мероприятия"
+          }
+          className={id ? "max-w-4xl border-b border-border py-5" : "border-b border-border py-6"}
+        >
+          <div className="flex items-center gap-3" aria-hidden="true">
+            <span className="h-16 w-14 shrink-0 rounded-lg bg-muted min-[681px]:h-20 min-[681px]:w-28" />
+            <div className="grid flex-1 gap-2">
+              <span className="h-3 w-24 bg-muted" />
+              <span className="h-5 w-3/5 max-w-80 bg-muted" />
+              <span className="h-3 w-2/5 max-w-56 bg-muted" />
+            </div>
+          </div>
+          <Spinner label={en ? "Loading event data" : "Загружаем данные мероприятий"} />
+        </section>
       )}
       {visibleEvents &&
         (visibleEvents.length === 0 ? (
@@ -741,82 +770,77 @@ export function AccountEvents({
               </li>
             ))}
           </ul>
-          <dialog
-            ref={confirmation}
-            className="registration-dialog"
-            aria-labelledby="cancel-title"
-            onCancel={(e) => {
-              if (sending) e.preventDefault();
-            }}
-            onClose={() => {
+          <Dialog.Root
+            open={canConfirm}
+            disablePointerDismissal
+            onOpenChange={(open, details) => {
+              if (open) return;
+              if (sending) {
+                details.cancel();
+                return;
+              }
               if (/^#(?:cancel|withdraw)=/.test(location.hash))
                 history.replaceState(history.state, "", location.pathname + location.search);
               setSelected(null);
             }}
           >
-            <h2 id="cancel-title" className="mt-0 font-serif font-medium">
-              {target === "withdraw"
-                ? en
-                  ? "Withdraw the whole reservation?"
-                  : "Отказаться от всей брони?"
-                : en
-                  ? "Cancel registration?"
-                  : "Отменить запись?"}
-            </h2>
-            <p>
-              {selectedHold
-                ? en
-                  ? "A new registration is not guaranteed."
-                  : "Новая запись не гарантирована."
-                : selectedRow?.email}
-            </p>
-            {selectedRow &&
-              "refundPolicy" in selectedRow &&
-              (selectedRow.refundPolicy === "full" ? (
-                <p>
-                  {en
-                    ? "The payer will receive a full refund for this seat."
-                    : "Стоимость этого места полностью вернётся плательщику."}
-                </p>
-              ) : selectedRow.refundPolicy === "none" ? (
-                <p>
-                  {en
-                    ? "This seat will be canceled without a refund."
-                    : "Запись будет отменена без возврата стоимости места."}
-                </p>
-              ) : null)}
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Button
-                autoFocus
-                type="button"
-                variant="outline"
-                disabled={sending}
-                onClick={() => confirmation.current?.close()}
-              >
+            <DialogContent>
+              <Dialog.Title className="mt-0 font-serif font-medium">
                 {target === "withdraw"
                   ? en
-                    ? "Keep reservation"
-                    : "Оставить бронь"
+                    ? "Withdraw the whole reservation?"
+                    : "Отказаться от всей брони?"
                   : en
-                    ? "Keep registration"
-                    : "Оставить запись"}
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                disabled={sending || !canConfirm}
-                onClick={() => canConfirm && selected && cancel(selected)}
-              >
-                {sending
+                    ? "Cancel registration?"
+                    : "Отменить запись?"}
+              </Dialog.Title>
+              <p>
+                {selectedHold
                   ? en
-                    ? "Canceling…"
-                    : "Отменяем…"
-                  : en
-                    ? "Confirm cancellation"
-                    : "Подтвердить отмену"}
-              </Button>
-            </div>
-          </dialog>
+                    ? "A new registration is not guaranteed."
+                    : "Новая запись не гарантирована."
+                  : selectedRow?.email}
+              </p>
+              {selectedRow &&
+                "refundPolicy" in selectedRow &&
+                (selectedRow.refundPolicy === "full" ? (
+                  <p>
+                    {en
+                      ? "The payer will receive a full refund for this seat."
+                      : "Стоимость этого места полностью вернётся плательщику."}
+                  </p>
+                ) : selectedRow.refundPolicy === "none" ? (
+                  <p>
+                    {en
+                      ? "This seat will be canceled without a refund."
+                      : "Запись будет отменена без возврата стоимости места."}
+                  </p>
+                ) : null)}
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Dialog.Close
+                  render={<Button type="button" variant="outline" />}
+                  disabled={sending}
+                >
+                  {target === "withdraw"
+                    ? en
+                      ? "Keep reservation"
+                      : "Оставить бронь"
+                    : en
+                      ? "Keep registration"
+                      : "Оставить запись"}
+                </Dialog.Close>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={sending || !canConfirm}
+                  loadingLabel={sending ? (en ? "Canceling" : "Отменяем") : undefined}
+                  onClick={() => canConfirm && selected && cancel(selected)}
+                >
+                  {en ? "Confirm cancellation" : "Подтвердить отмену"}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog.Root>
           {!singleHold && detail.program.length > 0 && (
             <section className="mt-8 border-t border-border pt-1">
               <h2 className="mt-4">{en ? "Program" : "Программа"}</h2>

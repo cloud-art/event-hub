@@ -29,7 +29,8 @@ const base = process.env.WEB_URL || "http://web:3000";
       for (let i = 0; i < 30 && !(await link.evaluate((el) => el === document.activeElement)); i++)
         await page.keyboard.press("Tab");
       assert.ok(await link.evaluate((el) => el === document.activeElement));
-      assert.ok(await card.evaluate((el) => parseFloat(getComputedStyle(el).outlineWidth) > 0));
+      assert.equal(await card.evaluate((el) => getComputedStyle(el).outlineStyle), "none");
+      assert.ok(await link.evaluate((el) => parseFloat(getComputedStyle(el).outlineWidth) > 0));
       await page.keyboard.press("Tab");
       assert.ok(await card.evaluate((el) => !el.contains(document.activeElement)));
       await page.keyboard.press("Shift+Tab");

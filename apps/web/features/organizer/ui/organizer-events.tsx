@@ -1,4 +1,5 @@
 import Head from "next/head";
+import { Spinner } from "@/components/ui/spinner";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -132,11 +133,6 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
       <h1 className="mt-0 mb-4 font-serif text-[1.875rem]/[1.04] font-medium min-[681px]:mb-5 min-[681px]:text-[3.625rem]">
         {en ? "Participant list" : "Список участников"}
       </h1>
-      {state === "loading" && (
-        <p className="text-muted-foreground" role="status">
-          {en ? "Loading events…" : "Загружаем мероприятия…"}
-        </p>
-      )}
       {state === "login" && (
         <Link
           className="inline-flex min-h-11 items-center font-semibold underline hover:text-primary-hover"
@@ -164,8 +160,8 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
           </Button>
         </>
       )}
-      {state === "ready" &&
-        (events.length === 0 ? (
+      {(state === "loading" || state === "ready") &&
+        (state === "ready" && events.length === 0 ? (
           <p className="text-muted-foreground">
             {en ? "No events available." : "Нет доступных мероприятий."}
           </p>
@@ -186,6 +182,7 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
               <NativeSelect
                 className="truncate text-base font-normal text-foreground"
                 value={id}
+                disabled={!id}
                 onChange={(e) => setId(e.target.value)}
               >
                 {events.map((event) => (
@@ -196,13 +193,20 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
                 ))}
               </NativeSelect>
             </label>
-            <OrganizerSummary selected={selected} lang={lang} />
+            {state === "loading" ? (
+              <div className="mb-4 grid min-h-[5.5rem] place-items-center border-b border-border">
+                <Spinner label={en ? "Loading events" : "Загружаем мероприятия"} />
+              </div>
+            ) : (
+              <OrganizerSummary selected={selected} lang={lang} />
+            )}
             <div className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-2">
               <label className="grid w-full max-w-[22.5rem] gap-1 text-sm leading-[1.45] font-semibold text-muted-foreground">
                 {en ? "Find participants" : "Поиск участников"}
                 <Input
                   className="text-base font-normal text-foreground"
                   type="search"
+                  disabled={!id}
                   autoComplete="off"
                   aria-description={en ? "Search by name or email" : "Поиск по имени или почте"}
                   placeholder={en ? "Name or email" : "Имя или email"}
@@ -214,6 +218,7 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
                 <input
                   className="size-[18px] shrink-0 accent-primary"
                   type="checkbox"
+                  disabled={!id}
                   checked={cancelled}
                   onChange={(e) => setCancelled(e.target.checked)}
                 />

@@ -3,6 +3,7 @@ import { detail, publicLang, type PublicLang } from "../../app/events";
 import { eventStamp } from "../../lib/event-stamp";
 import { cardReturnPath } from "./model/return-path";
 import { accountApiOrigin } from "../../lib/account-api-origin";
+import { headerSession } from "../../lib/server-session";
 
 export async function loginProps({ query, req, res, resolvedUrl }: GetServerSidePropsContext) {
   res.setHeader("Cache-Control", "private, no-store");
@@ -13,6 +14,7 @@ export async function loginProps({ query, req, res, resolvedUrl }: GetServerSide
   const event = id ? await detail(id, lang).catch(() => null) : null;
   return {
     props: {
+      headerSession: await headerSession(req.headers.host, req.cookies["__Host-eventhub"]),
       event:
         event && typeof event === "object"
           ? {

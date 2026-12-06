@@ -17,6 +17,7 @@ export default function App({ Component, pageProps }: AppProps) {
         <title>{en ? "EventHub | Events" : "EventHub | Мероприятия"}</title>
       </Head>
       <SiteHeader
+        initialSession={pageProps.headerSession}
         origin={pageProps.origin ?? pageProps.apiOrigin ?? null}
         lang={en ? "en" : "ru"}
         languageSwitch={

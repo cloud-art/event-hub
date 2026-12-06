@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
@@ -17,6 +17,14 @@ export function CatalogDates({
 }) {
   const en = lang === "en";
   const panel = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function dismiss(event: PointerEvent) {
+      const element = panel.current;
+      if (element?.open && !event.composedPath().includes(element)) element.open = false;
+    }
+    document.addEventListener("pointerdown", dismiss, true);
+    return () => document.removeEventListener("pointerdown", dismiss, true);
+  }, []);
   const [start, setStart] = useState(from);
   const [end, setEnd] = useState(to);
   const [anchor, setAnchor] = useState("");
@@ -58,7 +66,7 @@ export function CatalogDates({
     <details
       id="catalog-dates"
       ref={panel}
-      className="static max-w-full sm:relative"
+      className="relative w-full max-w-80"
       onToggle={(e) => {
         if (!e.currentTarget.open) setAnchor("");
       }}
@@ -70,7 +78,7 @@ export function CatalogDates({
           e.currentTarget.open = false;
       }}
     >
-      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-card px-4 py-2 font-semibold leading-[1.25]">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-[12px] border border-input bg-card px-4 py-2 font-semibold leading-[1.25]">
         {[...new Set([start, end].filter(Boolean))].join(" – ") || all}
         <ChevronDown
           aria-hidden="true"
@@ -79,7 +87,7 @@ export function CatalogDates({
           className="shrink-0 text-primary"
         />
       </summary>
-      <div className="catalog-calendar [@media(scripting:enabled)]:absolute end-0 z-10 mt-2 w-80 max-w-full rounded-lg border border-border bg-card p-3 shadow-lg">
+      <div className="catalog-calendar [@media(scripting:enabled)]:absolute end-0 z-10 mt-2 w-full max-w-80 rounded-[16px] border border-border bg-card p-3 shadow-lg">
         <div className="calendar-enhanced">
           <div className="grid grid-cols-3">
             {(["days", "months", "years"] as const).map((value, i) => (

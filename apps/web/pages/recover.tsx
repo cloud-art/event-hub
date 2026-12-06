@@ -106,18 +106,18 @@ export default function Recover({
               <Input name="email" autoComplete="email" type="email" required />
             </label>
           )}
-          <Button type="submit" disabled={!ready || state === "pending"}>
-            {state === "pending"
+          <Button
+            type="submit"
+            disabled={!ready || state === "pending"}
+            loadingLabel={state === "pending" ? (en ? "Submitting" : "Отправляем") : undefined}
+          >
+            {reset
               ? en
-                ? "Submitting…"
-                : "Отправляем…"
-              : reset
-                ? en
-                  ? "Change password"
-                  : "Изменить пароль"
-                : en
-                  ? "Send link"
-                  : "Отправить ссылку"}
+                ? "Change password"
+                : "Изменить пароль"
+              : en
+                ? "Send link"
+                : "Отправить ссылку"}
           </Button>
           {state === "error" && (
             <p role="alert">

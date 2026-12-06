@@ -30,13 +30,14 @@ const { chromium } = require("/opt/node_modules/playwright-core");
     };
     const submit = async () => {
       await Promise.all([
-        p.waitForNavigation(),
+        p.waitForResponse((response) => new URL(response.url()).pathname === "/api/catalog"),
         p
           .locator("form")
           .getByRole("button", { name: /найти|применить|показать/i })
           .click(),
       ]);
       await wait(p);
+      await p.locator("#catalog-results[aria-busy=false]").waitFor();
     };
     if (process.argv[2] === "unavailable") {
       await p.goto(root);
@@ -107,9 +108,9 @@ const { chromium } = require("/opt/node_modules/playwright-core");
     await p.goBack();
     await wait(p);
     assert.deepEqual(await ids(p), ["city-archive"]);
-    const reset = p.getByRole("link", { name: /сбросить/i });
+    const reset = p.getByRole("button", { name: /сбросить/i });
     await reset.click();
-    await p.waitForURL(new URL("/#catalog-query", root).href);
+    await p.waitForURL(new URL("/", root).href);
     await wait(p);
     assert.equal(await q.inputValue(), "");
     assert.deepEqual(await ids(p), seedEvents);

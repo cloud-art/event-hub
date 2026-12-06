@@ -119,7 +119,8 @@ function luminance(color) {
         await measure(`metadata${i}`, card.locator("p"));
         await page.keyboard.press("Tab");
         assert.ok(await link.evaluate((e) => e.matches(":focus-visible")));
-        await measure(`cardFocus${i}`, card, "outlineColor", true, 3);
+        assert.equal(await card.evaluate((el) => getComputedStyle(el).outlineStyle), "none");
+        await measure(`cardFocus${i}`, link, "outlineColor", true, 3);
         await shot(`card-${i}-focus`);
       }
     }

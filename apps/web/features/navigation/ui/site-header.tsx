@@ -6,61 +6,59 @@ import { useEffect, useState, type ReactNode } from "react";
 import { getSessionNavigation, logoutBrowser } from "@/lib/generated/clients";
 import { browserConfig } from "@/lib/transport";
 import { cardReturnPath } from "../../login/model/return-path";
+import type { HeaderSession } from "@/lib/server-session";
 
 type SiteHeaderProps = {
   lang: "ru" | "en";
   origin: string | null;
   languageSwitch?: ReactNode;
+  initialSession?: HeaderSession | null;
 };
 
-export function SiteHeader({ lang, origin, languageSwitch }: SiteHeaderProps) {
+export function SiteHeader({
+  lang,
+  origin,
+  languageSwitch,
+  initialSession = null,
+}: SiteHeaderProps) {
   const en = lang === "en";
   const path = usePathname() ?? "";
-  const [session, setSession] = useState<"unknown" | "guest" | "member" | "staff">("unknown");
-  const [identity, setIdentity] = useState<{ email: string; name?: string } | null>(null);
+  const [refreshed, setRefreshed] = useState<{
+    initial: HeaderSession | null;
+    value: HeaderSession;
+  } | null>(null);
+  const snapshot =
+    refreshed && refreshed.initial === initialSession
+      ? refreshed.value
+      : (initialSession ?? "unknown");
+  const session =
+    typeof snapshot === "object" ? (snapshot.organizer ? "staff" : "member") : snapshot;
+  const identity = typeof snapshot === "object" ? snapshot.identity : null;
   const [leaving, setLeaving] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
   useEffect(() => {
     let active: AbortController | undefined;
+    const setSnapshot = (value: HeaderSession) => setRefreshed({ initial: initialSession, value });
     async function refresh() {
       active?.abort();
-      setSession("unknown");
-      setIdentity(null);
       setLogoutError(false);
-      if (!origin || document.hidden) return;
+      if (!origin || document.hidden) {
+        setSnapshot("unknown");
+        return;
+      }
       const request = (active = new AbortController());
       try {
         const response = await getSessionNavigation(
           browserConfig(origin, AbortSignal.any([request.signal, AbortSignal.timeout(10000)])),
         );
         const data = response.ok ? await response.json() : null;
-        const state = data
-          ? data.organizer
-            ? "staff"
-            : "member"
-          : response.status === 401
-            ? "guest"
-            : "unknown";
-        if (!request.signal.aborted) {
-          setSession(state);
-          const own = data && "identity" in data ? data.identity : null;
-          if (
-            own &&
-            typeof own === "object" &&
-            "email" in own &&
-            typeof own.email === "string" &&
-            own.email
-          )
-            setIdentity({
-              email: own.email,
-              name: "name" in own && typeof own.name === "string" ? own.name : undefined,
-            });
-        }
+        if (!request.signal.aborted)
+          setSnapshot(data ?? (response.status === 401 ? "guest" : "unknown"));
       } catch {
-        /* Публичная страница остаётся доступной без личных ссылок. */
+        if (!request.signal.aborted) setSnapshot("unknown");
       }
     }
-    void refresh();
+    if (initialSession === null) void refresh();
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) void refresh();
     };
@@ -71,7 +69,7 @@ export function SiteHeader({ lang, origin, languageSwitch }: SiteHeaderProps) {
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("pageshow", restore);
     };
-  }, [origin]);
+  }, [origin, initialSession]);
   return (
     <header className="site-header">
       <a className="site-brand" href={en ? "/?lang=en" : "/"}>
@@ -160,7 +158,10 @@ export function SiteHeader({ lang, origin, languageSwitch }: SiteHeaderProps) {
         )}
         {session === "guest" && (
           <a
-            href={`/login?${new URLSearchParams({ lang, returnTo: cardReturnPath(location.pathname + location.search + location.hash) })}`}
+            href={`/login?${new URLSearchParams({ lang, returnTo: cardReturnPath(path) })}`}
+            onClick={(e) => {
+              e.currentTarget.href = `/login?${new URLSearchParams({ lang, returnTo: cardReturnPath(location.pathname + location.search + location.hash) })}`;
+            }}
           >
             {en ? "Sign in" : "Войти"}
           </a>

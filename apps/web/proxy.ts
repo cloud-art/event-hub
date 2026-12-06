@@ -1,6 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { catalogFilters, readCatalogFilters } from "./features/catalog-filters/query";
 
 export function proxy(request: NextRequest) {
+  const url = request.nextUrl.clone();
+  const filters = readCatalogFilters(url.searchParams);
+  let canonical = !url.searchParams.has("sort");
+  url.searchParams.delete("sort");
+  for (const key of Object.keys(catalogFilters) as (keyof typeof catalogFilters)[]) {
+    if (url.searchParams.has(key) && !filters[key]) {
+      url.searchParams.delete(key);
+      canonical = false;
+    }
+  }
+  if (!canonical) return NextResponse.redirect(url);
   const headers = new Headers(request.headers);
   const langs = request.nextUrl.searchParams.getAll("lang");
   headers.set("x-eventhub-catalog-lang", langs.length === 1 && langs[0] === "en" ? "en" : "ru");

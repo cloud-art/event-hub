@@ -196,7 +196,6 @@ async function run() {
           q,
           city: "online",
           from: "2027-03-27",
-          sort: "start",
           lang,
         })) {
           assert.equal(new URL(p.url()).searchParams.get(key), value);
@@ -207,9 +206,9 @@ async function run() {
         ]);
       }
       await copy
-        .getByRole("link", { name: lang === "en" ? "Reset filters" : "Сбросить фильтры" })
+        .getByRole("button", { name: lang === "en" ? "Reset filters" : "Сбросить фильтры" })
         .click();
-      await copy.waitForURL(base + path + "#catalog-query");
+      await copy.waitForURL(base + path);
       assert.equal(await copy.locator("[name=q]").inputValue(), "");
       await copy.close();
       await page.close();

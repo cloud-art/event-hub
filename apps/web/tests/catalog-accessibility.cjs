@@ -76,6 +76,16 @@ const { chromium } = require("/opt/node_modules/playwright-core");
       }
       console.log(JSON.stringify({ view, ...metrics, widthAtDoubleText: large }));
       if (view === "каталог") {
+        const query = page.getByRole("searchbox");
+        await query.click();
+        assert.equal(await query.evaluate((e) => getComputedStyle(e).outlineStyle), "none");
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Shift+Tab");
+        assert.ok(
+          await query.evaluate(
+            (e) => e === document.activeElement && getComputedStyle(e).outlineStyle !== "none",
+          ),
+        );
         for (let i = 0; i < 150 && !(await card.evaluate((e) => e === document.activeElement)); i++)
           await page.keyboard.press("Tab");
         const focus = await card.evaluate((e) => ({
@@ -85,9 +95,7 @@ const { chromium } = require("/opt/node_modules/playwright-core");
           rowOutline: getComputedStyle(e.closest("li")).outlineStyle,
         }));
         assert.ok(
-          focus.reached &&
-            focus.visible &&
-            [focus.outline, focus.rowOutline].some((s) => s !== "none"),
+          focus.reached && focus.visible && focus.outline !== "none" && focus.rowOutline === "none",
           JSON.stringify(focus),
         );
         await page.keyboard.press("Enter");
@@ -142,7 +150,7 @@ const { chromium } = require("/opt/node_modules/playwright-core");
     await search.press("Enter");
     await page.getByRole("status").filter({ hasText: "ничего не найдено" }).waitFor();
     await focused("catalog-results");
-    const reset = page.getByRole("link", { name: "Сбросить фильтры" });
+    const reset = page.getByRole("button", { name: "Сбросить фильтры" });
     await reset.press("Enter");
     await focused("catalog-query");
     assert.equal(await search.inputValue(), "");

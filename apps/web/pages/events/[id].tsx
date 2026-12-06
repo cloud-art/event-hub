@@ -15,6 +15,8 @@ import { Registration } from "../../features/registration";
 import { accountApiOrigin } from "../../lib/account-api-origin";
 import { eventStamp, eventZone } from "../../lib/event-stamp";
 import { EventArtwork } from "../../features/event-poster";
+import { catalogQuery, readCatalogFilters } from "../../features/catalog-filters/query";
+import { headerSession, registrationSession } from "../../lib/server-session";
 
 export async function getServerSideProps({
   params,
@@ -24,7 +26,10 @@ export async function getServerSideProps({
   resolvedUrl,
 }: GetServerSidePropsContext<{ id: string }>) {
   const lang = publicLang(query.lang);
-  const event = await detail(params!.id, lang);
+  const [event, navigation] = await Promise.all([
+    detail(params!.id, lang),
+    headerSession(req.headers.host, req.cookies["__Host-eventhub"]),
+  ]);
   res.setHeader("Cache-Control", "private, no-store");
   res.statusCode = event === "gone" ? 410 : event === "missing" ? 404 : event === null ? 503 : 200;
   const time =
@@ -33,25 +38,32 @@ export async function getServerSideProps({
         ? startTime(event, lang)
         : eventStamp(event.startsAt, event.timezone, lang)
       : null;
-  const remaining =
-    event && typeof event === "object" ? (await availability(event.id)).remaining : null;
   const apiOrigin =
     process.env.CONTENT_SOURCE === "bitrix" ? accountApiOrigin(req.headers.host) : null;
-  const selection = new URLSearchParams();
-  for (const key of ["q", "city", "from", "to", "theme", "seats", "sort"]) {
-    const value = query[key];
-    if (typeof value === "string" && value) selection.set(key, value);
-  }
-  if (lang === "en" || query.lang === "ru") selection.set("lang", lang);
+  const [seats, registration] =
+    event && typeof event === "object"
+      ? await Promise.all([
+          availability(event.id),
+          apiOrigin
+            ? registrationSession(event.id, req.headers.host, req.cookies["__Host-eventhub"])
+            : null,
+        ])
+      : [null, null];
+  const catalogPath = catalogQuery(
+    lang === "en" || query.lang === "ru" ? `/?lang=${lang}` : "/",
+    readCatalogFilters(query),
+  );
   return {
     props: {
       event,
       time,
-      remaining,
+      remaining: seats?.remaining ?? null,
+      registration,
+      headerSession: navigation,
       resolvedUrl,
       apiOrigin,
       lang,
-      catalogPath: selection.size ? `/?${selection}` : "/",
+      catalogPath,
     },
   };
 }
@@ -125,6 +137,7 @@ export default function EventPage({
   apiOrigin,
   lang,
   catalogPath,
+  registration,
 }: InferGetServerSidePropsType<typeof getServerSideProps>) {
   const en = lang === "en";
   const catalogLink = (
@@ -180,7 +193,7 @@ export default function EventPage({
     ? eventTime(event, event.registrationOpensAt, lang)
     : null;
   return (
-    <main className="mt-1 min-[681px]:mt-3.5">
+    <main className="event-detail mt-1 min-[681px]:mt-3.5">
       <Head>
         <title>{`${event.title} | EventHub`}</title>
         <meta name="description" content={event.description} />
@@ -216,7 +229,7 @@ export default function EventPage({
             </dd>
           </dl>
           <div
-            className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-border pt-4 max-[359px]:grid-cols-1"
+            className="mt-5 grid grid-cols-[minmax(0,1fr)_11rem] items-start gap-3 border-t border-border pt-4 max-[359px]:grid-cols-1"
             aria-label={en ? "Event terms" : "Условия участия"}
           >
             <div className="min-w-0 text-sm leading-[1.45] [&_p]:m-0">
@@ -271,6 +284,7 @@ export default function EventPage({
             <div className="flex max-w-[11rem] flex-wrap items-center gap-2 [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center [&>a]:font-semibold [&>a.bg-primary]:min-w-[8.25rem]">
               {apiOrigin ? (
                 <Registration
+                  initial={registration}
                   key={event.id}
                   origin={apiOrigin}
                   id={event.id}

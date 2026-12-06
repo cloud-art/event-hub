@@ -60,7 +60,8 @@
     font: inherit;
     border-style: solid;
   }
-  :where([data-eventhub-theme]) :where([data-slot="button"], [data-slot="input"]):focus-visible {
+  :where([data-eventhub-theme])
+    :where([data-slot="button"], [data-slot="input"], a[href]):focus-visible {
     outline: 3px solid var(--ring);
     outline-offset: 3px;
   }

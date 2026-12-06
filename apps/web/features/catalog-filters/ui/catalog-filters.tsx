@@ -3,21 +3,39 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { CatalogDates } from "./catalog-dates";
-import { CatalogSearch } from "./catalog-search";
+import { CatalogTheme } from "./catalog-theme";
 import { Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 export function CatalogFilters({
   lang,
   langQuery,
   params,
   options,
+  apply,
+  reset,
 }: {
   lang: PublicLang;
   langQuery: string;
   params: string;
   options: EventItem[];
+  apply: (data: FormData) => void;
+  reset: () => void;
 }) {
   const en = lang === "en";
+  const [draft, setDraft] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const fieldKey = `${revision}:${params}`;
+  const formRef = useRef<HTMLFormElement>(null);
+  function checkDraft(form: HTMLFormElement) {
+    requestAnimationFrame(() => {
+      const data = new FormData(form);
+      setDraft(["q", "city", "from", "to", "theme", "seats"].some((key) => !!data.get(key)));
+    });
+  }
+  useEffect(() => {
+    if (formRef.current) checkDraft(formRef.current);
+  }, [fieldKey]);
   const query = new URLSearchParams(params);
   const city = query.get("city") ?? "";
   const theme = query.get("theme") ?? "";
@@ -46,20 +64,25 @@ export function CatalogFilters({
     }
     return [...items]
       .sort((a, b) => a[1].label.localeCompare(b[1].label, lang))
-      .map(([value, { label, russian }]) => (
-        <option key={value} value={value} lang={russian ? "ru" : undefined}>
-          {label}
-          {russian ? " (RU)" : ""}
-        </option>
-      ));
+      .map(([value, { label, russian }]) => ({
+        value,
+        label: label + (russian ? " (RU)" : ""),
+        russian,
+      }));
   }
 
   return (
-    <CatalogSearch
-      pendingLabel={en ? "Loading events…" : "Загрузка мероприятий…"}
+    <form
+      ref={formRef}
+      onChange={(event) => checkDraft(event.currentTarget)}
+      onClick={(event) => checkDraft(event.currentTarget)}
+      onSubmit={(event) => {
+        event.preventDefault();
+        apply(new FormData(event.currentTarget));
+      }}
       id="catalog-filters"
-      className="grid grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] items-end gap-x-3.5 gap-y-2 border-b border-border pb-2.5 max-lg:grid-cols-2 min-[681px]:gap-y-4 min-[681px]:pb-4 [&_label]:text-sm/[1.45] [&_label]:font-[550] [&_label]:text-muted-foreground"
-      action="/#catalog-results"
+      className="grid grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto_auto] items-end gap-x-3.5 gap-y-2 border-b border-border pb-2.5 max-lg:grid-cols-2 min-[681px]:gap-y-4 min-[681px]:pb-4 [&_label]:text-sm/[1.45] [&_label]:font-[550] [&_label]:text-muted-foreground"
+      action="/"
       method="get"
       role="search"
       aria-label={en ? "Event search" : "Поиск мероприятий"}
@@ -69,7 +92,7 @@ export function CatalogFilters({
           {en ? "Event schedule" : "Расписание встреч"}
         </h1>
         <CatalogDates
-          key={params}
+          key={fieldKey}
           lang={lang}
           from={query.get("from") ?? ""}
           to={query.get("to") ?? ""}
@@ -79,32 +102,26 @@ export function CatalogFilters({
       {langQuery && <input type="hidden" name="lang" value={lang} />}
       <div className="grid min-w-0 gap-1 max-md:col-span-full max-[680px]:mt-0.5">
         <label htmlFor="catalog-query">{en ? "Search" : "Поиск"}</label>
-        <div className="relative">
-          <Input
-            id="catalog-query"
-            className="ps-2.5 pe-12"
-            type="search"
-            name="q"
-            placeholder={en ? "Title or description" : "Название или описание"}
-            defaultValue={query.get("q") ?? ""}
-          />
-          <Button
-            className="absolute end-0 top-0 size-11 p-0"
-            variant="ghost"
-            type="submit"
-            title={en ? "Search" : "Найти"}
-            aria-label={en ? "Search" : "Найти"}
-          >
-            <Search aria-hidden="true" size={18} />
-          </Button>
-        </div>
+        <Input
+          key={fieldKey}
+          id="catalog-query"
+          className="px-2.5"
+          type="search"
+          name="q"
+          placeholder={en ? "Title or description" : "Название или описание"}
+          defaultValue={query.get("q") ?? ""}
+        />
       </div>
       <label className="grid min-w-0 gap-1">
         {en ? "City" : "Город"}
-        <NativeSelect className="p-2 text-base" name="city" defaultValue={city}>
+        <NativeSelect key={fieldKey} className="p-2 text-base" name="city" defaultValue={city}>
           <option value="">{en ? "All cities" : "Все города"}</option>
           <option value="online">{en ? "Online" : "Онлайн"}</option>
-          {filterOptions("city", city)}
+          {filterOptions("city", city).map(({ value, label, russian }) => (
+            <option key={value} value={value} lang={russian ? "ru" : undefined}>
+              {label}
+            </option>
+          ))}
         </NativeSelect>
       </label>
       <details className="peer hidden max-md:block">
@@ -116,25 +133,18 @@ export function CatalogFilters({
         </summary>
       </details>
       <div id="catalog-extra-filters" className="contents max-md:hidden max-md:peer-open:contents">
-        {en ? (
-          <label className="grid min-w-0 gap-1">
-            Theme
-            <NativeSelect className="p-2" name="theme" defaultValue={theme}>
-              <option value="">All themes</option>
-              {filterOptions("theme", theme)}
-            </NativeSelect>
-          </label>
-        ) : (
-          <>
-            <label className="grid min-w-0 gap-1">
-              Тема
-              <Input className="p-2" name="theme" list="catalog-themes" defaultValue={theme} />
-            </label>
-            <datalist id="catalog-themes">{filterOptions("theme", theme)}</datalist>
-          </>
-        )}
+        <CatalogTheme
+          key={`${lang}:${fieldKey}`}
+          en={en}
+          selected={theme}
+          items={[
+            { value: "", label: en ? "All themes" : "Все темы", russian: false },
+            ...filterOptions("theme", theme),
+          ]}
+        />
         <label className="flex min-h-11 min-w-0 flex-wrap items-center gap-2">
           <input
+            key={fieldKey}
             className="size-[18px] accent-primary"
             type="checkbox"
             name="seats"
@@ -144,12 +154,25 @@ export function CatalogFilters({
           {en ? "Seats available in the hall" : "Есть места в зале"}
         </label>
       </div>
-      <input type="hidden" name="sort" value="start" />
-      {Array.from(query.keys()).some((key) => key !== "sort") && (
-        <a className="col-span-full w-fit" href={`/${langQuery}#catalog-query`}>
-          {en ? "Reset filters" : "Сбросить фильтры"}
-        </a>
-      )}
-    </CatalogSearch>
+      <Button className="min-h-11 max-lg:col-span-full" type="submit">
+        <Search aria-hidden="true" size={18} />
+        {en ? "Search" : "Найти"}
+      </Button>
+      <Button
+        type="submit"
+        form="catalog-reset"
+        variant="ghost"
+        disabled={!params && !draft}
+        className="col-span-full w-fit"
+        onClick={(event) => {
+          event.preventDefault();
+          setRevision((n) => n + 1);
+          setDraft(false);
+          reset();
+        }}
+      >
+        {en ? "Reset filters" : "Сбросить фильтры"}
+      </Button>
+    </form>
   );
 }

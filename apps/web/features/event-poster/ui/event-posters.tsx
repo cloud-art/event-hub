@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Spinner } from "@/components/ui/spinner";
 import { PosterStrip } from "./poster-strip";
 import { EventArtwork } from "./event-artwork";
 import { startTime, type EventItem, type PublicLang } from "../../../app/events";
@@ -27,10 +28,10 @@ export function PosterMessage({
 }) {
   return (
     <p
-      role={state === "error" ? "alert" : "status"}
+      role={state === "error" ? "alert" : state === "loading" ? undefined : "status"}
       className="border-s-4 border-primary bg-muted p-4 [&[role=alert]]:border-destructive [&[role=alert]]:text-destructive"
     >
-      {messages[lang][state]}
+      {state === "loading" ? <Spinner label={messages[lang][state]} /> : messages[lang][state]}
     </p>
   );
 }
@@ -181,7 +182,7 @@ export function EventSchedule({
                     {group.map((event) => (
                       <li
                         key={event.id}
-                        className="relative grid grid-cols-[3.5625rem_minmax(0,1fr)] items-start gap-x-2 border-b border-border py-4 max-[680px]:has-[img]:grid-cols-[3.5625rem_minmax(0,1fr)_2.75rem] has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring min-[681px]:grid-cols-[5.3125rem_minmax(0,1fr)_auto_6.25rem] min-[681px]:items-center min-[681px]:gap-x-5"
+                        className="relative grid grid-cols-[3.5625rem_minmax(0,1fr)] items-start gap-x-2 border-b border-border py-4 max-[680px]:has-[img]:grid-cols-[3.5625rem_minmax(0,1fr)_2.75rem] min-[681px]:grid-cols-[5.3125rem_minmax(0,1fr)_auto_6.25rem] min-[681px]:items-center min-[681px]:gap-x-5"
                       >
                         <time
                           className="text-[1.0625rem]/[1.2] font-medium tabular-nums min-[681px]:text-[1.375rem]"
@@ -277,7 +278,7 @@ export function EventCard({
   }
 
   return (
-    <div className="relative flex min-w-0 flex-1 flex-col has-[a:focus-visible]:outline-3 has-[a:focus-visible]:outline-ring has-[a:focus-visible]:outline-offset-3">
+    <div className="relative flex min-w-0 flex-1 flex-col">
       <div
         className={
           alternate

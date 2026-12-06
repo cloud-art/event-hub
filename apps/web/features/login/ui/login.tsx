@@ -80,8 +80,12 @@ export function Login({
             <span className="text-sm font-semibold">{en ? "Password" : "Пароль"}</span>
             <Input type="password" name="password" autoComplete="current-password" required />
           </label>
-          <Button disabled={pending} type="submit">
-            {pending ? (en ? "Signing in…" : "Входим…") : en ? "Sign in" : "Войти"}
+          <Button
+            disabled={pending}
+            type="submit"
+            loadingLabel={pending ? (en ? "Signing in" : "Входим") : undefined}
+          >
+            {en ? "Sign in" : "Войти"}
           </Button>
         </form>
       )}

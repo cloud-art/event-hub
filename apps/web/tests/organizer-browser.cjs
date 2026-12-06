@@ -120,7 +120,7 @@ async function tabTo(page, control) {
     await page.getByRole("banner").getByRole("link", { name: "Участники", exact: true }).waitFor();
     await text(row.email).waitFor();
     await prepare.click();
-    await text("Готовим файл…").waitFor();
+    await main.getByRole("status", { name: "Готовим файл" }).locator("svg").waitFor();
     assert.ok(await prepare.isDisabled());
     await text("Файл готов.").waitFor();
     await download.click();
@@ -135,8 +135,13 @@ async function tabTo(page, control) {
       }
     };
     await open();
-    await text("Загружаем мероприятия…").waitFor();
-    await clean();
+    await main.getByRole("status", { name: "Загружаем мероприятия" }).locator("svg").waitFor();
+    assert.ok(await select.isDisabled());
+    assert.ok(await search.isDisabled());
+    assert.ok(await filter.isDisabled());
+    assert.ok(await prepare.isDisabled());
+    await table.getByRole("status", { name: "Загружаем участников" }).waitFor();
+    assert.equal(await text(row.email).count(), 0);
     loading.release();
     await text("Нет доступных мероприятий.").waitFor();
     await clean();
@@ -191,7 +196,7 @@ async function tabTo(page, control) {
       assert.equal(await select.inputValue(), "studio");
       assert.equal(await filter.isChecked(), false);
       await more.click();
-      await text("Загружаем участников…").waitFor();
+      await main.getByRole("status", { name: "Загружаем участников" }).locator("svg").waitFor();
       assert.ok(await more.isDisabled());
       assert.ok(await prepare.isDisabled());
       assert.ok(await text(row.email).isVisible());
@@ -206,8 +211,8 @@ async function tabTo(page, control) {
       await text("Файл готов.").waitFor();
       if (change === "мероприятие") await select.press("ArrowDown");
       else await filter.press("Space");
-      await text("Участников нет.").waitFor();
-      for (const old of [table, more, download, text("Файл готов.")])
+      await table.getByRole("cell", { name: "Участников нет." }).waitFor();
+      for (const old of [more, download, text("Файл готов."), table.locator("svg")])
         assert.equal(await old.count(), 0);
       assert.ok(await prepare.isEnabled());
     }
@@ -304,8 +309,12 @@ async function tabTo(page, control) {
     await page.goto(`${web}/organizer/events?lang=en`, { waitUntil: "domcontentloaded" });
     await main.getByRole("searchbox", { name: "Find participants" }).fill(target.email);
     await text(target.email).waitFor();
-    page.once("dialog", (dialog) => dialog.accept());
     await button("Cancel").click();
+    const confirmation = page.getByRole("alertdialog", { name: "Cancel this registration?" });
+    await confirmation.getByRole("button", { name: "Keep registration" }).click();
+    assert.equal(removed, false);
+    await button("Cancel").click();
+    await confirmation.getByRole("button", { name: "Confirm cancellation" }).click();
     await text("Registration canceled.").waitFor();
     await text("No participants.").waitFor();
     assert.equal(removed, true);

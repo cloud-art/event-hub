@@ -61,8 +61,12 @@ export default function Register({
             <span className="text-sm font-semibold">{en ? "Password" : "Пароль"}</span>
             <Input required type="password" name="password" autoComplete="new-password" />
           </label>
-          <Button type="submit" disabled={state === "pending"}>
-            {state === "pending" ? (en ? "Submitting…" : "Отправляем…") : title}
+          <Button
+            type="submit"
+            disabled={state === "pending"}
+            loadingLabel={state === "pending" ? (en ? "Submitting" : "Отправляем") : undefined}
+          >
+            {title}
           </Button>
           {state === "error" && (
             <p role="alert">
