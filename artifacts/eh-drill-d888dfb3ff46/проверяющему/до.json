@@ -1,0 +1,204 @@
+{
+  "utc": "2026-12-06T08:35:33+00:00",
+  "Symfony": {
+    "брони": [
+      {
+        "hold_id": "6b8c902d53cf8e81",
+        "reserved_at": "2026-12-06 08:35:09.475457+00",
+        "expires_at": "2026-12-06 08:50:09.475457+00",
+        "withdrawal_requested_at": null,
+        "unit_price": "2.50"
+      },
+      {
+        "hold_id": "ced18e1d121a9455",
+        "reserved_at": "2026-12-06 08:35:06.410847+00",
+        "expires_at": "2026-12-06 08:50:06.410847+00",
+        "withdrawal_requested_at": null,
+        "unit_price": "2.50"
+      },
+      {
+        "hold_id": "348d2a121f2f2c0d",
+        "reserved_at": "2026-12-06 08:35:12.485579+00",
+        "expires_at": "2026-12-06 08:50:12.485579+00",
+        "withdrawal_requested_at": null,
+        "unit_price": "2.50"
+      },
+      {
+        "hold_id": "e83ef27998a5a524",
+        "reserved_at": "2026-12-06 08:35:06.305216+00",
+        "expires_at": "2026-12-06 08:50:06.305216+00",
+        "withdrawal_requested_at": null,
+        "unit_price": "2.50"
+      },
+      {
+        "hold_id": "d504986a113ec3d0",
+        "reserved_at": "2026-12-06 08:35:06.371274+00",
+        "expires_at": "2026-12-06 08:50:06.371274+00",
+        "withdrawal_requested_at": null,
+        "unit_price": "2.50"
+      },
+      {
+        "hold_id": "4d08f96e6f84e024",
+        "reserved_at": "2026-12-06 08:35:06.450533+00",
+        "expires_at": "2026-12-06 08:50:06.450533+00",
+        "withdrawal_requested_at": "2026-12-06 08:35:09.462674+00",
+        "unit_price": "2.50"
+      }
+    ],
+    "попытки": [
+      {
+        "hold_id": "6b8c902d53cf8e81",
+        "gateway_payment_id": null,
+        "captured_at": null,
+        "nonpayment_confirmed_at": null,
+        "reconcile_after": "2026-12-06 08:36:09.48025+00",
+        "rub": "2.50"
+      },
+      {
+        "hold_id": "ced18e1d121a9455",
+        "gateway_payment_id": "a49f5c76804b4a6d",
+        "captured_at": "2026-12-06 08:35:06.421+00",
+        "nonpayment_confirmed_at": null,
+        "reconcile_after": "2026-12-06 08:36:06.415696+00",
+        "rub": "2.50"
+      },
+      {
+        "hold_id": "e83ef27998a5a524",
+        "gateway_payment_id": "f2cba88455898398",
+        "captured_at": "2026-12-06 08:35:06.328+00",
+        "nonpayment_confirmed_at": null,
+        "reconcile_after": "2026-12-06 08:36:06.312346+00",
+        "rub": "2.50"
+      },
+      {
+        "hold_id": "d504986a113ec3d0",
+        "gateway_payment_id": "e4fda147700ce50d",
+        "captured_at": "2026-12-06 08:35:06.382+00",
+        "nonpayment_confirmed_at": null,
+        "reconcile_after": "2026-12-06 08:36:06.376142+00",
+        "rub": "2.50"
+      },
+      {
+        "hold_id": "4d08f96e6f84e024",
+        "gateway_payment_id": null,
+        "captured_at": null,
+        "nonpayment_confirmed_at": null,
+        "reconcile_after": "2026-12-06 08:36:06.454969+00",
+        "rub": "2.50"
+      }
+    ],
+    "места": [
+      {
+        "hold_id": "6b8c902d53cf8e81",
+        "participant_id": "f86edc6a1068344e",
+        "mode": "hall",
+        "expires_at": "2026-12-06 08:50:09.475457+00"
+      },
+      {
+        "hold_id": "348d2a121f2f2c0d",
+        "participant_id": "447bbaede8e03bbe",
+        "mode": "hall",
+        "expires_at": "2026-12-06 08:50:12.485579+00"
+      },
+      {
+        "hold_id": "4d08f96e6f84e024",
+        "participant_id": "81b724dbc62fd288",
+        "mode": "hall",
+        "expires_at": "2026-12-06 08:50:06.450533+00"
+      }
+    ],
+    "записи": [
+      {
+        "registration_id": "529ba34024c22c42",
+        "hold_id": "ced18e1d121a9455",
+        "participant_id": "098aab5b5cf954e5",
+        "cancelled_at": "2026-12-06 08:35:06.428751+00"
+      },
+      {
+        "registration_id": "9442f0a1f4b6afab",
+        "hold_id": "d504986a113ec3d0",
+        "participant_id": "eacc307992dfcc60",
+        "cancelled_at": "2026-12-06 08:35:06.389073+00"
+      },
+      {
+        "registration_id": "b4ad292cd527b9e4",
+        "hold_id": "e83ef27998a5a524",
+        "participant_id": "86569d738643f30c",
+        "cancelled_at": "2026-12-06 08:35:06.343183+00"
+      }
+    ],
+    "возвраты": [
+      {
+        "payment_id": "a49f5c76804b4a6d",
+        "registration_id": "529ba34024c22c42",
+        "review_required": false,
+        "available_at": "2026-12-06 08:36:06.445234+00",
+        "refund_id": null,
+        "rub": "2.50"
+      },
+      {
+        "payment_id": "f2cba88455898398",
+        "registration_id": "b4ad292cd527b9e4",
+        "review_required": false,
+        "available_at": "2026-12-06 08:36:06.362181+00",
+        "refund_id": "96aa1bd077e404c3",
+        "rub": "2.50"
+      },
+      {
+        "payment_id": "e4fda147700ce50d",
+        "registration_id": "9442f0a1f4b6afab",
+        "review_required": true,
+        "available_at": "2026-12-06 08:36:06.406159+00",
+        "refund_id": null,
+        "rub": "2.50"
+      }
+    ]
+  },
+  "шлюз": {
+    "платежи": [
+      {
+        "hold_id": "e83ef27998a5a524",
+        "payment_id": "f2cba88455898398",
+        "status": "succeeded",
+        "amount_minor": 250,
+        "refunded_minor": 250
+      },
+      {
+        "hold_id": "d504986a113ec3d0",
+        "payment_id": "e4fda147700ce50d",
+        "status": "succeeded",
+        "amount_minor": 250,
+        "refunded_minor": 0
+      },
+      {
+        "hold_id": "ced18e1d121a9455",
+        "payment_id": "a49f5c76804b4a6d",
+        "status": "succeeded",
+        "amount_minor": 250,
+        "refunded_minor": 0
+      },
+      {
+        "hold_id": "4d08f96e6f84e024",
+        "payment_id": "dbe57b839f86693a",
+        "status": "pending",
+        "amount_minor": 250,
+        "refunded_minor": 0
+      },
+      {
+        "hold_id": "6b8c902d53cf8e81",
+        "payment_id": "532b58675a5baaba",
+        "status": "pending",
+        "amount_minor": 250,
+        "refunded_minor": 0
+      }
+    ],
+    "возвраты": [
+      {
+        "payment_id": "f2cba88455898398",
+        "refund_id": "96aa1bd077e404c3",
+        "amount_minor": 250,
+        "status": "succeeded"
+      }
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: exercise
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-d", "exercise"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+  gateway:
+    image: node:22-alpine
+    command: [node, /src/gateway.js]
+    environment:
+      STATE_FILE: /state/gateway.json
+      GATEWAY_SECRET: "${EXERCISE_SECRET:?}"
+      GATEWAY_ERROR_RATE: "0"
+      GATEWAY_TIMEOUT_RATE: "0"
+      GATEWAY_LATENCY_MAX_MS: "0"
+      GATEWAY_HANG_SECONDS: "6"
+      GATEWAY_TIMEOUT_COMMIT_RATE: "1"
+    volumes:
+      - ../../../product-test/doubles/src:/src:ro
+      - ledger:/state
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8080/_admin/chaos').then(r=>process.exit(+!r.ok))"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+  runner:
+    image: "${EXERCISE_API:?}"
+    working_dir: /app
+    environment:
+      DB_DSN: "pgsql:host=db;dbname=exercise"
+      DB_USER: postgres
+      GATEWAY_SECRET: "${EXERCISE_SECRET:?}"
+      APP_ENV: prod
+    volumes:
+      - ../../../apps/api:/app:ro
+      - ../../../infra/source/events.json:/events.json:ro
+      - ./incident.php:/exercise.php:ro
+networks:
+  default: {internal: true}
+volumes:
+  database: {}
+  ledger: {}
