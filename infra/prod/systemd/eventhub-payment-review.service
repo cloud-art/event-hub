@@ -1,0 +1,9 @@
+[Unit]
+Description=EventHub: уведомления о ручной сверке
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/eventhub/payment-review.env
+WorkingDirectory=/opt/eventhub
+ExecStart=/bin/sh infra/prod/payment-review.sh notify

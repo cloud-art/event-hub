@@ -169,11 +169,14 @@ services:
       SMTP_URL: ${SMTP_URL:?}
       MAIL_FROM: ${MAIL_FROM:?}
     command: ["php", "bin/payment-refunds.php"]
+    volumes:
+      - payment-review-receipts:/var/lib/eventhub/payment-review
   exports:
     <<: *worker
     command: ["php", "bin/participant-exports.php"]
 volumes:
   route:
+  payment-review-receipts:
   pgdata:
     labels:
       eventhub.release.topology: slots-v1

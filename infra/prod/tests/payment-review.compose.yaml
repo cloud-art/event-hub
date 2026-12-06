@@ -1,0 +1,13 @@
+services:
+  mail:
+    image: axllent/mailpit:v1.32.0
+  payment-refunds:
+    extends: {file: incident.compose.yaml, service: runner}
+    environment:
+      SMTP_URL: smtp://mail:1025
+      MAIL_FROM: test@example.invalid
+    volumes:
+      - receipts:/var/lib/eventhub/payment-review
+    command: ["sleep", "infinity"]
+volumes:
+  receipts: {}

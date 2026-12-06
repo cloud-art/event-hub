@@ -1,0 +1,10 @@
+[Unit]
+Description=EventHub: периодическая проверка остановленных платежей и возвратов
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
