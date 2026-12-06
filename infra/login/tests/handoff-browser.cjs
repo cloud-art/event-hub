@@ -4,12 +4,16 @@ const {setTimeout: delay} = require('node:timers/promises');
 const {chromium} = require('playwright-core');
 const [mode, run] = process.argv.slice(2);
 const {WEB, API, GATEWAY, MAILPIT} = process.env;
-const events = ['dev-open-meeting', 'dev-paid-meeting'];
 const email = i => `route-${run}-${i}@example.invalid`;
 
 async function route(browser) {
     const observed = [];
     const saved = mode==='verify' ? JSON.parse(fs.readFileSync('/state/result.json')) : null;
+    const events = saved ? saved.map(row => row.event) : [process.env.DEV_FREE_ID,process.env.DEV_PAID_ID];
+    if (mode!=='roles') {
+        assert.match(events[0], /^dev-open-meeting(?:-\d+)?$/);
+        assert.deepEqual(events,[events[0],events[0].replace('dev-open-', 'dev-paid-')]);
+    }
     for (const role of (mode==='roles' || !process.env.SNAPSHOT_ROUTE ? ['account','organizer','admin'] : ['account'])) {
         const creds = JSON.parse(fs.readFileSync(`/run/${role}.json`));
         const ctx = await browser.newContext({serviceWorkers:'block'});

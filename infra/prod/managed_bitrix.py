@@ -61,7 +61,7 @@ class Installation:
     def command(self, stage, *args, **kwargs):
         return run(stage, [*self.compose, *args], **kwargs)
 
-    def prepare(self, app_exists, ports):
+    def check_resources(self, app_exists, *, rollback=False):
         phase = self.receipt.read_text() if self.receipt.exists() else None
         names = set(run("тома Docker", ["docker", "volume", "ls", "-q"]).splitlines())
         volumes = [f"{self.project}_bitrix-{k}" for k in ("db", "www")]
@@ -69,6 +69,8 @@ class Installation:
             raise RuntimeError("Есть прежняя установка без журнала CMS. Укажите её BITRIX_EXPORT_URL.")
         if phase not in (None, "unpacking", "database", "wizard", "seed", "seeded", "delivered"):
             raise RuntimeError("Неизвестный этап установки CMS.")
+        if rollback and phase not in ("seeded", "delivered"):
+            raise RuntimeError("Не подтверждена установка CMS для отката.")
         if phase in (None, "unpacking", "database", "wizard") and os.getenv("BITRIX_ACCEPT_LICENSE") != "1":
             raise RuntimeError("Для первой установки требуется BITRIX_ACCEPT_LICENSE=1.")
         if phase:
@@ -82,6 +84,23 @@ class Installation:
                 if (labels.get("com.docker.compose.project") != self.project or
                         labels.get("com.docker.compose.volume") != name[len(self.project)+1:]):
                     raise RuntimeError("Не подтверждён владелец тома CMS.")
+        network = self.project + "_default"
+        networks = run("сети Docker", ["docker", "network", "ls", "--format", "{{.Name}}"]).splitlines()
+        if network not in networks:
+            if rollback:
+                raise RuntimeError("Не найдена сеть проекта.")
+            # Compose сам назначает служебные метки. В проверочной модели нет томов.
+            run("выделение подсети Docker", ["docker", "compose", "--env-file", "/dev/null", "-p", self.project,
+                "-f", "infra/prod/bitrix-network.yaml", "run", "--rm", "-T", "--no-deps", "bitrix-network-check"],
+                timeout=150)
+        info, = json.loads(run("сеть проекта", ["docker", "network", "inspect", network]))
+        labels = info["Labels"] or {}
+        if labels.get("com.docker.compose.project") != self.project or labels.get("com.docker.compose.network") != "default":
+            raise RuntimeError("Сеть принадлежит другому проекту.")
+        return phase, names, volumes
+
+    def prepare(self, app_exists, ports):
+        phase, names, volumes = self.check_resources(app_exists)
         self.command("конфигурация", "config", "--quiet")
         for service in ("bitrix-unpack", "bitrix-wizard"):
             if run("незавершённый установщик", ["docker", "ps", "-q", "--filter",
@@ -102,17 +121,6 @@ class Installation:
                     sock.bind(("127.0.0.1", int(port)))
                 except OSError:
                     raise RuntimeError(f"Порт {port} недоступен.") from None
-        network = self.project + "_default"
-        networks = run("сети Docker", ["docker", "network", "ls", "--format", "{{.Name}}"]).splitlines()
-        if network not in networks:
-            # Compose сам назначает служебные метки. В проверочной модели нет томов.
-            run("выделение подсети Docker", ["docker", "compose", "--env-file", "/dev/null", "-p", self.project,
-                "-f", "infra/prod/bitrix-network.yaml", "run", "--rm", "-T", "--no-deps", "bitrix-network-check"],
-                timeout=150)
-        info, = json.loads(run("сеть проекта", ["docker", "network", "inspect", network]))
-        labels = info["Labels"] or {}
-        if labels.get("com.docker.compose.project") != self.project or labels.get("com.docker.compose.network") != "default":
-            raise RuntimeError("Сеть принадлежит другому проекту.")
         if phase in (None, "unpacking"):
             if volumes[0] in names:
                 run("пустой том до установки БД", ["docker", "run", "--rm", "--pull=never", "--network", "none",
@@ -167,6 +175,9 @@ class Installation:
             # До публикации админки seed добавляет только отсутствующие элементы по XML_ID.
             self.command("первичное наполнение", "exec", "-T", "-e", "EVENTHUB_MANAGED_SEED=1", "cms", "php83", "-d", "short_open_tag=On",
                          "/www/local/modules/eventhub.content/seed.php", timeout=180)
+        else:
+            self.command("схема экспорта", "exec", "-T", "cms", "php83", "-d", "short_open_tag=On",
+                         "/www/local/modules/eventhub.content/install-export-counter.php")
         installed = self.command("регистрация модуля", *sql, "SELECT COUNT(*) FROM b_module WHERE ID='eventhub.content'")
         if installed != "1":
             raise RuntimeError("Установка модуля не подтверждена. Проверьте незавершённое наполнение.")
@@ -185,5 +196,12 @@ class Installation:
                                "повторите запуск. Журнал и тома не удаляйте.") from error
         if phase in ("wizard", "seed"):
             self.mark("seeded")
-        self.command("административный вход", "up", "-d", "--wait", "--no-recreate", "bitrix-admin", timeout=120)
+        self.command("административный вход", "up", "-d", "--wait", "--no-deps", "bitrix-admin", timeout=120)
+        port = ports[-1]
+        if self.command("привязка админки", "port", "bitrix-admin", "80") != f"127.0.0.1:{port}":
+            raise RuntimeError(f"Админка не привязана к 127.0.0.1:{port}.")
+        page = run("вход с хоста", ["curl", "--noproxy", "*", "-fsS", "--max-time", "15",
+                   f"http://127.0.0.1:{port}/bitrix/admin/index.php?lang=ru"])
+        if "USER_LOGIN" not in page:
+            raise RuntimeError(f"Админка не показала форму входа через 127.0.0.1:{port}.")
         return phase != "delivered"

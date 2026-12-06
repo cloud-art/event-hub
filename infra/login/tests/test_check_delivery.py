@@ -17,10 +17,11 @@ class DeliveryTitleTest(unittest.TestCase):
             ("<h1>A &amp; B | EventHub</h1>", False),
         ):
             responses = []
-            for slug, price in (("dev-open-meeting", 0), ("dev-paid-meeting", 125)):
+            for slug, price in (("dev-open-meeting-2", 0), ("dev-paid-meeting-2", 125)):
                 responses.extend([f'{{"id":"{slug}","price":{price},"title":"A & B"}}', html])
             responses.extend(['{"status":"ok"}', '{"messages":[]}'])
             origins = {"ACCOUNT_WEB_ORIGIN": "web", "ACCOUNT_API_ORIGIN": "api", "DEV_GATEWAY_ORIGIN": "gateway"}
+            origins.update(DEV_FREE_ID="dev-open-meeting-2", DEV_PAID_ID="dev-paid-meeting-2")
             with self.subTest(html=html), patch.dict(os.environ, origins), \
                     patch.dict(check.__globals__, read=Mock(side_effect=responses)):
                 if valid:

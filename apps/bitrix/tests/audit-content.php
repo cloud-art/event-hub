@@ -9,9 +9,8 @@ $id = CIBlockElement::GetList([], ['IBLOCK_ID'=>$block,'=XML_ID'=>'print-studio'
 $price = CIBlockProperty::GetList([], ['IBLOCK_ID'=>$block,'CODE'=>'PRICE'])->Fetch()['ID'];
 function snapshot(): array
 {
-    ob_start();
-    require '/www/local/modules/eventhub.content/export.php';
-    $rows = json_decode(ob_get_clean(),true,flags:JSON_THROW_ON_ERROR);
+    require_once '/www/local/modules/eventhub.content/export.php';
+    $rows = eventHubExportRows(1);
     $snapshot = [];
     foreach ($rows as $row) {
         unset($row['assignmentVersion']);
@@ -46,6 +45,8 @@ try {
     if (!$item->Update($id,['ACTIVE'=>'N'])) throw new RuntimeException($item->LAST_ERROR);
     $draft = $item->Add(['IBLOCK_ID'=>$block,'ACTIVE'=>'N','NAME'=>'Черновик','XML_ID'=>'incomplete']);
     if (!$draft) throw new RuntimeException($item->LAST_ERROR);
+    if ($item->Add(['IBLOCK_ID'=>$block,'ACTIVE'=>'N','NAME'=>'Неверный код','XML_ID'=>'bad/code'])
+        || !str_contains($item->LAST_ERROR, 'внешний код')) throw new RuntimeException('Принят неверный код черновика или нет диагностики.');
     if ($item->Update($draft,['ACTIVE'=>'Y'])) throw new RuntimeException('Опубликован неполный черновик.');
     $online = $values;
     unset($online['HALL_CAPACITY']);

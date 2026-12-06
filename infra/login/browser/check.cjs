@@ -55,14 +55,18 @@ async function check(browser, kind) {
             organizer: {status:200,ids:['print-studio'],statuses:[200,403,403]},
             admin: {status:200,ids:['city-archive','draft-session','print-studio'],statuses:[200,200,200]},
         };
-        if (kind === 'admin' && (await page.request.get(`${api}/api/v1/events/dev-open-meeting`)).ok()) {
-            expected.admin.ids.push('dev-open-meeting');
-            expected.admin.ids.sort();
+        if (kind === 'admin') {
+            const catalog = await page.request.get(`${api}/api/v1/events`);
+            assert.ok(catalog.ok());
+            for (const {id} of await catalog.json()) {
+                if (/^dev-(open|paid)-meeting(?:-\d+)?$/.test(id)) expected.admin.ids.push(id);
+            }
         }
         if (sample) {
             for (const role of ['organizer','admin']) expected[role].ids.push('review-online');
             for (const role of Object.keys(expected)) expected[role].statuses.push(role === 'account' ? 403 : 200);
         }
+        expected[kind].ids.sort();
         assert.deepEqual(result, expected[kind]);
         if (kind === 'account') {
             const detail = '/me/events/print-studio?lang=en';

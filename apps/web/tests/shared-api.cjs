@@ -147,7 +147,8 @@ async function main() {
         assert.ok(csv.includes("137@roster.invalid") && !csv.includes("136@roster.invalid"));
         console.log("Служебный поиск, оба счётчика и CSV проверены в браузере.");
       }
-      const free = "/events/dev-open-meeting";
+      assert.ok(process.env.DEV_FREE_ID, "Не передан ID бесплатной демовстречи");
+      const free = `/events/${process.env.DEV_FREE_ID}`;
       const submit = page.getByRole("button", {
         name: en ? "Confirm registration" : "Подтвердить запись",
         exact: true,

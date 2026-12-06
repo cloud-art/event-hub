@@ -128,16 +128,22 @@ try {
             CURLOPT_HTTPHEADER=>['Content-Type: application/json']]);
         $token = json_decode(curl_exec($http) ?: '{}', true)['access_token'] ?? null;
         if (!$token) throw new RuntimeException('Не удалось проверить вход участника.');
-        $read = curl_init(API.'/api/v1/events/dev-open-meeting/registration-access');
+        $read = curl_init();
         curl_setopt_array($read, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>6, CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$token]]);
         try {
             $deadline = time()+60;
-            do {
-                $access = json_decode(curl_exec($read) ?: '{}', true);
-                if (($access['available'] ?? false) && ($access['format'] ?? null) === 'online' && !isset($access['kind'])) break;
-                if (time() >= $deadline) throw new RuntimeException('Нет бесплатной записи на dev-open-meeting. Проверьте импорт и флаг free-registration-public.');
-                sleep(1);
-            } while (true);
+            foreach (['DEV_FREE_ID'=>null, 'DEV_PAID_ID'=>'paid'] as $name=>$kind) {
+                $id = getenv($name);
+                if (!$id) throw new RuntimeException("Не передан $name.");
+                curl_setopt($read, CURLOPT_URL, API.'/api/v1/events/'.rawurlencode($id).'/registration-access');
+                do {
+                    $access = json_decode(curl_exec($read) ?: '{}', true);
+                    if (curl_getinfo($read, CURLINFO_RESPONSE_CODE) === 200 && ($access['available'] ?? false)
+                        && ($access['format'] ?? null) === 'online' && ($access['kind'] ?? null) === $kind) break;
+                    if (time() >= $deadline) throw new RuntimeException("Нет ожидаемой записи на $id. Проверьте импорт и флаги записи.");
+                    sleep(1);
+                } while (true);
+            }
         } finally {
             curl_setopt_array($read, [CURLOPT_URL=>API.'/api/v1/sessions/token', CURLOPT_CUSTOMREQUEST=>'DELETE']);
             curl_exec($read);

@@ -6,17 +6,16 @@ if (PHP_SAPI !== 'cli') {
 }
 
 $_SERVER['DOCUMENT_ROOT'] = '/www';
-if (getenv('EVENTHUB_MANAGED_SEED') === '1') {
-    $seedLock = fopen('/tmp/eventhub-seed.lock', 'c');
-    if (!$seedLock || !flock($seedLock, LOCK_EX | LOCK_NB)) {
-        throw new RuntimeException('Первичное наполнение уже выполняется.');
-    }
+$seedLock = fopen('/tmp/eventhub-seed.lock', 'c');
+if (!$seedLock || !flock($seedLock, LOCK_EX | LOCK_NB)) {
+    throw new RuntimeException('Подготовка контента уже выполняется.');
 }
 require_once '/www/bitrix/modules/main/include/prolog_before.php';
 
 if (!\Bitrix\Main\Loader::includeModule('iblock')) {
     throw new RuntimeException('Модуль инфоблоков недоступен');
 }
+require __DIR__.'/install-export-counter.php';
 
 $type = 'eventhub';
 require_once __DIR__.'/guards.php';
@@ -48,7 +47,16 @@ if ($eventsBlock) {
     }
     if ($ambiguous) throw new RuntimeException('Наполнение остановлено до разбора повторяющихся ключей.');
 }
-if (!CIBlockType::GetByID($type)->Fetch()) {
+$hasType = (bool) CIBlockType::GetByID($type)->Fetch();
+$module = 'eventhub.content';
+$state = \Bitrix\Main\Config\Option::get($module, 'initial_content', '');
+if ($state === '') {
+    // Только журнал незавершённой установки разрешает дополнить прежний том.
+    $state = getenv('EVENTHUB_MANAGED_SEED') === '1' || (!$hasType && !\Bitrix\Main\ModuleManager::isModuleInstalled($module))
+        ? 'pending' : 'done';
+    \Bitrix\Main\Config\Option::set($module, 'initial_content', $state);
+}
+if (!$hasType) {
     $types = new CIBlockType();
     if (!$types->Add(['ID' => $type, 'SECTIONS' => 'N', 'LANG' => [
         'ru' => ['NAME' => 'Контент EventHub'], 'en' => ['NAME' => 'EventHub'],
@@ -132,40 +140,78 @@ function ensureElement(int $block, string $id, string $name, array $fields = [])
     return (int) $result;
 }
 
-['venues' => $venues, 'speakers' => $speakers] = require __DIR__.'/seed-keys.php';
-$participation = [
-    'print-studio' => ['THEME' => 'Печать', 'EVENT_FORMAT' => 'гибридный', 'HALL_CAPACITY' => 1, 'PRICE' => '0', 'REGISTRATION_OPENS' => '2027-03-01 09:00'],
-    'city-archive' => ['THEME' => 'История', 'EVENT_FORMAT' => 'очный', 'HALL_CAPACITY'=>20, 'PRICE'=>'125.00', 'REGISTRATION_OPENS'=>'2027-03-01 09:00'],
-    'draft-session' => ['EVENT_FORMAT' => 'онлайн'],
-];
-foreach (json_decode(file_get_contents('/dist/events.json'), true, flags: JSON_THROW_ON_ERROR) as $event) {
-    $venue = $event['venue'];
-    ensureElement($blocks['events'], $event['id'], $event['title'], [
-        'ACTIVE' => $event['published'] ? 'Y' : 'N', 'DETAIL_TEXT' => $event['description'],
-        'PROPERTY_VALUES' => ($participation[$event['id']] ?? []) + [
-            'CITY' => $event['city'], 'STARTS_AT' => $event['startsAt'], 'TIMEZONE' => $event['timezone'],
-            'PROGRAM' => $event['program'], 'VENUE' => ensureElement($blocks['venues'], $venues[$venue], $venue),
-            'SPEAKERS' => array_map(fn ($name) => ensureElement($blocks['speakers'], $speakers[$name], $name), $event['speakers']),
-        ],
-    ]);
+if ($state === 'pending') {
+    ['venues' => $venues, 'speakers' => $speakers] = require __DIR__.'/seed-keys.php';
+    $participation = [
+        'print-studio' => ['THEME' => 'Печать', 'EVENT_FORMAT' => 'гибридный', 'HALL_CAPACITY' => 1, 'PRICE' => '0', 'REGISTRATION_OPENS' => '2027-03-01 09:00'],
+        'city-archive' => ['THEME' => 'История', 'EVENT_FORMAT' => 'очный', 'HALL_CAPACITY'=>20, 'PRICE'=>'125.00', 'REGISTRATION_OPENS'=>'2027-03-01 09:00'],
+        'draft-session' => ['EVENT_FORMAT' => 'онлайн'],
+    ];
+    foreach (json_decode(file_get_contents('/dist/events.json'), true, flags: JSON_THROW_ON_ERROR) as $event) {
+        $venue = $event['venue'];
+        ensureElement($blocks['events'], $event['id'], $event['title'], [
+            'ACTIVE' => $event['published'] ? 'Y' : 'N', 'DETAIL_TEXT' => $event['description'],
+            'PROPERTY_VALUES' => ($participation[$event['id']] ?? []) + [
+                'CITY' => $event['city'], 'STARTS_AT' => $event['startsAt'], 'TIMEZONE' => $event['timezone'],
+                'PROGRAM' => $event['program'], 'VENUE' => ensureElement($blocks['venues'], $venues[$venue], $venue),
+                'SPEAKERS' => array_map(fn ($name) => ensureElement($blocks['speakers'], $speakers[$name], $name), $event['speakers']),
+            ],
+        ]);
+    }
+    \Bitrix\Main\Config\Option::set($module, 'initial_content', 'done');
 }
 
 if (getenv('EVENTHUB_DEV_REGISTRATION') === '1') {
     $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Moscow'));
     $start = $now->modify('+30 days')->setTime(12, 0)->format(DateTimeInterface::ATOM);
-    ensureElement($blocks['events'], 'dev-open-meeting', 'Открытая онлайн-встреча', [
+    $generation = (int) \Bitrix\Main\Config\Option::get($module, 'dev_generation', '1');
+    $completed = (int) \Bitrix\Main\Config\Option::get($module, 'dev_completed', '0');
+    do {
+        $suffix = $generation === 1 ? '' : '-'.$generation;
+        $free = 'dev-open-meeting'.$suffix;
+        $paid = 'dev-paid-meeting'.$suffix;
+        $expired = false;
+        foreach ([$free, $paid] as $key) {
+            $item = CIBlockElement::GetList([], ['IBLOCK_ID'=>$blocks['events'], '=XML_ID'=>$key], false, false, ['ID'])->Fetch();
+            if (!$item) {
+                if ($generation === $completed) {
+                    ++$generation;
+                    $expired = true;
+                    break;
+                }
+                continue;
+            }
+            $date = CIBlockElement::GetProperty($blocks['events'], $item['ID'], [], ['CODE'=>'STARTS_AT'])->Fetch()['VALUE'] ?? '';
+            if ($date === '') throw new RuntimeException("Не задано начало встречи $key.");
+            if (new DateTimeImmutable($date) <= ($key === $paid ? $now->modify('+15 minutes') : $now)) {
+                ++$generation;
+                $expired = true;
+                break;
+            }
+        }
+    } while ($expired);
+    \Bitrix\Main\Config\Option::set($module, 'dev_generation', (string) $generation);
+    $venue = CIBlockElement::GetList([], ['IBLOCK_ID'=>$blocks['venues'], '=XML_ID'=>'dev-online'], false, false, ['ID'])->Fetch();
+    // Не восстанавливаем удалённую площадку при повторной подготовке встречи.
+    if (!$venue && (!isset($keys[$free]) || !isset($keys[$paid]))) {
+        $venueKey = $generation === 1 && !isset($keys[$free]) && !isset($keys[$paid]) ? 'dev-online' : 'dev-online-'.$generation;
+        $venue = ['ID'=>ensureElement($blocks['venues'], $venueKey, 'Онлайн')];
+    }
+    ensureElement($blocks['events'], $free, 'Открытая онлайн-встреча', [
         'ACTIVE' => 'Y', 'DETAIL_TEXT' => 'Знакомство с EventHub и ответы на вопросы участников.',
         'PROPERTY_VALUES' => [
-            'CITY' => 'Москва', 'VENUE' => ensureElement($blocks['venues'], 'dev-online', 'Онлайн'),
+            'CITY' => 'Москва', 'VENUE' => $venue['ID'] ?? null,
             'STARTS_AT' => $start, 'TIMEZONE' => 'Europe/Moscow',
             'REGISTRATION_OPENS' => $now->modify('-1 day')->format('Y-m-d H:i'),
             'EVENT_FORMAT' => 'онлайн', 'PRICE' => '0',
         ],
     ]);
-    ensureElement($blocks['events'], 'dev-paid-meeting', 'Платная онлайн-встреча', [
+    ensureElement($blocks['events'], $paid, 'Платная онлайн-встреча', [
         'ACTIVE'=>'Y', 'DETAIL_TEXT'=>'Демонстрационная встреча для проверки оплаты.',
-        'PROPERTY_VALUES'=>['CITY'=>'Москва','VENUE'=>ensureElement($blocks['venues'],'dev-online','Онлайн'),
+        'PROPERTY_VALUES'=>['CITY'=>'Москва','VENUE'=>$venue['ID'] ?? null,
             'STARTS_AT'=>$start,'TIMEZONE'=>'Europe/Moscow','REGISTRATION_OPENS'=>$now->modify('-1 day')->format('Y-m-d H:i'),
             'EVENT_FORMAT'=>'онлайн','PRICE'=>'125.00'],
     ]);
+    \Bitrix\Main\Config\Option::set($module, 'dev_completed', (string) $generation);
+    echo "$free $paid\n";
 }

@@ -2,6 +2,11 @@
 
 final class EventHubContentGuards
 {
+    public static function isValidExternalId(mixed $id): bool
+    {
+        return is_string($id) && preg_match('/^[a-z0-9-]+$/D', $id) === 1;
+    }
+
     public static function addDeliveryTab(&$form)
     {
         global $APPLICATION;
@@ -14,7 +19,10 @@ final class EventHubContentGuards
         $status = 'Результат доставки неизвестен.';
         $base = getenv('EVENTHUB_STATUS_API');
         $token = getenv('BITRIX_STATUS_TOKEN');
-        if ($base && $token) {
+        $row = CIBlockElement::GetList([], ['IBLOCK_ID'=>$block,'ID'=>$id], false, false, ['XML_ID'])->Fetch();
+        if ($row && !self::isValidExternalId($row['XML_ID'])) {
+            $status = "Мероприятие ID $id: внешний код не поддерживается экспортом.";
+        } elseif ($base && $token) {
             exec('timeout 6 php83 -d short_open_tag=On '.escapeshellarg(__DIR__.'/export.php').' '.$id,$lines,$code);
             $card = $code === 0 ? (json_decode(implode("\n",$lines),true)[0] ?? null) : null;
             if (isset($card['id'],$card['contentRevision'])) {
@@ -49,6 +57,13 @@ final class EventHubContentGuards
             ? $parts[1] : null;
     }
 
+    public static function capacityError($format, $capacity): ?string
+    {
+        if ($format === 'онлайн' && (string)$capacity === '') return null;
+        return filter_var($capacity, FILTER_VALIDATE_INT, ['options'=>['min_range'=>0]]) === false
+            ? 'Укажите целую неотрицательную вместимость зала.' : null;
+    }
+
     public static function termErrors(array $terms): array
     {
         $errors = [];
@@ -59,10 +74,8 @@ final class EventHubContentGuards
         if (!in_array($format, ['очный','онлайн','гибридный'], true)) {
             $errors['EVENT_FORMAT'] = 'Укажите формат: очный, онлайн или гибридный.';
         }
-        $capacity = $terms['HALL_CAPACITY'] ?? '';
-        if (($format !== 'онлайн' || (string)$capacity !== '') &&
-            filter_var($capacity, FILTER_VALIDATE_INT, ['options'=>['min_range'=>0]]) === false) {
-            $errors['HALL_CAPACITY'] = 'Укажите целую неотрицательную вместимость зала.';
+        if (($error = self::capacityError($format, $terms['HALL_CAPACITY'] ?? '')) !== null) {
+            $errors['HALL_CAPACITY'] = $error;
         }
         $opens = (string)($terms['REGISTRATION_OPENS'] ?? '');
         $zone = $terms['TIMEZONE'] ?? '';
@@ -85,10 +98,15 @@ final class EventHubContentGuards
             $GLOBALS['APPLICATION']->ThrowException('Нельзя изменить внешний код существующего мероприятия.');
             return false;
         }
-        if (!$id && isset($fields['XML_ID']) && $fields['XML_ID'] !== ''
-            && CIBlockElement::GetList([], ['IBLOCK_ID'=>$block,'=XML_ID'=>$fields['XML_ID']], false, false, ['ID'])->Fetch()) {
-            $GLOBALS['APPLICATION']->ThrowException('Мероприятие с таким внешним кодом уже существует.');
-            return false;
+        if (!$id && isset($fields['XML_ID']) && $fields['XML_ID'] !== '') {
+            if (!self::isValidExternalId($fields['XML_ID'])) {
+                $GLOBALS['APPLICATION']->ThrowException('Недопустимый внешний код: используйте строчные латинские буквы, цифры и дефис.');
+                return false;
+            }
+            if (CIBlockElement::GetList([], ['IBLOCK_ID'=>$block,'=XML_ID'=>$fields['XML_ID']], false, false, ['ID'])->Fetch()) {
+                $GLOBALS['APPLICATION']->ThrowException('Мероприятие с таким внешним кодом уже существует.');
+                return false;
+            }
         }
         $published = ($fields['ACTIVE'] ?? $row['ACTIVE'] ?? 'Y') === 'Y';
         $input = $fields['PROPERTY_VALUES'] ?? [];

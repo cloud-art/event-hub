@@ -18,6 +18,8 @@ class InstallationTest(unittest.TestCase):
         self.cms = bx.Installation("eventhub-prod-unit", Path(directory.name))
         self.stages = []
         self.network = True
+        self.binding = "127.0.0.1:8182"
+        self.page = "USER_LOGIN"
         self.phase = None
         self.labels = {"com.docker.compose.project": self.cms.project, "com.docker.compose.network": "default"}
         self.rows = json.loads(Path("infra/source/events.json").read_text())
@@ -36,6 +38,14 @@ class InstallationTest(unittest.TestCase):
             return json.dumps([{"Labels": self.labels}])
         if stage == "экспорт":
             self.assertIn("--wait", args)
+        if stage == "административный вход":
+            self.assertNotIn("--no-recreate", args)
+            self.assertIn("--no-deps", args)
+        if stage == "привязка админки":
+            return self.binding
+        if stage == "вход с хоста":
+            self.assertEqual(args[-1], "http://127.0.0.1:8182/bitrix/admin/index.php?lang=ru")
+            return self.page
         if stage == "регистрация модуля":
             return "1"
         if stage == "чтение экспорта":
@@ -48,7 +58,42 @@ class InstallationTest(unittest.TestCase):
             self.cms.mark(phase)
         with patch.object(bx, "run", side_effect=self.docker), patch.dict(
                 os.environ, {"BITRIX_ACCEPT_LICENSE": "1" if accepted else ""}):
-            return self.cms.prepare(False, [])
+            with patch.object(bx.socket, "socket"):
+                return self.cms.prepare(False, ["3280", "8280", "8182"])
+
+    def test_rollback_only_inspects_owned_resources(self):
+        self.phase = "seeded"
+        self.cms.mark(self.phase)
+        with patch.object(bx, "run", side_effect=self.docker):
+            self.cms.check_resources(True, rollback=True)
+            self.assertEqual(self.stages, ["тома Docker", "принадлежность тома", "принадлежность тома",
+                                           "сети Docker", "сеть проекта"])
+            self.network = False
+            with self.assertRaisesRegex(RuntimeError, "Не найдена сеть"):
+                self.cms.check_resources(True, rollback=True)
+            self.labels["com.docker.compose.project"] = "other"
+            with self.assertRaisesRegex(RuntimeError, "владелец тома"):
+                self.cms.check_resources(True, rollback=True)
+        self.assertEqual(self.cms.receipt.read_text(), self.phase)
+
+    def test_admin_requires_requested_binding_and_login(self):
+        self.binding = "127.0.0.1:8183"
+        with self.assertRaisesRegex(RuntimeError, "не привязана"):
+            self.prepare("delivered")
+        self.binding = "127.0.0.1:8182"
+        self.page = "другая страница"
+        with self.assertRaisesRegex(RuntimeError, "форму входа"):
+            self.prepare("delivered")
+
+    def test_busy_replacement_port_stops_before_cms(self):
+        self.phase = "delivered"
+        self.cms.mark(self.phase)
+        with patch.object(bx, "run", side_effect=self.docker), patch.object(bx.socket, "socket") as socket:
+            socket.return_value.__enter__.return_value.bind.side_effect = [None, None, OSError()]
+            with self.assertRaisesRegex(RuntimeError, "Порт 8183 недоступен"):
+                self.cms.prepare(True, ["3280", "8280", "8183"])
+        self.assertNotIn("готовность CMS", self.stages)
+        self.assertNotIn("административный вход", self.stages)
 
     def test_requires_consent_before_install(self):
         with self.assertRaisesRegex(RuntimeError, "BITRIX_ACCEPT_LICENSE"):

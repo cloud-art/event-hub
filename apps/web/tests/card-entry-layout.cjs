@@ -4,6 +4,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
 
 (async () => {
   const root = process.env.WEB_URL;
+  const [free] = process.env.DEV_FREE_ID
+    ? [process.env.DEV_FREE_ID]
+    : (await readFile(process.env.DEV_MEETINGS_FILE || ".local-login/dev-meetings", "utf8"))
+        .trim()
+        .split(/\s+/);
   const { email, password } = JSON.parse(await readFile(process.env.ORGANIZER_FILE, "utf8"));
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
@@ -25,9 +30,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     const firstReads = [];
     page.on("request", (req) => {
       if (
-        /\/me\/navigation|\/registration-access|\/api\/v1\/me\/events\/dev-open-meeting/.test(
-          req.url(),
-        )
+        /\/me\/navigation|\/registration-access/.test(req.url()) ||
+        new URL(req.url()).pathname === `/api/v1/me/events/${free}`
       )
         firstReads.push(new URL(req.url()).pathname);
     });
@@ -35,7 +39,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
       for (const tab of [server, page]) await tab.setViewportSize({ width, height: 844 });
       const positions = [];
       for (const tab of [server, page]) {
-        const response = await tab.goto(`${root}/events/dev-open-meeting`);
+        const response = await tab.goto(`${root}/events/${free}`);
         assert.match(response.headers()["cache-control"], /no-store/);
         const trigger = tab.locator(
           tab === server
@@ -85,7 +89,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
         );
     for (const width of [320, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 844 });
-      await page.goto(`${root}/events/dev-open-meeting`);
+      await page.goto(`${root}/events/${free}`);
       await page.locator("button.site-profile-trigger").waitFor();
       const expected = await headerBoxes();
       assert.equal(expected.length, 6);

@@ -25,7 +25,7 @@ $account = function (string $address) use ($http,$db) {
 };
 [$employee,$auth] = $account($email);
 [, $ordinary] = $account('participant@example.invalid');
-$event = 'dev-paid-meeting';
+$event = getenv('DEV_PAID_ID') ?: throw new RuntimeException('Не передан ID платной встречи из снимка.');
 $wait = static function (callable $read,int $seconds=30) {
     $end=microtime(true)+$seconds;
     do { if ($result=$read()) return $result; usleep(250000); } while (microtime(true)<$end);

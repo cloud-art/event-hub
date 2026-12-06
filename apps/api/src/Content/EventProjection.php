@@ -6,6 +6,7 @@ use App\Seats\SeatInventory;
 
 final class EventProjection
 {
+    public const EXPORT_BASE = 4000000000000000000;
     private \PDO $db;
 
     public function __construct(?\PDO $db = null)
@@ -49,13 +50,24 @@ final class EventProjection
         }
     }
 
-    public function import(array $events, ?string $checkedAt = null): bool
+    public function import(array $events, ?string $checkedAt = null, ?int $emptyVersion = null): bool
     {
         $this->db->beginTransaction();
         try {
             $assign = false;
             if ($checkedAt !== null && !$events) {
-                $this->db->exec('UPDATE organizer_source SET checked_at=NULL WHERE singleton');
+                if ($emptyVersion === null) {
+                    // Старый [] не имеет номера и не может отменить принятый новый снимок.
+                    $update = $this->db->prepare('UPDATE organizer_source SET checked_at=NULL WHERE singleton AND version<?');
+                    $update->execute([self::EXPORT_BASE]);
+                } else {
+                    $update = $this->db->prepare('UPDATE organizer_source SET version=?,checked_at=NULL WHERE singleton AND version<?');
+                    $update->execute([$emptyVersion, $emptyVersion]);
+                }
+                if (!$update->rowCount()) {
+                    $this->db->rollBack();
+                    return false;
+                }
                 $this->db->exec('DELETE FROM organizer_assignments');
             } elseif ($checkedAt !== null) {
                 $version = null;

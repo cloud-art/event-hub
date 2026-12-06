@@ -22,6 +22,7 @@ while :; do
         case $result in
             0) status=ok ;;
             2) status=busy ;;
+            3) status=stale ;;
             *)
                 case $result in 143|137|124) status=timeout ;; *) status=error ;; esac
                 timeout -k 2 5 php bin/sync.php --invalidate "${checked_at%|*}" || status="$status-invalidation-error"

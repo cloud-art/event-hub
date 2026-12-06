@@ -7,9 +7,14 @@ require '/www/bitrix/modules/main/include/prolog_before.php';
 
 function exportPacket(): string
 {
-    ob_start();
-    require '/www/local/modules/eventhub.content/export.php';
-    return trim(ob_get_clean());
+    static $version = 0;
+    require_once '/www/local/modules/eventhub.content/export.php';
+    try {
+        return json_encode(eventHubExportRows(++$version), JSON_THROW_ON_ERROR);
+    } catch (Throwable $error) {
+        fwrite(STDERR, "Не удалось выгрузить мероприятия: {$error->getMessage()}\n");
+        exit(1);
+    }
 }
 
 $mode = $argv[1];

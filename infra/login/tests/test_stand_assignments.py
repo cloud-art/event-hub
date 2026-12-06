@@ -21,6 +21,8 @@ def step(name):
     if os.getenv('FAIL_AT') == name:
         sys.exit(1)
 if 'run' in args and args[-1] == 'prepare':
+    assert all(v in args and os.environ[v] == key for v, key in
+               [('DEV_FREE_ID','dev-open-meeting-2'), ('DEV_PAID_ID','dev-paid-meeting-2')])
     step(next(v for v in args if v.startswith('REVIEW_EXISTING=')))
     print('12 34')
 elif 'grant' in args or 'link' in args:
@@ -51,7 +53,7 @@ class StandAssignments(unittest.TestCase):
             (root / "infra/login" / name).touch()
         (root / "infra/prepare-doubles.sh").touch()
         for name, body in {"docker": "#!/bin/sh\n[ \"$1 $2\" = 'volume ls' ]",
-                           "make": "#!/bin/sh\n[ \"$1\" = bitrix-up ]",
+                           "make": "#!/bin/sh\ncase \"$*\" in bitrix-up) ;; *bitrix-dev-meetings) echo 'dev-open-meeting-2 dev-paid-meeting-2';; *) exit 1;; esac",
                            "compose": COMPOSE}.items():
             path = root / "bin" / name
             path.write_text(body)
@@ -68,6 +70,10 @@ class StandAssignments(unittest.TestCase):
                                 env=env, capture_output=True, timeout=10)
         self.assertEqual(result.returncode, int(bool(fail or probe_status)), result.stderr)
         steps = (root / "steps").read_text().splitlines()
+        if result.returncode == 0:
+            self.assertEqual((state / "dev-meetings").read_text(), "dev-open-meeting-2 dev-paid-meeting-2\n")
+            for key in ("dev-open-meeting-2", "dev-paid-meeting-2"):
+                self.assertIn(f"http://localhost:3181/events/{key}".encode(), result.stdout)
         if existing:
             self.assertFalse({"assign", "grant", "link"}.intersection(steps))
             for kind in ("account", "organizer", "admin"):
@@ -82,6 +88,9 @@ class StandAssignments(unittest.TestCase):
                 steps, probe = self.run_stand(True, fail=stage)
                 self.assertEqual(steps, stages[:i+1])
                 self.assertIsNone(probe)
+
+    def test_current_links(self):
+        self.run_stand(True)
 
     def test_poll(self):
         # Подменены только зависимости PHP-проверки: источник, соединение и часы.

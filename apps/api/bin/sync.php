@@ -48,11 +48,11 @@ try {
         throw new RuntimeException();
     }
     $stage = 'проверка партии';
-    $events = EventBatch::parse($body, fullBitrix: true);
+    $events = EventBatch::parse($body, fullBitrix: true, emptyVersion: $emptyVersion);
     $stage = 'запись партии';
-    if (!(new EventProjection($db))->import($events, $checkedAt)) {
+    if (!(new EventProjection($db))->import($events, $checkedAt, $emptyVersion)) {
         fprintf(STDERR, "Снимок не новее принятого поколения.\n");
-        exit(2);
+        exit(3);
     }
     unset($generation);
     // Публикуем только подтверждённое поколение; читатель фиксирует его ДО запроса часов.

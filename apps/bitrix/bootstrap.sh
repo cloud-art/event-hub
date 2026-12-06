@@ -15,9 +15,15 @@ if [ ! -s .local/settings.env ]; then
     mv "$tmp" .local/settings.env
 fi
 archive=.local/business_encode.tar.gz
-if [ ! -f "$archive" ]; then
-    curl --fail --location --silent --show-error --max-time 300 \
-        --output "$archive.part" https://www.1c-bitrix.ru/download/files/business_encode.tar.gz
-    mv "$archive.part" "$archive"
+verify_archive() {
+    printf '%s  %s\n' 776874b8d45ebae148d50a37b7059a8296dacc8ffc6e910fb4d49295910a268e "$1" | sha256sum -c -
+}
+if [ -f "$archive" ] && verify_archive "$archive"; then
+    exit 0
 fi
-printf '%s  %s\n' 776874b8d45ebae148d50a37b7059a8296dacc8ffc6e910fb4d49295910a268e "$archive" | sha256sum -c -
+part=$(mktemp "$archive.part.XXXXXX")
+trap 'rm -f "$part"' EXIT
+curl --fail --location --silent --show-error --max-time 300 \
+    --output "$part" https://www.1c-bitrix.ru/download/files/business_encode.tar.gz
+verify_archive "$part"
+mv "$part" "$archive"

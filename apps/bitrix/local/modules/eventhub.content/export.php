@@ -5,14 +5,10 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-try {
-    require_once __DIR__.'/guards.php';
-    $_SERVER['DOCUMENT_ROOT'] = '/www';
-    require_once '/www/bitrix/modules/main/include/prolog_before.php';
-    if (!\Bitrix\Main\Loader::includeModule('iblock')) {
-        throw new RuntimeException('Модуль инфоблоков недоступен.');
-    }
+require_once __DIR__.'/guards.php';
 
+function eventHubExportRows(int $snapshot, ?int $elementId = null): array
+{
     $blocks = [];
     $list = CIBlock::GetList([], ['TYPE' => 'eventhub', 'CHECK_PERMISSIONS' => 'N']);
     while ($block = $list->Fetch()) {
@@ -38,19 +34,18 @@ try {
     }
 
     $events = [];
-    $snapshot = (int) (microtime(true) * 1000000);
     if (!CIBlockProperty::GetList([], ['IBLOCK_ID' => $blocks['events'], 'ACTIVE' => 'Y', 'CODE' => 'ORGANIZER_ID'])->Fetch()) {
         throw new RuntimeException('Источник назначений организаторов недоступен.');
     }
     $filter = ['IBLOCK_ID' => $blocks['events']];
-    if (isset($argv[1]) && ctype_digit($argv[1])) $filter['ID'] = (int)$argv[1];
+    if ($elementId !== null) $filter['ID'] = $elementId;
     $rows = CIBlockElement::GetList(['ID' => 'ASC'], $filter, false, false,
         ['ID', 'XML_ID', 'NAME', 'ACTIVE', 'DETAIL_TEXT']);
     while ($row = $rows->Fetch()) {
         $id = $row['XML_ID'];
-        if (!is_string($id) || !preg_match('/^[a-z0-9-]+$/D', $id) || isset($events[$id])
+        if (!EventHubContentGuards::isValidExternalId($id) || isset($events[$id])
             || !in_array($row['ACTIVE'], ['Y', 'N'], true)) {
-            throw new RuntimeException('Недостоверный идентификатор или признак публикации мероприятия.');
+            throw new RuntimeException('Недостоверный идентификатор или признак публикации мероприятия, ID элемента: '.(int)$row['ID']);
         }
         $published = $row['ACTIVE'] === 'Y';
         $values = $programEn = [];
@@ -127,7 +122,30 @@ try {
         $event['contentRevision'] = hash('sha256',json_encode($content,JSON_THROW_ON_ERROR));
     }
     unset($event);
-    echo json_encode(array_values($events), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), "\n";
+    return array_values($events);
+}
+
+if (realpath($_SERVER['SCRIPT_FILENAME']) !== __FILE__) return;
+try {
+    $_SERVER['DOCUMENT_ROOT'] = '/www';
+    require_once '/www/bitrix/modules/main/include/prolog_before.php';
+    if (!\Bitrix\Main\Loader::includeModule('iblock')) {
+        throw new RuntimeException('Модуль инфоблоков недоступен.');
+    }
+    require_once __DIR__.'/export-snapshot.php';
+    \Bitrix\Main\Application::getInstance()->getConnectionPool()->useMasterOnly(true);
+    $db = \Bitrix\Main\Application::getConnection();
+    $id = $argv[1] ?? null;
+    if ($id !== null && !ctype_digit($id)) throw new RuntimeException('Неверный ID.');
+    $version = eventHubBeginSnapshot($db, $id === null);
+    try {
+        $rows = eventHubExportRows($version, $id === null ? null : (int)$id);
+        $packet = !$rows && $id === null ? ['assignmentVersion'=>$version, 'events'=>[]] : $rows;
+        $json = json_encode($packet, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+    } finally {
+        $db->queryExecute('ROLLBACK');
+    }
+    echo $json, "\n";
 } catch (Throwable $error) {
     fwrite(STDERR, "Не удалось выгрузить мероприятия: {$error->getMessage()}\n");
     exit(1);

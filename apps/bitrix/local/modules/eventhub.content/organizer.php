@@ -3,6 +3,7 @@
 require $_SERVER['DOCUMENT_ROOT'].'/bitrix/modules/main/include/prolog_admin_before.php';
 header('Cache-Control: private, no-store');
 \Bitrix\Main\Loader::includeModule('iblock');
+require_once __DIR__.'/guards.php';
 $APPLICATION->SetTitle('Мои мероприятия');
 $base = getenv('EVENTHUB_STATUS_API');
 $token = getenv('BITRIX_STATUS_TOKEN');
@@ -23,9 +24,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!check_bitrix_sessid()) { http_response_code(403); exit; }
     if (array_diff(array_keys($_POST), ['id','capacity','published','sessid'])
         || !ctype_digit((string)($_POST['id'] ?? ''))
-        || !is_string($_POST['capacity'] ?? null)
-        || ($_POST['capacity'] !== '' && (filter_var($_POST['capacity'],FILTER_VALIDATE_INT,
-            ['options'=>['min_range'=>0,'max_range'=>2147483647]]) === false))
+        || (array_key_exists('capacity', $_POST) && (!is_string($_POST['capacity'])
+            || ($_POST['capacity'] !== '' && filter_var($_POST['capacity'],FILTER_VALIDATE_INT,
+                ['options'=>['min_range'=>0,'max_range'=>2147483647]]) === false)))
         || !in_array($_POST['published'] ?? null,['Y','N'],true)) {
         http_response_code(400); exit('Некорректные поля.');
     }
@@ -39,7 +40,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             http_response_code(403); exit('Назначение недействительно.');
         }
         $element = new CIBlockElement();
-        if ($_POST['capacity'] !== '') CIBlockElement::SetPropertyValuesEx($id,$block['ID'],['HALL_CAPACITY'=>$_POST['capacity']]);
+        if (isset($_POST['capacity'])) {
+            if ($_POST['capacity'] === '' && $_POST['published'] === 'Y') {
+                $format = CIBlockElement::GetProperty($block['ID'],$id,[],['CODE'=>'EVENT_FORMAT'])->Fetch();
+                if (($error = EventHubContentGuards::capacityError($format['VALUE'] ?? null, '')) !== null) {
+                    $db->rollbackTransaction();
+                    http_response_code(422);
+                    exit(htmlspecialcharsbx($error));
+                }
+            }
+            CIBlockElement::SetPropertyValuesEx($id,$block['ID'],['HALL_CAPACITY'=>$_POST['capacity'] === '' ? false : $_POST['capacity']]);
+        }
         if (!$element->Update($id, ['ACTIVE'=>$_POST['published']])) {
             $db->rollbackTransaction();
             http_response_code(422);

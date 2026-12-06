@@ -35,7 +35,7 @@ def read(url, timeout=10):
 def check():
     web = os.environ["ACCOUNT_WEB_ORIGIN"]
     api = os.environ["ACCOUNT_API_ORIGIN"]
-    for slug, paid in (("dev-open-meeting", False), ("dev-paid-meeting", True)):
+    for slug, paid in ((os.environ["DEV_FREE_ID"], False), (os.environ["DEV_PAID_ID"], True)):
         event = json.loads(read(f"{api}/api/v1/events/{slug}"))
         price = Decimal(str(event["price"]))
         if event["id"] != slug or not (price > 0 if paid else price == 0):

@@ -12,13 +12,20 @@ if [[ $action = stage ]]; then
     trap 'exit 129' HUP
     install -m 444 -- "$2" "$ROUTE_STATE/events"
     install -m 444 -- "$3" "$ROUTE_STATE/repeat-events"
-    node -e '
-const assert=require("node:assert/strict"), fs=require("node:fs");
-const [a,b]=process.argv.slice(1).map(f=>JSON.parse(fs.readFileSync(f)));
-assert.ok(Number.isSafeInteger(a[0].assignmentVersion) && b[0].assignmentVersion>a[0].assignmentVersion);
-for(const rows of [a,b]) assert.ok(rows.every(r=>r.assignmentVersion===rows[0].assignmentVersion));
-const content=rows=>rows.map(({assignmentVersion,...row})=>row);
-assert.deepEqual(content(a),content(b));' "$ROUTE_STATE/events" "$ROUTE_STATE/repeat-events"
+    python3 - "$ROUTE_STATE/events" "$ROUTE_STATE/repeat-events" <<'PY'
+import json, sys
+from pathlib import Path
+
+a, b = [json.loads(Path(path).read_bytes()) for path in sys.argv[1:]]
+versions = []
+for rows in (a, b):
+    numbers = {row.pop("assignmentVersion") for row in rows}
+    if len(numbers) != 1 or type(version := numbers.pop()) is not int or version <= 0:
+        sys.exit("Нет общей положительной версии снимка.")
+    versions.append(version)
+if versions[0] >= versions[1] or a != b:
+    sys.exit("Для повтора нужны одинаковые данные с возрастающими версиями.")
+PY
     mkdir "$ROUTE_STATE"/{credentials,browser}
     openssl rand -hex 32 > "$ROUTE_STATE/secret"
     openssl rand -hex 12 > "$ROUTE_STATE/run"
@@ -96,14 +103,18 @@ if [[ $action = cleanup || $action = repeat ]]; then
     if [[ $action = cleanup ]]; then exit 0; fi
 fi
 (cd "$ROUTE_STATE" && sha256sum -c digest >&2)
-owner=$(node -e '
+selection=$(node -e '
 const e=JSON.parse(require("fs").readFileSync(process.argv[1]));
 const get=k=>e.find(x=>x.id===k);
-if(!get("dev-open-meeting")?.published || Number(get("dev-open-meeting").price)!==0 ||
-   !get("dev-paid-meeting")?.published || !(Number(get("dev-paid-meeting").price)>0) ||
+const free=e.filter(x=>/^dev-open-meeting(?:-\d+)?$/.test(x.id)).sort((a,b)=>
+   Number(b.id.split("-")[3]||1)-Number(a.id.split("-")[3]||1))[0];
+const paid=free && get(free.id.replace("dev-open-","dev-paid-"));
+if(!free?.published || Number(free.price)!==0 || !paid?.published || !(Number(paid.price)>0) ||
    !get("city-archive") || get("city-archive").organizerId!==null ||
    !/^[1-9]\d*$/.test(get("print-studio")?.organizerId)) process.exit(1);
-console.log(get("print-studio").organizerId)' "$ROUTE_STATE/events")
+console.log(get("print-studio").organizerId,free.id,paid.id)' "$ROUTE_STATE/events")
+read -r owner DEV_FREE_ID DEV_PAID_ID <<<"$selection"
+export DEV_FREE_ID DEV_PAID_ID
 base=$(<"$ROUTE_STATE/port")
 export WEB_PORT=$base API_PORT=$((base+1)) LOGIN_GATEWAY_PORT=$((base+2)) LOGIN_MAILPIT_PORT=$((base+3))
 export ACCOUNT_WEB_ORIGIN=http://localhost:$WEB_PORT ACCOUNT_API_ORIGIN=http://localhost:$API_PORT
@@ -116,7 +127,7 @@ ready() {
       curl -fsS --noproxy "*" --max-time 5 "$2/login" >/dev/null; do sleep 2; done' _ "$ACCOUNT_API_ORIGIN" "$ACCOUNT_WEB_ORIGIN"
 }
 browser() {
-    timeout 300 "${c[@]}" run --rm -T --no-deps --user "$(id -u):$(id -g)" route-browser "$1" "$(<"$ROUTE_STATE/run")"
+    timeout 300 "${c[@]}" run --rm -T --no-deps -e DEV_FREE_ID -e DEV_PAID_ID --user "$(id -u):$(id -g)" route-browser "$1" "$(<"$ROUTE_STATE/run")"
 }
 import_and_check_roles() {
     timeout 40 "${c[@]}" run --rm -T --no-deps sync sh bin/sync.sh once
@@ -182,7 +193,7 @@ assert.equal(config.services.gateway.environment.GATEWAY_WEBHOOK_URL,"http://api
         done
         mark import-and-roles
         import_and_check_roles
-        timeout 120 "${c[@]}" run --rm -T --no-deps --user "$(id -u):$(id -g)" -e REVIEW_EXISTING=1 -e EVENTHUB_DEV_REGISTRATION=1 prepare
+        timeout 120 "${c[@]}" run --rm -T --no-deps --user "$(id -u):$(id -g)" -e REVIEW_EXISTING=1 -e EVENTHUB_DEV_REGISTRATION=1 -e DEV_FREE_ID -e DEV_PAID_ID prepare
         mark browser-create
         browser create
         mark snapshot-before

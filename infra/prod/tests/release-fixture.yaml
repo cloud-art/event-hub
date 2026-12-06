@@ -1,0 +1,28 @@
+services:
+  bitrix-db:
+    extends: {file: bitrix-base.yaml, service: bitrix-db}
+    pull_policy: never
+    volumes:
+      - ./module.sql:/docker-entrypoint-initdb.d/10-fixture.sql:ro
+  cms:
+    image: nginx:alpine
+    pull_policy: never
+    environment:
+      FIXTURE_COUNTER_LOG: /tmp/counter-calls
+    volumes:
+      - bitrix-www:/www
+      - ./fixture.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./php83:/usr/local/bin/php83:ro
+      - ./flags.json:/usr/share/nginx/html/features.json:ro
+  bitrix-admin:
+    extends: {file: bitrix-base.yaml, service: bitrix-admin}
+    pull_policy: never
+  bitrix-export:
+    image: nginx:alpine
+    pull_policy: never
+    volumes:
+      - ./fixture.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./events.json:/usr/share/nginx/html/events.json:ro
+volumes:
+  bitrix-db:
+  bitrix-www:

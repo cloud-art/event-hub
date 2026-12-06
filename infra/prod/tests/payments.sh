@@ -10,6 +10,12 @@ cp -- "$TEST_EXPORT_SNAPSHOT" "$TEST_STATE/export/events"
 chmod 755 "$TEST_STATE/export"
 chmod 444 "$TEST_STATE/export/events"
 sha256sum "$TEST_STATE/export/events"
+DEV_PAID_ID=$(python3 -c '
+import json, re, sys
+events = json.load(open(sys.argv[1]))
+print(max((int(m[1] or 1), e["id"]) for e in events
+          if (m := re.fullmatch(r"dev-paid-meeting(?:-([0-9]+))?", e["id"])))[1])
+' "$TEST_STATE/export/events")
 export POSTGRES_PASSWORD=$(openssl rand -hex 24) EVENTHUB_DB_PASSWORD=$(openssl rand -hex 24)
 export GATEWAY_SECRET=$(openssl rand -hex 24) GATEWAY_SHOP_ID=eventhub-shop
 export BITRIX_STATUS_TOKEN=$(openssl rand -hex 32)
@@ -38,7 +44,7 @@ docker run --rm -i --network none --entrypoint php "$EVENTHUB_BLUE_API" -r '
 "${compose[@]}" build gateway
 "${compose[@]}" up -d --wait --wait-timeout 120 export flags gateway pay-page relay http sync flag-sync \
     payment-notifications payment-reconciliation payment-refunds confirmations
-"${compose[@]}" run --rm --no-deps -T -v "$TEST_STATE/cert:/run/test-ca:ro" \
+"${compose[@]}" run --rm --no-deps -T -e DEV_PAID_ID="$DEV_PAID_ID" -v "$TEST_STATE/cert:/run/test-ca:ro" \
     -v "$PWD/infra/prod/tests/payments.php:/opt/payments.php:ro" api php -d zend.assertions=1 /opt/payments.php
 "${compose[@]}" run --rm --no-deps -T -v "$TEST_STATE/cert:/run/test-ca:ro" \
     -v "$TEST_STATE/export:/fixture" -v "$PWD/infra/prod/tests/payments-minute.php:/opt/minute.php:ro" \

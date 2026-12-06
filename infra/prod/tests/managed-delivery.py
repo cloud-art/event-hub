@@ -214,6 +214,11 @@ def scenario(args, mode, work):
     net = run("docker", "network", "create", "--subnet", args.subnet, "--label", owner.removeprefix("label="),
               "--label", "com.docker.compose.network=default", network)
     with contextlib.ExitStack() as clean:
+        if mode == "rollback":
+            def cleanup_journal():
+                if lockdir.exists():
+                    shutil.rmtree(lockdir)
+            clean.callback(cleanup_journal)
         clean.callback(run, "docker", "network", "rm", net)
         def cleanup_prod():
             # Только объекты свежего проекта; нет down --remove-orphans, prune или очистки образов.
@@ -257,6 +262,19 @@ def scenario(args, mode, work):
             require(before == probe_cms(), "Редакторская операция изменила посторонние записи")
             production()
             require(before == probe_cms(), "Повтор изменил идентификаторы, реквизиты, роли или восстановил площадку")
+            old_port = env["BITRIX_PORT"]
+            old_admin = service("bitrix-admin")
+            with socket.socket() as busy:
+                busy.bind(("127.0.0.1", 0))
+                busy.listen()
+                env["BITRIX_PORT"] = str(busy.getsockname()[1])
+                production(False, expected=f"Порт {env['BITRIX_PORT']} недоступен")
+                require(service("bitrix-admin") == old_admin, "Отказ смены порта заменил админку")
+                with http.open(f"http://127.0.0.1:{old_port}/bitrix/admin/index.php?lang=ru", timeout=15) as res:
+                    require(b"USER_LOGIN" in res.read(), "После отказа утрачен прежний вход")
+            production()
+            with http.open(f"http://127.0.0.1:{env['BITRIX_PORT']}/bitrix/admin/index.php?lang=ru", timeout=15) as res:
+                require(b"USER_LOGIN" in res.read(), "Через новый порт не открывается форма входа")
             row = {**next(r for r in published if r["id"] == "print-studio"), "title": edited}
             actual = next(r for r in exported() if r["id"] == row["id"])
             require(all(actual[k] == row[k] for k in row), "Повтор затёр правку или связи")
@@ -269,6 +287,33 @@ def scenario(args, mode, work):
                     if time.monotonic() >= deadline:
                         raise
                     time.sleep(1)
+        elif mode == "rollback":
+            candidate = run("docker", "image", "inspect", "-f", "{{.Id}}", args.candidate_web)
+            require(candidate != env["EVENTHUB_RELEASE_WEB_IMAGE"], "Нужны разные образы сайта")
+            production()
+            env["EVENTHUB_RELEASE_WEB_IMAGE"] = candidate
+            production()
+            def slot():
+                return run("docker", "exec", service("entry"), "wget", "-qO-", "http://127.0.0.1:8099/slot")
+            require(slot() == "green", "Кандидат не принял маршрут")
+            exporter = service("bitrix-export")
+            run("docker", "stop", exporter)
+            del env["EVENTHUB_RELEASE_WEB_IMAGE"], env["EVENTHUB_RELEASE_API_IMAGE"]
+            env["EVENTHUB_RELEASE_ACTION"] = "rollback"
+            production()
+            require(slot() == "blue" and run("docker", "inspect", "-f", "{{.State.Running}}", exporter) == "false",
+                    "Откат не вернул маршрут при остановленном экспорте")
+            check_card(published[0])
+
+            # Подменяем только том MySQL этого одноразового проекта после успешного отката.
+            volume = project + "_bitrix-db"
+            run("docker", "rm", "-f", service("bitrix-db"))
+            run("docker", "volume", "rm", volume)
+            run("docker", "volume", "create", "--label", "com.docker.compose.project="+project+"-foreign",
+                "--label", "com.docker.compose.volume=bitrix-db", volume)
+            clean.callback(run, "docker", "volume", "rm", volume)
+            production(False, expected="Не подтверждён владелец тома CMS")
+            require(slot() == "blue", "При неверном владельце изменился маршрут")
         elif mode == "partial":
             production(False, expected="первичное наполнение")
             partial = probe_cms()
@@ -313,11 +358,14 @@ def scenario(args, mode, work):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--subnet", required=True, help="Свободная IPv4-подсеть Docker, например 10.214.87.0/24")
-    parser.add_argument("--scenario", choices=["managed", "external", "import", "partial", "all"], default="managed")
+    parser.add_argument("--scenario", choices=["managed", "external", "import", "partial", "rollback", "all"], default="managed")
     parser.add_argument("--archive", type=Path, default=ROOT/"apps/bitrix/.local/business_encode.tar.gz")
     parser.add_argument("--api", default="eventhub-acceptance-api:local")
     parser.add_argument("--web", default="eventhub-acceptance-web:local")
+    parser.add_argument("--candidate-web", help="Другой локальный образ сайта для проверки отката")
     args = parser.parse_args()
+    if args.scenario in ("rollback", "all") and not args.candidate_web:
+        parser.error("Для проверки отката укажите --candidate-web")
     subnet = ipaddress.ip_network(args.subnet)
     if subnet.version != 4 or subnet.prefixlen > 26:
         parser.error("Нужна свободная IPv4-подсеть не меньше /26")
@@ -341,7 +389,7 @@ def main():
         for i in (2, 3, 4):
             openssl("verify", "-x509_strict", "-purpose", "sslserver", "-verify_ip", f"127.0.0.{i}",
                     "-CAfile", "trust.pem", "server.crt")
-        for mode in (["managed", "external", "import", "partial"] if args.scenario == "all" else [args.scenario]):
+        for mode in (["managed", "external", "import", "partial", "rollback"] if args.scenario == "all" else [args.scenario]):
             scenario(args, mode, work)
 
 

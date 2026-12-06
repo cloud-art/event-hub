@@ -109,12 +109,18 @@ login-up|login-localhost-up)
     demo=0
     if [ -n "$overlay" ] && [ "${EVENTHUB_DEV_ALIASES:-0}" = 1 ]; then
         demo=1
-        ${COMPOSE:-docker compose} -p "$BITRIX_PROJECT" --env-file apps/bitrix/.local/settings.env -f apps/bitrix/compose.yaml \
-            exec -T -e EVENTHUB_DEV_REGISTRATION=1 cms php83 -d short_open_tag=On /www/local/modules/eventhub.content/seed.php
+        pair=$(make -s --no-print-directory bitrix-dev-meetings)
+        case "$pair" in *[!a-z0-9\ -]*) echo 'CMS вернула неверные ID встреч.' >&2; exit 1;; esac
+        DEV_FREE_ID=${pair% *}
+        DEV_PAID_ID=${pair#* }
+        [ "$pair" = "$DEV_FREE_ID $DEV_PAID_ID" ] &&
+            [ "$DEV_PAID_ID" = "dev-paid-meeting${DEV_FREE_ID#dev-open-meeting}" ] &&
+            printf '%s' "$DEV_FREE_ID" | grep -Exq 'dev-open-meeting(-[0-9]+)?' || exit 1
+        export DEV_FREE_ID DEV_PAID_ID
     fi
     # После начала подготовки аккаунтов повторный запуск может только проверять права.
     if [ "$existing" = 0 ]; then rm -- "$pending"; fi
-    ids=$(catalog run -T --rm --no-deps --user "$(id -u):$(id -g)" -e EVENTHUB_DEV_REGISTRATION="$demo" -e REVIEW_EXISTING="$existing" prepare)
+    ids=$(catalog run -T --rm --no-deps --user "$(id -u):$(id -g)" -e DEV_FREE_ID -e DEV_PAID_ID -e EVENTHUB_DEV_REGISTRATION="$demo" -e REVIEW_EXISTING="$existing" prepare)
     organizer=${ids% *}
     admin=${ids#* }
     case "$organizer:$admin" in *[!0-9:]*|:*|*:) echo 'Подготовка не вернула ID сотрудников.' >&2; exit 1;; esac
@@ -157,6 +163,9 @@ login-up|login-localhost-up)
         echo "Откройте $ACCOUNT_WEB_ORIGIN/login в обычном браузере. Организатор: .local-login/organizer.json"
         if [ "$demo" = 1 ]; then
             python3 infra/login/check-delivery.py
+            printf '%s %s\n' "$DEV_FREE_ID" "$DEV_PAID_ID" > .local-login/dev-meetings.tmp
+            mv .local-login/dev-meetings.tmp .local-login/dev-meetings
+            printf 'Бесплатная встреча: %s/events/%s\nПлатная встреча: %s/events/%s\n' "$ACCOUNT_WEB_ORIGIN" "$DEV_FREE_ID" "$ACCOUNT_WEB_ORIGIN" "$DEV_PAID_ID"
             echo "CMS организатора: http://$host:$BITRIX_PORT/bitrix/admin/eventhub_organizer.php"
         fi
     else

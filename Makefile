@@ -50,9 +50,12 @@ bitrix-up:
 	$(MAKE) bitrix-seed
 	$(BX) up -d --build export
 
-.PHONY: bitrix-seed
+.PHONY: bitrix-seed bitrix-dev-meetings
 bitrix-seed:
 	$(BX) exec -T cms php83 -d short_open_tag=On /www/local/modules/eventhub.content/seed.php
+
+bitrix-dev-meetings:
+	@$(BX) exec -T -e EVENTHUB_DEV_REGISTRATION=1 cms php83 -d short_open_tag=On /www/local/modules/eventhub.content/seed.php
 
 .PHONY: bitrix-export
 bitrix-export:

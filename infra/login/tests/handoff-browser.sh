@@ -46,7 +46,11 @@ else
     [[ -f $state/result.json && $(realpath "$state/result.json") = "$state/result.json" ]]
 fi
 mode=ro
-[[ $1 != create ]] || mode=rw
+if [[ $1 = create ]]; then
+    mode=rw
+    read -r free paid < "$root/.local-login/dev-meetings"
+    args+=(-e "DEV_FREE_ID=$free" -e "DEV_PAID_ID=$paid")
+fi
 script=$(realpath "$(dirname "$0")/handoff-browser.cjs")
 exec timeout 240 docker run --rm --pull=never --network host "${args[@]}" \
     --user "$(id -u):$(id -g)" -e HOME=/tmp \

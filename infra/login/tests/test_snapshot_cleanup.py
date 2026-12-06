@@ -17,9 +17,9 @@ class SnapshotCleanup(unittest.TestCase):
                 root = Path(work)
                 rows = [{"id": name, "organizerId": owner, "price": price, "published": True}
                         for name, owner, price in (("print-studio", "2", 0), ("city-archive", None, 0),
-                                                   ("dev-open-meeting", None, 0), ("dev-paid-meeting", None, 1))]
+                                                   ("dev-open-meeting-2", None, 0), ("dev-paid-meeting-2", None, 1))]
                 files = []
-                for version in (1, 2):
+                for version in (4000000000000000001, 4000000000000000002):
                     path = root / str(version)
                     path.write_text(json.dumps([dict(row, assignmentVersion=version) for row in rows]))
                     files.append(path)

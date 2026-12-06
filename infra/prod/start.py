@@ -157,6 +157,16 @@ def start(directory):
     archive = os.getenv("EVENTHUB_INITIAL_DUMP")
     if archive and (bootstrap or services):
         sys.exit("Начальный перенос разрешён только в новый проект без тома и контейнеров приложения.")
+    state = None
+    if services:
+        expected = set(read(*compose, "config", "--services").splitlines())
+        shared = expected - set(names("blue")) - {"init"}
+        if not bootstrap or not {"entry", "db"} <= services.keys():
+            sys.exit("Неполная или прежняя топология: автоматическая замена запрещена.")
+        running = set(read(*compose, "--profile", "candidate", "ps", "--status", "running", "--services").splitlines())
+        state = existing_state(control.load(), shared, running)
+    pending = (state or {}).get("pending") or {}
+    rollback = pending.get("action", action) == "rollback"
     delivery_pending = False
     if not external:
         if not bootstrap and not services and action not in ("update", "resume"):
@@ -164,7 +174,10 @@ def start(directory):
         if archive:
             sys.exit("Для начального переноса укажите действующий внешний источник.")
         cms = managed_bitrix.Installation(project, directory)
-        delivery_pending = cms.prepare(bool(bootstrap or services), ports)
+        if rollback:
+            cms.check_resources(True, rollback=True)
+        else:
+            delivery_pending = cms.prepare(bool(bootstrap or services), ports)
     elif directory and (directory / "bitrix-phase").exists():
         sys.exit("Для этого проекта зарегистрирована управляемая CMS. Смена источника запрещена.")
 
@@ -179,12 +192,6 @@ def start(directory):
                            check=True, timeout=20)
 
     if services:
-        expected = set(read(*compose, "config", "--services").splitlines())
-        shared = expected - set(names("blue")) - {"init"}
-        if not bootstrap or not {"entry", "db"} <= services.keys():
-            sys.exit("Неполная или прежняя топология: автоматическая замена запрещена.")
-        running = set(read(*compose, "--profile", "candidate", "ps", "--status", "running", "--services").splitlines())
-        state = existing_state(control.load(), shared, running)
         control.operate(state, requested, action, services["db"])
         check_entry()
         confirm_content()

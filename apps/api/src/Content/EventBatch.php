@@ -14,9 +14,16 @@ final class EventBatch
         return $date && abs($date->getOffset()) < 16 * 3600 && $date->format(\DateTimeInterface::ATOM) === $value ? $date : null;
     }
 
-    public static function parse(string $body, bool $fullBitrix = false): array
+    public static function parse(string $body, bool $fullBitrix = false, ?int &$emptyVersion = null): array
     {
+        $emptyVersion = null;
         $batch = json_decode($body, false, flags: JSON_THROW_ON_ERROR);
+        if ($fullBitrix && $batch instanceof \stdClass && ($batch->events ?? null) === []
+            && count(get_object_vars($batch)) === 2 && is_int($batch->assignmentVersion ?? null)
+            && $batch->assignmentVersion > EventProjection::EXPORT_BASE) {
+            $emptyVersion = $batch->assignmentVersion;
+            return [];
+        }
         if (!is_array($batch)) {
             throw new \UnexpectedValueException('Ожидался список мероприятий.');
         }

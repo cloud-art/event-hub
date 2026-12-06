@@ -39,15 +39,23 @@ class CIBlock {
 }
 class CIBlockElement {
     public static array $values;
+    public static string $xmlId = 'event';
     public static string $active = 'Y';
-    public static function GetList(...$args) { return new AuditRows([['XML_ID'=>'event','ACTIVE'=>self::$active]]); }
+    public static function GetIBlockByID($id) { return 1; }
+    public static function GetList(...$args) { return new AuditRows([['XML_ID'=>self::$xmlId,'ACTIVE'=>self::$active]]); }
     public static function GetProperty(...$args) {
         $rows = [];
         foreach (self::$values as $code=>$value) $rows[] = ['ID'=>count($rows)+1,'CODE'=>$code,'VALUE'=>$value];
         return new AuditRows($rows);
     }
 }
-$APPLICATION = new class { public function ThrowException($message) {} };
+class CIBlockElementRights {
+    public static function UserHasRightTo(...$args) { return true; }
+}
+$APPLICATION = new class {
+    public function ThrowException($message) {}
+    public function GetCurPage() { return '/bitrix/admin/iblock_element_edit.php'; }
+};
 $cases = [
     ['Y', $base, ['NAME'=>'Название'], true],
     ['Y', $base, ['XML_ID'=>'event'], true],
@@ -72,3 +80,17 @@ foreach ($cases as $index=>[$active,$values,$fields,$expected]) {
     }
 }
 echo "Обработчик сохранения: ".count($cases)." сценариев прошли.\n";
+
+foreach (['event-123', '0', 'BAD', 'событие', 'bad/id', "bad\n", '', null, 123] as $id) {
+    if (EventHubContentGuards::isValidExternalId($id) !== in_array($id, ['event-123', '0'], true)) {
+        throw new RuntimeException('Неверная проверка внешнего кода.');
+    }
+}
+CIBlockElement::$xmlId = 'old/code';
+$_GET['ID'] = 17;
+$form = (object)['tabs'=>[]];
+EventHubContentGuards::addDeliveryTab($form);
+if (!str_contains($form->tabs[0]['CONTENT'], 'ID 17: внешний код не поддерживается экспортом.')) {
+    throw new RuntimeException('Нет диагностики прежнего кода.');
+}
+echo "Формат внешнего кода и диагностика прежнего кода проверены.\n";

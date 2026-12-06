@@ -9,9 +9,8 @@ require '/www/bitrix/modules/main/include/prolog_before.php';
 
 function readExport(): array
 {
-    ob_start();
-    require '/www/local/modules/eventhub.content/export.php';
-    $body = ob_get_clean();
+    require_once '/www/local/modules/eventhub.content/export.php';
+    $body = json_encode(eventHubExportRows(1), JSON_THROW_ON_ERROR);
     $batch = EventBatch::parse($body);
     foreach (json_decode($body, true, flags: JSON_THROW_ON_ERROR) as $row) {
         if ($row !== $batch[$row['id']]) {
