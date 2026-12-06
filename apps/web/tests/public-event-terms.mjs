@@ -39,6 +39,11 @@ const events = {
 
 const api = createServer((req, res) => {
   const path = new URL(req.url, "http://localhost").pathname;
+  if (Object.values(events).some((item) => path === `/api/v1/events/${item.id}/availability`)) {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ remaining: null }));
+    return;
+  }
   const event =
     path === "/api/v1/events"
       ? Object.values(events)

@@ -2,8 +2,10 @@ import Link from "next/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import type { PublicLang } from "../../../app/events";
 import { registrationCopy } from "./registration-copy";
@@ -11,6 +13,7 @@ import { createPaidCheckout, createFreeRegistration } from "@/lib/generated/clie
 import { browserConfig } from "@/lib/transport";
 import type { CreatePaidCheckoutMutationRequest } from "@/lib/generated/types";
 import { readRegistration, type RegistrationState } from "../model/access";
+import { PaymentLink } from "../../account-events/ui/payment-link";
 
 type Row = { id: number; name: string; email: string; mode: "hall" | "online" };
 const emptyRow = (id: number): Row => ({ id, name: "", email: "", mode: "hall" });
@@ -45,16 +48,16 @@ export function Registration({
   const [pending, setPending] = useState(false);
   const [unresolved, setUnresolved] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const [paymentUrl, setPaymentUrl] = useState("");
+  const [paymentGroup, setPaymentGroup] = useState("");
   const [hasRecord, setHasRecord] = useState(initial?.hasRecord ?? false);
   const [error, setError] = useState("");
   const nextId = useRef(1);
   const ownDraft = useRef<Row | undefined>(undefined);
   const result = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (confirmed || paymentUrl) result.current?.focus();
-  }, [confirmed, paymentUrl]);
-  const command = useRef<{ body: string; key: string } | null>(null);
+    if (confirmed || paymentGroup) result.current?.focus();
+  }, [confirmed, paymentGroup]);
+  const command = useRef<{ body: CreatePaidCheckoutMutationRequest; key: string } | null>(null);
   useEffect(() => {
     if (initial && !attempt) return;
     const controller = new AbortController();
@@ -100,8 +103,11 @@ export function Registration({
         return;
       }
     }
-    const body = JSON.stringify({ participants });
-    if (command.current?.body !== body)
+    const body = { participants };
+    if (
+      !command.current ||
+      (!unresolved && JSON.stringify(command.current.body) !== JSON.stringify(body))
+    )
       command.current = {
         body,
         key: Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
@@ -114,8 +120,13 @@ export function Registration({
       const create = paid ? createPaidCheckout : createFreeRegistration;
       const response = await create(
         encodeURIComponent(id),
-        { participants },
-        { "Idempotency-Key": command.current.key, ...(paid ? { "Accept-Language": lang } : {}) },
+        command.current.body,
+        {
+          "Idempotency-Key": command.current.key,
+          ...(paid
+            ? { "Accept-Language": lang, Accept: "application/vnd.eventhub.checkout+json" as const }
+            : {}),
+        },
         browserConfig(origin, AbortSignal.timeout(10000)),
       );
       const data = await response.json();
@@ -123,8 +134,9 @@ export function Registration({
         paid &&
         "groupId" in data &&
         data.groupId &&
-        response.status === 202 &&
-        data.status === "checking"
+        ((response.status === 202 && data.status === "checking") ||
+          (response.status === 200 &&
+            ["confirmed", "canceled", "expired", "refunding", "refunded"].includes(data.status)))
       ) {
         window.location.assign(accountPath);
         return;
@@ -134,14 +146,10 @@ export function Registration({
         "groupId" in data &&
         data.groupId &&
         response.status === 200 &&
-        data.status === "awaiting_payment" &&
-        typeof data.confirmationUrl === "string"
+        data.status === "awaiting_payment"
       ) {
-        const url = new URL(data.confirmationUrl);
-        if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password) {
-          setPaymentUrl(url.href);
-          return;
-        }
+        setPaymentGroup(data.groupId);
+        return;
       }
       if (!paid && response.ok && "status" in data && data.status === "confirmed" && data.groupId) {
         setConfirmed(true);
@@ -157,7 +165,21 @@ export function Registration({
         Object.hasOwn(text.errors, data.error) &&
         (response.status < 500 || data.error === "payment_unavailable")
       ) {
-        setUnresolved(false);
+        // Только отказ по самой команде разрешает изменить группу после потери ответа.
+        if (
+          (response.status === 422 && data.error === "invalid_participants") ||
+          (response.status === 409 &&
+            [
+              "duplicate",
+              "insufficient",
+              "group_limit",
+              "registration_closed",
+              "unsupported_mode",
+            ].includes(data.error))
+        ) {
+          command.current = null;
+          setUnresolved(false);
+        }
         setError(text.errors[data.error as keyof typeof text.errors]);
       } else {
         setUnresolved(true);
@@ -214,7 +236,7 @@ export function Registration({
         {text.signIn}
       </Link>
     );
-  if (confirmed || paymentUrl)
+  if (confirmed || paymentGroup)
     return (
       <>
         <p
@@ -223,12 +245,18 @@ export function Registration({
           className="rounded-lg bg-success p-3 font-semibold text-success-foreground"
           role="status"
         >
-          {paymentUrl ? text.reserved : text.confirmed} {rows.length}.
+          {paymentGroup ? text.reserved : text.confirmed} {rows.length}.
         </p>
-        {paymentUrl && (
-          <a className={buttonVariants({ className: "me-3" })} href={paymentUrl}>
-            {text.pay}
-          </a>
+        {paymentGroup && (
+          <span className="me-3">
+            <PaymentLink
+              origin={origin}
+              id={id}
+              groupId={paymentGroup}
+              accountPath={accountPath}
+              lang={lang}
+            />
+          </span>
         )}
         <Link className="inline-flex min-h-11 items-center underline" href={accountPath}>
           {lang === "en" ? "My events" : "Мои мероприятия"}
@@ -268,17 +296,15 @@ export function Registration({
           <form className="mt-4 grid min-w-0 gap-4" onSubmit={submit}>
             {bookerEmail && (
               <label className="flex min-h-11 items-center gap-2">
-                <input
-                  className="size-[18px] accent-primary"
-                  type="checkbox"
+                <Checkbox
                   checked={rows.some((row) => row.id === -1)}
                   disabled={
                     pending ||
                     unresolved ||
                     (rows.length >= 10 && !rows.some((row) => row.id === -1))
                   }
-                  onChange={(e) => {
-                    if (e.target.checked) {
+                  onCheckedChange={(checked) => {
+                    if (checked) {
                       const colleagues = rows.filter(
                         (row) => rows.length !== 1 || row.name || row.email,
                       );
@@ -309,17 +335,17 @@ export function Registration({
                 <legend className="font-semibold">
                   {text.participant} {i + 1}
                 </legend>
-                <label>
-                  {text.name}
+                <Field className="text-sm font-semibold">
+                  <FieldLabel>{text.name}</FieldLabel>
                   <Input
                     required
                     name={`name-${row.id}`}
                     value={row.name}
                     onChange={(e) => edit(row.id, { name: e.target.value })}
                   />
-                </label>
-                <label>
-                  Email
+                </Field>
+                <Field className="text-sm font-semibold">
+                  <FieldLabel>Email</FieldLabel>
                   <Input
                     required
                     readOnly={row.id === -1}
@@ -328,18 +354,22 @@ export function Registration({
                     value={row.email}
                     onChange={(e) => edit(row.id, { email: e.target.value })}
                   />
-                </label>
+                </Field>
                 {access.format === "hybrid" && (
-                  <label>
-                    {text.format}
-                    <NativeSelect
+                  <div className="grid min-w-0 gap-1 text-sm font-semibold">
+                    <Select
+                      label={text.format}
+                      disabled={pending || unresolved}
                       value={row.mode}
-                      onChange={(e) => edit(row.id, { mode: e.target.value as Row["mode"] })}
-                    >
-                      <option value="hall">{text.hall}</option>
-                      <option value="online">{text.online}</option>
-                    </NativeSelect>
-                  </label>
+                      onValueChange={(mode) => {
+                        if (mode === "hall" || mode === "online") edit(row.id, { mode });
+                      }}
+                      items={[
+                        { value: "hall", label: text.hall },
+                        { value: "online", label: text.online },
+                      ]}
+                    />
+                  </div>
                 )}
                 {rows.length > 1 && row.id !== -1 && (
                   <Button

@@ -15,6 +15,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     ];
     const deleted = [];
     let result = 409;
+    let refreshGate;
     await page.route(`${url}/**`, async (route) => {
       const headers = {
         "access-control-allow-origin": process.env.WEB_URL,
@@ -26,10 +27,15 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
         const id = route.request().url().split("/").pop();
         deleted.push(id);
         if (result === 0) return route.abort();
+        if (result === 409) {
+          rows = rows.map((row) => (row.id === id ? { ...row, canCancel: false } : row));
+          return route.fulfill({ status: 409, headers, json: { error: "cancellation_closed" } });
+        }
         if (result !== 204) return route.fulfill({ status: result, headers });
         rows = rows.filter((row) => row.id !== id);
         return route.fulfill({ status: 204, headers });
       }
+      if (refreshGate) await refreshGate;
       if (!rows.length)
         return route.fulfill({ status: 404, headers, json: { error: "not_found" } });
       await route.fulfill({
@@ -60,8 +66,31 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     await button("Оставить запись").click();
     assert.deepEqual(deleted, []);
     await select(rows[0].email);
-    await button("Подтвердить отмену").click();
-    await page.getByText("Срок отмены записи истёк.").waitFor();
+    let releaseRefresh;
+    refreshGate = new Promise((resolve) => {
+      releaseRefresh = resolve;
+    });
+    const deadlineNotice = page.getByText("Срок отмены записи истёк.");
+    try {
+      await Promise.all([
+        page.waitForRequest((req) => req.method() === "GET" && req.url() === `${url}/lesson`),
+        button("Подтвердить отмену").click(),
+      ]);
+      await deadlineNotice.waitFor();
+      await page.getByRole("region", { name: "Данные мероприятия" }).waitFor();
+      assert.equal(await button("Отменить запись").count(), 0);
+      assert.equal(await button("Подтвердить отмену").count(), 0);
+      assert.deepEqual(deleted, ["first"]);
+    } finally {
+      releaseRefresh();
+      refreshGate = undefined;
+    }
+    const closedRow = page.getByRole("listitem").filter({ hasText: rows[0].email });
+    await closedRow.waitFor();
+    assert.equal(await closedRow.getByRole("button").count(), 0);
+    assert.ok(await deadlineNotice.isVisible());
+    rows[0].canCancel = true;
+    await page.reload();
     result = 0;
     await select(rows[0].email);
     await button("Подтвердить отмену").click();
@@ -102,7 +131,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     await page.getByRole("dialog").getByText(rows[0].email).waitFor();
     assert.equal(deleted.length, before);
     await page.keyboard.press("Escape");
-    assert.equal(await page.getByRole("dialog").count(), 0);
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    assert.equal(new URL(page.url()).hash, "");
+    assert.equal(deleted.length, before);
   } finally {
     await browser.close();
   }

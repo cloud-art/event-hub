@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { organizerApi, OrganizerRequestError } from "../features/organizer/api/organizer-events.ts";
 import { QueryClient } from "@tanstack/react-query";
+import { consistentPages } from "../features/organizer/model/participants-page.ts";
 
 test("Выгрузка с фильтром: очередь, готовность и повторная проверка при скачивании", async (t) => {
   const calls = [];
@@ -51,12 +52,16 @@ test("Отказ задания обрабатывается так же, как
 test("Некорректная страница не попадает в кеш, историческая запись без даты допустима", async (t) => {
   const participant = {
     id: "00000000-0000-4000-8000-000000000001",
-    email: "one@example.org",
+    email: "End%_136@Example.invalid",
     name: "Анна",
     status: "Подтверждена",
     date: null,
   };
-  const replies = [[{ ...participant, status: "?" }], [participant]];
+  const replies = [
+    [{ ...participant, status: "?" }],
+    [{ ...participant, email: 123 }],
+    [participant],
+  ];
   t.mock.method(globalThis, "fetch", async () =>
     Response.json({ participants: replies.shift(), hasMore: false }),
   );
@@ -69,11 +74,24 @@ test("Некорректная страница не попадает в кеш,
   };
   try {
     await assert.rejects(client.fetchQuery(query), { name: "ZodError" });
+    await assert.rejects(client.fetchQuery(query), { name: "ZodError" });
     assert.equal(client.getQueryData(query.queryKey), undefined);
     assert.deepEqual((await client.fetchQuery(query)).participants, [participant]);
   } finally {
     client.clear();
   }
+});
+
+test("Страницы одного списка согласованы по количеству и идентификаторам", () => {
+  const first = {
+    participants: Array.from({ length: 100 }, (_, id) => ({ id })),
+    hasMore: true,
+    total: 101,
+  };
+  const last = { participants: [{ id: 100 }], hasMore: false, total: 101 };
+  assert.ok(consistentPages([first, last]));
+  for (const change of [{ total: 102 }, { participants: [] }, { participants: [{ id: 99 }] }])
+    assert.equal(consistentPages([first, { ...last, ...change }]), false);
 });
 
 test("Список и CSV передают один буквальный запрос, смещение есть только у списка", async (t) => {

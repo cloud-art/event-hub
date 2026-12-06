@@ -1,5 +1,6 @@
 import {
   listOrganizerEvents,
+  getSessionNavigation,
   listParticipants,
   createExport,
   getExport,
@@ -28,6 +29,15 @@ export function organizerApi(origin: string, signal: AbortSignal) {
     return result;
   }
   return {
+    async identity() {
+      try {
+        const response = await getSessionNavigation(config());
+        const email = response.ok ? (await response.json()).identity?.email : null;
+        return typeof email === "string" && email.trim() ? email : null;
+      } catch {
+        return null;
+      }
+    },
     async events(lang: "ru" | "en" = "ru") {
       const response = await listOrganizerEvents({
         ...config(),

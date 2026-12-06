@@ -91,6 +91,16 @@ const path = require("node:path");
       const query = new URLSearchParams({ lang, returnTo: target });
       const link = (name) => page.locator("main").getByRole("link", { name, exact: true });
       const button = (name) => page.locator("main").getByRole("button", { name, exact: true });
+      async function switchTokenPage() {
+        await page.waitForFunction(() => !location.hash);
+        const language = page.getByRole("link", { name: en ? "Русский" : "English", exact: true });
+        const expected = new URL(page.url());
+        expected.searchParams.set("lang", en ? "ru" : "en");
+        assert.equal(await language.getAttribute("href"), expected.pathname + expected.search);
+        await language.click();
+        await page.waitForURL(expected.href);
+        assert.ok(!page.url().includes(token));
+      }
       await page.goto(`${web}/login?${query}`);
       await link(en ? "Recover access" : "Восстановить доступ").click();
       await page.getByLabel("Email").fill(bookerEmail);
@@ -105,21 +115,26 @@ const path = require("node:path");
       await page.goto(`${web}/recover?${query}&step=reset#token=${token}`);
       const password = page.getByLabel(en ? "New password" : "Новый пароль");
       await password.fill("not-a-real-password");
-      assert.equal(new URL(page.url()).hash, "");
+      await switchTokenPage();
+      assert.equal(
+        await page.getByLabel(en ? "Новый пароль" : "New password").inputValue(),
+        "not-a-real-password",
+      );
       recoveryStatus = en ? 410 : 204;
-      await button(en ? "Change password" : "Изменить пароль").click();
+      await button(en ? "Изменить пароль" : "Change password").click();
       await page.locator(en ? "main [role=alert]" : "main [role=status]").waitFor();
       assert.deepEqual(commands.at(-1), { token, password: "not-a-real-password" });
       assert.equal(
         new URL(
-          await link(en ? "Return to sign in" : "Вернуться ко входу").getAttribute("href"),
+          await link(en ? "Вернуться ко входу" : "Return to sign in").getAttribute("href"),
           web,
         ).searchParams.get("returnTo"),
         target,
       );
       confirmStatus = en ? 400 : 204;
       await page.goto(`${web}/confirm-email?${query}#${token}`);
-      await button(en ? "Verify email" : "Подтвердить email").click();
+      await switchTokenPage();
+      await button(en ? "Подтвердить email" : "Verify email").click();
       await page.locator(en ? "main [role=alert]" : "main [role=status]").waitFor();
       assert.equal(new URL(page.url()).hash, "");
       reason = "not_open_yet";
@@ -148,7 +163,19 @@ const path = require("node:path");
       await page.goto(account);
       const pay = link(en ? "Continue to payment" : "Перейти к оплате");
       await pay.waitFor();
-      assert.equal(await pay.getAttribute("href"), "https://gateway.invalid/existing");
+      assert.equal(
+        await pay.getAttribute("href"),
+        `/me/events/print-studio${en ? "?lang=en" : ""}`,
+      );
+      status = "checking";
+      await pay.click();
+      await page
+        .getByRole("heading", { name: en ? "Payment is being checked" : "Проверяем оплату" })
+        .waitFor();
+      assert.equal(await pay.count(), 0);
+      status = "awaiting_payment";
+      await page.goto(account);
+      await pay.waitFor();
       assert.equal(await button(en ? "Cancel registration" : "Отменить запись").count(), 1);
       await button(en ? "Cancel registration" : "Отменить запись").click();
       await page
@@ -169,11 +196,18 @@ const path = require("node:path");
       const n = commands.length;
       const withdraw = button(en ? "Withdraw reservation" : "Отказаться от брони");
       await withdraw.click();
-      await button(en ? "Keep reservation" : "Оставить бронь").click();
+      await dialog
+        .getByRole("button", { name: en ? "Keep reservation" : "Оставить бронь", exact: true })
+        .click();
       assert.equal(commands.length, n);
       await withdraw.click();
       withdrawal = 401;
-      await button(en ? "Confirm cancellation" : "Подтвердить отмену").click();
+      await dialog
+        .getByRole("button", {
+          name: en ? "Confirm cancellation" : "Подтвердить отмену",
+          exact: true,
+        })
+        .click();
       await page.waitForURL((u) => u.pathname === "/login");
       const back = new URL(page.url()).searchParams.get("returnTo");
       assert.equal(back, `/me/events/print-studio?lang=${lang}#withdraw=${id}`);
@@ -183,7 +217,12 @@ const path = require("node:path");
       withdrawal = 202;
       status = "checking";
       allowed = false;
-      await button(en ? "Confirm cancellation" : "Подтвердить отмену").click();
+      await dialog
+        .getByRole("button", {
+          name: en ? "Confirm cancellation" : "Подтвердить отмену",
+          exact: true,
+        })
+        .click();
       await page
         .getByRole("heading", { name: en ? "Payment is being checked" : "Проверяем оплату" })
         .waitFor();

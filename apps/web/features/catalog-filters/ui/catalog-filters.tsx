@@ -1,7 +1,10 @@
 import type { EventItem, PublicLang } from "@/app/events";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Collapsible } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
 import { CatalogDates } from "./catalog-dates";
 import { CatalogTheme } from "./catalog-theme";
 import { Search } from "lucide-react";
@@ -100,39 +103,40 @@ export function CatalogFilters({
         />
       </div>
       {langQuery && <input type="hidden" name="lang" value={lang} />}
-      <div className="grid min-w-0 gap-1 max-md:col-span-full max-[680px]:mt-0.5">
-        <label htmlFor="catalog-query">{en ? "Search" : "Поиск"}</label>
+      <Field key={fieldKey} className="max-md:col-span-full max-[680px]:mt-0.5">
+        <FieldLabel htmlFor="catalog-query">{en ? "Search" : "Поиск"}</FieldLabel>
         <Input
-          key={fieldKey}
           id="catalog-query"
+          render={<input id="catalog-query" />}
           className="px-2.5"
           type="search"
           name="q"
           placeholder={en ? "Title or description" : "Название или описание"}
           defaultValue={query.get("q") ?? ""}
         />
+      </Field>
+      <div className="grid min-w-0 gap-1 font-[550]">
+        <Select
+          key={fieldKey}
+          className="p-2 pe-9 text-base"
+          name="city"
+          defaultValue={city}
+          label={en ? "City" : "Город"}
+          onValueChange={() => {
+            if (formRef.current) checkDraft(formRef.current);
+          }}
+          items={[
+            { value: "", label: en ? "All cities" : "Все города" },
+            { value: "online", label: en ? "Online" : "Онлайн" },
+            ...filterOptions("city", city).map(({ value, label, russian }) => ({
+              value,
+              label,
+              lang: russian ? "ru" : undefined,
+            })),
+          ]}
+        />
       </div>
-      <label className="grid min-w-0 gap-1">
-        {en ? "City" : "Город"}
-        <NativeSelect key={fieldKey} className="p-2 text-base" name="city" defaultValue={city}>
-          <option value="">{en ? "All cities" : "Все города"}</option>
-          <option value="online">{en ? "Online" : "Онлайн"}</option>
-          {filterOptions("city", city).map(({ value, label, russian }) => (
-            <option key={value} value={value} lang={russian ? "ru" : undefined}>
-              {label}
-            </option>
-          ))}
-        </NativeSelect>
-      </label>
-      <details className="peer hidden max-md:block">
-        <summary
-          className="grid min-h-11 cursor-pointer place-items-center rounded-lg border border-input bg-card px-2 text-center font-semibold"
-          aria-controls="catalog-extra-filters"
-        >
-          {en ? "Filters" : "Фильтры"}
-        </summary>
-      </details>
-      <div id="catalog-extra-filters" className="contents max-md:hidden max-md:peer-open:contents">
+      <Collapsible id="catalog-extra-filters" label={en ? "Filters" : "Фильтры"}>
         <CatalogTheme
           key={`${lang}:${fieldKey}`}
           en={en}
@@ -143,17 +147,10 @@ export function CatalogFilters({
           ]}
         />
         <label className="flex min-h-11 min-w-0 flex-wrap items-center gap-2">
-          <input
-            key={fieldKey}
-            className="size-[18px] accent-primary"
-            type="checkbox"
-            name="seats"
-            value="1"
-            defaultChecked={query.has("seats")}
-          />
+          <Checkbox key={fieldKey} name="seats" value="1" defaultChecked={query.has("seats")} />
           {en ? "Seats available in the hall" : "Есть места в зале"}
         </label>
-      </div>
+      </Collapsible>
       <Button className="min-h-11 max-lg:col-span-full" type="submit">
         <Search aria-hidden="true" size={18} />
         {en ? "Search" : "Найти"}

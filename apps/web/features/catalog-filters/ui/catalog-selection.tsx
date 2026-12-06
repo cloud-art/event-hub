@@ -9,6 +9,7 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import type { EventItem, PublicLang } from "@/app/events";
+import { isPublicCatalog } from "../../../lib/public-event";
 import { EventPosters, EventSchedule, PosterMessage } from "../../event-poster";
 import { catalogFilters, catalogQuery } from "../query";
 import { CatalogFilters } from "./catalog-filters";
@@ -43,12 +44,13 @@ function Selection({ lang, langQuery, initialQuery, initialEvents, options }: Pr
     if (location.hash === "#catalog-results" || location.hash === "#catalog-query")
       history.replaceState(history.state, "", location.pathname + location.search);
   }
-  const { data, isFetching, isError } = useQuery({
+  const { data, isFetching, isError, refetch } = useQuery({
     queryKey: ["catalog", lang, selection],
     queryFn: async ({ signal }) => {
       const response = await fetch(`/api/catalog${suffix}`, { signal, cache: "no-store" });
       if (!response.ok) throw new Error("Не удалось загрузить мероприятия");
-      const events: EventItem[] = await response.json();
+      const events: unknown = await response.json();
+      if (!isPublicCatalog(events)) throw new Error("Некорректный ответ каталога");
       return { events, citySelected: !!filters.city, filtered: !!selection, suffix };
     },
     initialData:
@@ -73,14 +75,17 @@ function Selection({ lang, langQuery, initialQuery, initialEvents, options }: Pr
             const value = form.get(key);
             return typeof value === "string" ? value.trim() : "";
           };
-          void updateFilters({
+          const next = {
             q: str("q"),
             city: str("city"),
             theme: str("theme"),
             from: str("from"),
             to: str("to"),
-            seats: str("seats") === "1" ? "1" : null,
-          });
+            seats: str("seats") === "1" ? ("1" as const) : null,
+          };
+          if ((isError || data?.events === null) && catalogQuery(next) === selection)
+            void refetch();
+          else void updateFilters(next);
           document.getElementById("catalog-results")?.focus({ preventScroll: true });
         }}
         reset={() => {

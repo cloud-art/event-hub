@@ -37,20 +37,46 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
       for (const tab of [server, page]) {
         const response = await tab.goto(`${root}/events/dev-open-meeting`);
         assert.match(response.headers()["cache-control"], /no-store/);
-        assert.ok((await tab.locator("header summary").textContent()) === email);
+        const trigger = tab.locator(
+          tab === server
+            ? "header button.site-profile-trigger[popovertarget]"
+            : "header button.site-profile-trigger:not([popovertarget])",
+        );
+        await trigger.waitFor();
+        assert.equal(await trigger.textContent(), email);
         const button = tab.getByRole("button", { name: "Записаться", exact: true });
         positions.push(
-          await Promise.all([tab.locator("main h1 + p").boundingBox(), button.boundingBox()]),
+          await Promise.all([
+            tab.locator(".site-header").boundingBox(),
+            trigger.boundingBox(),
+            tab.locator("main h1 + p").boundingBox(),
+            button.boundingBox(),
+          ]),
         );
       }
       assert.deepEqual(positions[1], positions[0], `${width}px`);
+      const profile = server.locator("header button[popovertarget]");
+      await profile.press("Enter");
+      await server.getByRole("button", { name: "Выйти", exact: true }).waitFor();
+      await server.locator("main h1").click();
+      await server.getByRole("button", { name: "Выйти", exact: true }).waitFor({ state: "hidden" });
     }
+    const profile = page.locator("button.site-profile-trigger");
+    await profile.press("Enter");
+    await page.getByRole("dialog").getByRole("button", { name: "Выйти" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() =>
+      document.activeElement?.matches("button.site-profile-trigger"),
+    );
+    await profile.click();
+    await page.locator("main h1").click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
     await page.getByRole("button", { name: "Записаться", exact: true }).click();
     await page.getByRole("dialog").waitFor();
     assert.deepEqual(firstReads, []);
     const headerBoxes = () =>
       page
-        .locator(".site-brand, .site-header nav a, .site-session, .site-session summary")
+        .locator(".site-brand, .site-header nav a, .site-session, button.site-profile-trigger")
         .evaluateAll((elements) =>
           elements.map((el) => {
             const { x, y, width, height } = el.getBoundingClientRect();
@@ -60,7 +86,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     for (const width of [320, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`${root}/events/dev-open-meeting`);
-      await page.locator(".site-session summary").waitFor();
+      await page.locator("button.site-profile-trigger").waitFor();
       const expected = await headerBoxes();
       assert.equal(expected.length, 6);
       for (const path of ["/", "/me/events", "/organizer/events"]) {

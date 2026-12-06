@@ -7,7 +7,6 @@ test("Локальная ссылка сохраняет язык, query и ра
   for (const path of [
     `/me/events/lesson?lang=en&from=mail#cancel=${id}`,
     `/me/events/lesson?lang=ru#withdraw=${id}`,
-    "/en/events/lesson?from=mail#program",
   ])
     assert.equal(cardReturnPath(path), path);
   for (const path of [
@@ -19,6 +18,17 @@ test("Локальная ссылка сохраняет язык, query и ра
     `/me/events/lesson#cancel=${id}&withdraw=${id}`,
   ])
     assert.equal(cardReturnPath(path), "/");
+});
+
+test("Старый путь карточки заменяет язык и сохраняет контекст возврата", () => {
+  for (const lang of ["en", "ru"]) {
+    assert.equal(
+      cardReturnPath(`/${lang}/events/lesson/?from=mail&lang=x&lang=y&from=list#program`),
+      `/events/lesson?from=mail&lang=${lang}&from=list#program`,
+    );
+    for (const suffix of ["/more", "#token=secret", "#withdraw=bad", "/../admin"])
+      assert.equal(cardReturnPath(`/${lang}/events/lesson${suffix}`), "/");
+  }
 });
 
 test("Управляющие символы, пробел и обратная косая черта запрещены и внутри query", () => {

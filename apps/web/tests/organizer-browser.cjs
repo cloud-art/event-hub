@@ -6,7 +6,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
 const web = process.env.WEB_URL;
 const api = `${process.env.ACCOUNT_API_ORIGIN || "https://organizer.invalid"}/api/v1/organizer/events`;
 const events = [
-  { id: "studio", title: "Мастерская " + "печатной графики ".repeat(10).trim() },
+  {
+    id: "studio",
+    title: "Мастерская " + "печатной графики ".repeat(10).trim(),
+  },
   { id: "hall", title: "Выставка" },
 ];
 const participantId = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -23,7 +26,9 @@ const headers = {
   "access-control-allow-credentials": "true",
   "access-control-allow-methods": "GET, POST, DELETE",
 };
-const list = (participants, hasMore = false) => ({ json: { participants, hasMore } });
+const list = (participants, hasMore = false) => ({
+  json: { participants, hasMore },
+});
 const job = (state) => ({ json: { id: "test-job", state } });
 
 function gate() {
@@ -60,8 +65,18 @@ async function tabTo(page, control) {
     executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
   });
   try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
     page.setDefaultTimeout(8000);
+    if (process.env.ORGANIZER_FILE) {
+      const { email, password } = JSON.parse(await fs.readFile(process.env.ORGANIZER_FILE, "utf8"));
+      await page.goto(`${web}/login`);
+      await page.locator("[name=email]").fill(email);
+      await page.locator("[name=password]").fill(password);
+      await page.locator("form button[type=submit]").click();
+      await page.waitForURL((url) => url.pathname !== "/login");
+    }
     if (process.env.SHOTS) await fs.mkdir(process.env.SHOTS, { recursive: true });
     const main = page.getByRole("main");
     const text = (value) => main.getByText(value, { exact: true });
@@ -79,6 +94,7 @@ async function tabTo(page, control) {
         assert.equal(await locator.count(), 0);
     };
     let respond;
+    let identity = { email: "a@example.invalid" };
     const unexpected = [];
     const organizerPath = new URL(api).pathname;
     await page.route(
@@ -88,7 +104,7 @@ async function tabTo(page, control) {
         const { pathname, search } = new URL(request.url());
         const method = request.method();
         if (method === "GET" && pathname === "/api/v1/me/navigation" && !search) {
-          return route.fulfill({ headers, json: { organizer: true } });
+          return route.fulfill({ headers, json: { organizer: true, identity } });
         }
         const organizer = pathname === organizerPath || pathname.startsWith(`${organizerPath}/`);
         if (
@@ -126,6 +142,124 @@ async function tabTo(page, control) {
     await download.click();
     await text("Доступ закрыт.").waitFor();
     await clean();
+
+    for (const stage of ["создание", "статус", "скачивание"]) {
+      let posts = 0,
+        polls = 0;
+      respond = (key) => {
+        if (key === "POST /studio/exports") {
+          posts++;
+          return stage === "создание"
+            ? { status: 503 }
+            : job(stage === "статус" ? "queued" : "ready");
+        }
+        if (stage === "статус" && key === "GET /studio/exports/test-job" && ++polls === 2)
+          return job("ready");
+        if (key.startsWith("GET /studio/exports/")) return { status: 503 };
+        return success(key);
+      };
+      await open();
+      await text(row.email).waitFor();
+      await prepare.click();
+      if (stage === "скачивание") await download.click();
+      await text(
+        stage === "скачивание"
+          ? "Не удалось скачать файл."
+          : stage === "статус"
+            ? "Не удалось проверить статус файла."
+            : "Не удалось подготовить файл.",
+      ).waitFor();
+      assert.ok(await text(row.email).isVisible());
+      if (stage === "статус") {
+        await button("Повторить проверку").click();
+        await download.waitFor();
+        assert.deepEqual([posts, polls], [1, 2]);
+      } else assert.ok(await (stage === "скачивание" ? download : prepare).isEnabled());
+    }
+
+    const visibility = (hidden) =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, "hidden", {
+          configurable: true,
+          value,
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, hidden);
+    let access;
+    let allowed = events;
+    const filtered = "GET /hall/participants?offset=0&includeCancelled=1&q=studio";
+    let filteredLoads = 0;
+    respond = async (key) => {
+      if (key === "GET ") {
+        if (access) await access.wait;
+        return { json: { events: allowed } };
+      }
+      if (key === filtered) {
+        filteredLoads++;
+        return list([{ ...row, name: `Участник ${filteredLoads}` }]);
+      }
+      if (key === "GET /studio/participants?offset=0&includeCancelled=1&q=studio") return list([]);
+      if (key.startsWith("GET /hall/participants?")) return list([row]);
+      if (key === "POST /hall/exports?includeCancelled=1&q=studio") return job("ready");
+      return success(key);
+    };
+    await open();
+    await text(row.email).waitFor();
+    await select.click();
+    await page.getByRole("option", { name: events[1].title }).click();
+    await search.fill("studio");
+    await filter.check();
+    await text("Участник 1").waitFor();
+    await prepare.click();
+    await text("Файл готов.").waitFor();
+    access = gate();
+    await visibility(true);
+    await text(row.email).waitFor({ state: "detached" });
+    assert.equal(await download.count(), 0);
+    await Promise.all([
+      page.waitForRequest((request) => request.url() === api && request.method() === "GET"),
+      visibility(false),
+    ]);
+    assert.equal(await search.inputValue(), "");
+    assert.equal(filteredLoads, 1);
+    access.release();
+    await text("Участник 2").waitFor();
+    assert.equal(await select.innerText(), events[1].title);
+    assert.equal(await search.inputValue(), "studio");
+    assert.ok(await filter.isChecked());
+    assert.equal(await download.count(), 0);
+    allowed = [events[0]];
+    await visibility(true);
+    await text(row.email).waitFor({ state: "detached" });
+    await visibility(false);
+    await text("Участников нет.").waitFor();
+    assert.equal(await select.innerText(), events[0].title);
+
+    allowed = events;
+    await visibility(true);
+    await visibility(false);
+    const restoredLoad = filteredLoads + 1;
+    await select.click();
+    await page.getByRole("option", { name: events[1].title }).click();
+    await text(`Участник ${restoredLoad}`).waitFor();
+    for (const next of [{ email: "b@example.invalid" }, undefined, undefined]) {
+      const before = filteredLoads;
+      await visibility(true);
+      await text(row.email).waitFor({ state: "detached" });
+      identity = next;
+      await visibility(false);
+      await text(row.email).waitFor();
+      assert.equal(await search.inputValue(), "");
+      assert.equal(await filter.isChecked(), false);
+      assert.equal(await select.innerText(), events[0].title);
+      assert.equal(filteredLoads, before);
+      await select.click();
+      await page.getByRole("option", { name: events[1].title }).click();
+      await search.fill("studio");
+      await filter.check();
+      await text(`Участник ${before + 1}`).waitFor();
+    }
+    identity = { email: "a@example.invalid" };
 
     const loading = gate();
     respond = async (key) => {
@@ -193,7 +327,7 @@ async function tabTo(page, control) {
       };
       await open();
       await text(row.email).waitFor();
-      assert.equal(await select.inputValue(), "studio");
+      assert.equal(await select.innerText(), events[0].title);
       assert.equal(await filter.isChecked(), false);
       await more.click();
       await main.getByRole("status", { name: "Загружаем участников" }).locator("svg").waitFor();
@@ -209,9 +343,18 @@ async function tabTo(page, control) {
       assert.equal(await more.count(), 0);
       await prepare.click();
       await text("Файл готов.").waitFor();
-      if (change === "мероприятие") await select.press("ArrowDown");
-      else await filter.press("Space");
-      await table.getByRole("cell", { name: "Участников нет." }).waitFor();
+      if (change === "мероприятие") {
+        await select.press("Enter");
+        await page.getByRole("option", { name: events[1].title, exact: true }).click();
+      } else await filter.press("Space");
+      await table
+        .getByText("Участников нет.", { exact: true })
+        .waitFor()
+        .catch((error) => {
+          throw new Error(`${change}: ${JSON.stringify(unexpected)}`, {
+            cause: error,
+          });
+        });
       for (const old of [more, download, text("Файл готов."), table.locator("svg")])
         assert.equal(await old.count(), 0);
       assert.ok(await prepare.isEnabled());
@@ -221,7 +364,7 @@ async function tabTo(page, control) {
       ...row,
       id: participantId(i + 1),
       name: `Участник ${i + 1}`,
-      email: `member${i + 1}@example.invalid`,
+      email: i === 135 ? "End%_136@Example.invalid" : `member${i + 1}@example.invalid`,
       date: null,
     }));
     const target = roster[135];
@@ -277,7 +420,7 @@ async function tabTo(page, control) {
     const previousResponse = await previousPage.response();
     if (previousResponse) await previousResponse.finished();
     assert.ok(await text("Участников нет.").isVisible());
-    assert.equal(await table.count(), 0);
+    assert.ok(await table.getByText("Участников нет.", { exact: true }).isVisible());
     await search.fill("Участник");
     await text(roster[99].email).waitFor();
     assert.equal(await text(target.email).count(), 0);
@@ -299,25 +442,140 @@ async function tabTo(page, control) {
 
     let removed = false;
     respond = (key) => {
-      if (key === "GET ") return { json: { events: [{ ...events[0], canCancel: true }] } };
+      if (key === "GET ")
+        return {
+          json: {
+            events: [
+              {
+                ...events[0],
+                canCancel: true,
+                summary: {
+                  startsAt: "2026-12-01T10:00:00Z",
+                  timezone: "UTC",
+                  city: "",
+                  venue: "",
+                  occupied: removed ? 0 : 1,
+                },
+              },
+            ],
+          },
+        };
+      if (key.startsWith("POST /studio/exports")) return job("ready");
       if (key === `DELETE /studio/registrations/${target.id}`) {
         removed = true;
         return { status: 204 };
       }
       if (key.startsWith("GET /studio/participants?")) return list(removed ? [] : [target]);
     };
-    await page.goto(`${web}/organizer/events?lang=en`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${web}/organizer/events?lang=en`, {
+      waitUntil: "domcontentloaded",
+    });
     await main.getByRole("searchbox", { name: "Find participants" }).fill(target.email);
     await text(target.email).waitFor();
+    await text("Occupied seats: 1").waitFor();
+    await button("Prepare CSV").click();
+    await button("Download CSV").waitFor();
     await button("Cancel").click();
-    const confirmation = page.getByRole("alertdialog", { name: "Cancel this registration?" });
+    const confirmation = page.getByRole("alertdialog", {
+      name: "Cancel this registration?",
+    });
     await confirmation.getByRole("button", { name: "Keep registration" }).click();
     assert.equal(removed, false);
     await button("Cancel").click();
     await confirmation.getByRole("button", { name: "Confirm cancellation" }).click();
     await text("Registration canceled.").waitFor();
     await text("No participants.").waitFor();
+    await text("Occupied seats: 0").waitFor();
+    assert.equal(await button("Download CSV").count(), 0);
     assert.equal(removed, true);
+
+    for (const stage of ["создание", "статус"]) {
+      const stale = gate(),
+        started = gate();
+      respond = async (key) => {
+        if (key === "GET ") return { json: { events: [{ ...events[0], canCancel: true }] } };
+        if (key.startsWith("DELETE ")) return { status: 204 };
+        if (key === "POST /studio/exports" && stage === "статус") return job("queued");
+        if (key === "POST /studio/exports" || key === "GET /studio/exports/test-job") {
+          started.release();
+          await stale.wait;
+          return job("ready");
+        }
+        return success(key);
+      };
+      await open();
+      await text(row.email).waitFor();
+      await prepare.click();
+      await started.wait;
+      await button("Отменить").click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Подтвердить отмену" })
+        .click();
+      await text("Запись отменена.").waitFor();
+      stale.release();
+      assert.ok(await prepare.isEnabled());
+      assert.equal(await download.count(), 0);
+    }
+
+    for (const drift of ["total", "перекрытие", "неполная страница"]) {
+      const reads = [];
+      respond = (key) => {
+        if (key === "GET /studio/participants?offset=0") {
+          reads.push(0);
+          return {
+            json:
+              reads.length === 1
+                ? { participants: roster.slice(0, 100), total: 136, hasMore: true }
+                : { participants: [row], total: 1, hasMore: false },
+          };
+        }
+        if (key === "GET /studio/participants?offset=100") {
+          reads.push(100);
+          return {
+            json: {
+              participants:
+                drift === "перекрытие"
+                  ? roster.slice(99, 135)
+                  : roster.slice(drift === "total" ? 100 : 101),
+              total: drift === "total" ? 137 : 136,
+              hasMore: false,
+            },
+          };
+        }
+        return success(key);
+      };
+      await open();
+      await text(roster[99].email).waitFor();
+      await more.click();
+      await text(row.email).waitFor();
+      assert.deepEqual(reads, [0, 100, 0]);
+      assert.equal(await more.count(), 0);
+    }
+
+    let cancelledOnServer = false;
+    respond = (key) => {
+      if (key === "GET ") return { json: { events: [{ ...events[0], canCancel: true }] } };
+      if (key === "GET /studio/participants?offset=0") return list([row]);
+      if (key === "GET /studio/participants?offset=0&includeCancelled=1")
+        return list([{ ...row, status: cancelledOnServer ? "Отменена" : row.status }]);
+    };
+    await open();
+    await text(row.email).waitFor();
+    await filter.check();
+    await button("Отменить").click();
+    const dialog = page.getByRole("alertdialog", {
+      name: "Отменить эту запись?",
+    });
+    await dialog.waitFor();
+    cancelledOnServer = true;
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("offline"));
+      window.dispatchEvent(new Event("online"));
+    });
+    await text("Запись отменена").waitFor();
+    await dialog.waitFor({ state: "hidden" });
+    assert.ok(await button("Отменить").isDisabled());
 
     const start = gate();
     const csv = "name,email\nАнна,studio@example.invalid\n";
@@ -356,7 +614,7 @@ async function tabTo(page, control) {
       await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
       await open();
       await text(longEmail).waitFor();
-      assert.equal(await select.locator("option:checked").textContent(), events[0].title);
+      assert.equal(await select.innerText(), events[0].title);
       assert.deepEqual(await table.getByRole("columnheader").allTextContents(), [
         "Имя",
         "Email",
@@ -404,6 +662,105 @@ async function tabTo(page, control) {
           path: path.join(process.env.SHOTS, `organizer-${width}.png`),
         });
     }
+    // Время ответа входит в минуту; успешная проверка не заменяет узел строки.
+    respond = success;
+    await open();
+    await text(row.email).waitFor();
+    await visibility(true);
+    await text(row.email).waitFor({ state: "detached" });
+    await page.clock.install({ time: new Date("2026-12-01T10:00:00Z") });
+    await page.clock.pauseAt(new Date("2026-12-01T10:00:01Z"));
+    // Нативный сетевой таймаут и таймеры страницы должны идти по одним тестовым часам.
+    await page.evaluate(() => {
+      AbortSignal.timeout = (delay) => {
+        const controller = new AbortController();
+        setTimeout(() => controller.abort(new DOMException("Timeout", "TimeoutError")), delay);
+        return controller.signal;
+      };
+    });
+    let startTime = await page.evaluate(() => Date.now());
+    const advanceTo = async (elapsed) => {
+      const now = await page.evaluate(() => Date.now());
+      await page.clock.fastForward(startTime + elapsed - now);
+    };
+    // Уведомления React Query и кадры отрисовки тоже используют часы страницы.
+    const renderUntilVisible = async (locator, { frozen = false } = {}) => {
+      for (let frame = 0; frame < 120; frame++) {
+        if (await locator.isVisible()) return;
+        if (frozen) await new Promise((resolve) => setTimeout(resolve, 16));
+        else await page.clock.runFor(16);
+      }
+      assert.fail(`Не появился ${locator}. Содержимое кабинета: ${await main.innerText()}`);
+    };
+    let checks = 0;
+    const pending = Array.from({ length: 5 }, gate);
+    const received = pending.map(() => gate());
+    const waitForCheck = async (index) => {
+      let timeout;
+      try {
+        await Promise.race([
+          received[index].wait,
+          new Promise((_, reject) => {
+            timeout = setTimeout(
+              () =>
+                reject(new Error(`Не получена проверка прав №${index + 1}; запросов: ${checks}`)),
+              8000,
+            );
+          }),
+        ]);
+      } finally {
+        clearTimeout(timeout);
+      }
+    };
+    respond = async (key) => {
+      if (key === "GET ") {
+        const index = checks++;
+        received[index].release();
+        await pending[index].wait;
+        if (index === 1) return { json: { events: [{ ...events[0], title: "Обновлено" }] } };
+      }
+      return success(key);
+    };
+    await visibility(false);
+    await waitForCheck(0);
+    await advanceTo(7000);
+    pending[0].release();
+    await renderUntilVisible(text(row.email));
+    const original = await text(row.email).elementHandle();
+    await advanceTo(48000);
+    await waitForCheck(1);
+    assert.ok(await original.evaluate((el) => el.isConnected));
+    await advanceTo(53000);
+    pending[1].release();
+    await renderUntilVisible(text("Обновлено"));
+    assert.ok(await original.evaluate((el) => el.isConnected));
+    await advanceTo(96000);
+    await waitForCheck(2);
+    await advanceTo(105999);
+    assert.ok(await original.evaluate((el) => el.isConnected));
+    await advanceTo(106000);
+    await renderUntilVisible(text("Не удалось получить данные."), { frozen: true });
+    await clean();
+    pending[2].release();
+
+    // После задержки выполнения таймера у запроса остаётся меньше 10 секунд до отзыва доступа.
+    startTime = await page.evaluate(() => Date.now());
+    await visibility(true);
+    await visibility(false);
+    await waitForCheck(3);
+    await advanceTo(4000);
+    pending[3].release();
+    await renderUntilVisible(text(row.email));
+    const restored = await text(row.email).elementHandle();
+    // fastForward запускает просроченную проверку в момент пробуждения, на 55-й секунде.
+    await advanceTo(55000);
+    await waitForCheck(4);
+    await advanceTo(59999);
+    assert.ok(await restored.evaluate((el) => el.isConnected));
+    await advanceTo(60000);
+    await renderUntilVisible(text("Не удалось получить данные."), { frozen: true });
+    await clean();
+    pending[4].release();
     assert.deepEqual(unexpected, [], "Неожиданные запросы API");
     console.log("Кабинет: выбор, доступ, пагинация, экспорт и три ширины экрана проверены.");
   } finally {

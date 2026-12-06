@@ -4,6 +4,11 @@ root=$(git rev-parse --show-toplevel)
 refs=openspec/changes/align-theme-b-with-client-requirements/review/baseline
 out=$(mktemp -d "${TMPDIR:-/tmp}/eventhub-theme-b-XXXXXX")
 echo "Каталог результатов: $out"
+script=tests/theme-b-baselines.cjs
+if [ "${1:-}" = --organizer ]; then
+  script=tests/organizer-browser.cjs
+  shift
+fi
 if [ -n "${CHROMIUM:-}" ] && [ -n "${PLAYWRIGHT_CORE:-}" ]; then
   cd "$root/apps/web"
   export SHOTS="$out" CONTENT_SOURCE=bitrix APP_ENV=local ACCOUNT_LOCALHOST_LOGIN=1
@@ -21,10 +26,7 @@ if [ -n "${CHROMIUM:-}" ] && [ -n "${PLAYWRIGHT_CORE:-}" ]; then
     sleep .1
   done
   grep -q 'Ready in' "$out/next.log" || exit 1
-  case "${1:-}" in
-    --organizer) timeout 135 node tests/organizer-browser.cjs ;;
-    *) timeout 135 node tests/theme-b-baselines.cjs "$@" ;;
-  esac
+  timeout 135 node "$script" "$@"
   exit $?
 fi
 timeout 150 docker run --rm --init --network none --user "$(id -u):$(id -g)" \
@@ -38,6 +40,13 @@ timeout 150 docker run --rm --init --network none --user "$(id -u):$(id -g)" \
   -e WEB_URL=http://127.0.0.1:3080 -e API_BASE_URL=http://127.0.0.1:3081 \
   -e ACCOUNT_API_ORIGIN=http://127.0.0.1:3081 -w /repo/apps/web \
   --entrypoint sh eventhub-login-bx-catalog-browser -c '
-    node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3080 &
-    exec timeout 135 node tests/theme-b-baselines.cjs "$@"
-  ' sh "$@"
+    node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3080 >/shots/next.log 2>&1 &
+    server=$!
+    for _ in $(seq 1 50); do
+      kill -0 "$server" || exit 1
+      grep -q "Ready in" /shots/next.log && break
+      sleep .1
+    done
+    grep -q "Ready in" /shots/next.log || exit 1
+    exec timeout 135 node "$@"
+  ' sh "$script" "$@"

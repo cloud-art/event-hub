@@ -1,10 +1,14 @@
 import Head from "next/head";
+import { Alert } from "@/components/ui/alert";
+import { Empty } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { z } from "zod";
 import { organizerApi, OrganizerRequestError, type OrganizerEvent } from "../api/organizer-events";
 import { Participants } from "./participants";
@@ -70,7 +74,11 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
   const q = search.trim();
   const [state, setState] = useState<"loading" | "ready" | "login" | "denied" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
+  const [generation, setGeneration] = useState(0);
+  const refresh = useRef<() => void>(() => {});
+  const stop = useRef<() => void>(() => {});
   const onError = useCallback((error: unknown) => {
+    stop.current();
     setEvents([]);
     setId("");
     setCancelled(false);
@@ -81,33 +89,59 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
 
   useEffect(() => {
     let active: AbortController | undefined;
-    function clear() {
+    let timer: ReturnType<typeof setTimeout>;
+    let expiry: ReturnType<typeof setTimeout>;
+    let identity: string | null = null;
+    function stopRequests() {
       active?.abort();
+      clearTimeout(timer);
+      clearTimeout(expiry);
+    }
+    stop.current = stopRequests;
+    function clear() {
+      stopRequests();
       setEvents([]);
-      setId("");
-      setCancelled(false);
-      setSearch("");
       setState("loading");
     }
     async function load() {
-      clear();
-      if (document.hidden) return;
+      active?.abort();
+      clearTimeout(timer);
+      if (document.hidden) return clear();
       if (!origin) {
         onError(null);
         return;
       }
       const controller = new AbortController();
       active = controller;
+      const started = Date.now();
       try {
-        const result = await organizerApi(origin, controller.signal).events(lang);
+        const api = organizerApi(origin, controller.signal);
+        const [result, nextIdentity] = await Promise.all([api.events(lang), api.identity()]);
         if (controller.signal.aborted) return;
+        const remaining = started + 60000 - Date.now();
+        if (remaining <= 0) return onError(null);
+        const restore = nextIdentity !== null && nextIdentity === identity;
+        identity = nextIdentity;
+        if (!restore) {
+          setSearch("");
+          setCancelled(false);
+          setGeneration((n) => n + 1);
+        }
         setEvents(result.events);
-        setId(result.events[0]?.id ?? "");
+        setId((previous) =>
+          restore && result.events.some((event) => event.id === previous)
+            ? previous
+            : (result.events[0]?.id ?? ""),
+        );
         setState("ready");
+        clearTimeout(expiry);
+        expiry = setTimeout(() => onError(null), remaining);
+        timer = setTimeout(() => void load(), Math.max(0, remaining - 12000));
       } catch (error) {
         if (!controller.signal.aborted) onError(error);
       }
     }
+    refresh.current = load;
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) void load();
     };
@@ -116,7 +150,7 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
     window.addEventListener("pageshow", restore);
     document.addEventListener("visibilitychange", load);
     return () => {
-      active?.abort();
+      stopRequests();
       window.removeEventListener("pagehide", clear);
       window.removeEventListener("pageshow", restore);
       document.removeEventListener("visibilitychange", load);
@@ -138,7 +172,10 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
           className="inline-flex min-h-11 items-center font-semibold underline hover:text-primary-hover"
           href={{
             pathname: "/login",
-            query: { returnTo: `/organizer/events${en ? "?lang=en" : ""}`, lang },
+            query: {
+              returnTo: `/organizer/events${en ? "?lang=en" : ""}`,
+              lang,
+            },
           }}
         >
           {en ? "Sign in" : "Войти"}
@@ -146,7 +183,7 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
       )}
       {(state === "denied" || state === "error") && (
         <>
-          <p className="text-destructive" role="alert">
+          <Alert as="p" variant="destructive">
             {state === "denied"
               ? en
                 ? "Access denied."
@@ -154,7 +191,7 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
               : en
                 ? "Could not load data."
                 : "Не удалось получить данные."}
-          </p>
+          </Alert>
           <Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>
             {en ? "Retry" : "Повторить"}
           </Button>
@@ -162,37 +199,34 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
       )}
       {(state === "loading" || state === "ready") &&
         (state === "ready" && events.length === 0 ? (
-          <p className="text-muted-foreground">
-            {en ? "No events available." : "Нет доступных мероприятий."}
-          </p>
+          <Empty>{en ? "No events available." : "Нет доступных мероприятий."}</Empty>
         ) : (
           <>
             {selected?.overCapacity && (
-              <p
-                className="border-s-4 border-destructive bg-muted p-3 text-destructive"
-                role="alert"
+              <Alert
+                as="p"
+                variant="destructive"
+                className="border-s-4 border-destructive bg-muted p-3"
               >
                 {en
                   ? "This event is over capacity. Existing registrations remain unchanged."
                   : "Мероприятие переполнено. Существующие записи не изменены."}
-              </p>
+              </Alert>
             )}
-            <label className="grid w-full max-w-[35rem] gap-1 text-sm leading-[1.45] font-semibold text-muted-foreground">
-              {en ? "Event" : "Мероприятие"}
-              <NativeSelect
+            <div className="grid w-full max-w-[35rem] gap-1 text-sm leading-[1.45] font-semibold text-muted-foreground">
+              <Select
+                label={en ? "Event" : "Мероприятие"}
                 className="truncate text-base font-normal text-foreground"
-                value={id}
-                disabled={!id}
-                onChange={(e) => setId(e.target.value)}
-              >
-                {events.map((event) => (
-                  <option key={event.id} value={event.id}>
-                    {event.title}
-                    {event.fallbackFields?.includes("title") ? " (RU)" : ""}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
+                value={selected?.id ?? ""}
+                disabled={!selected}
+                onValueChange={setId}
+                items={events.map((event) => ({
+                  value: event.id,
+                  label: event.title + (event.fallbackFields?.includes("title") ? " (RU)" : ""),
+                  lang: event.fallbackFields?.includes("title") ? "ru" : undefined,
+                }))}
+              />
+            </div>
             {state === "loading" ? (
               <div className="mb-4 grid min-h-[5.5rem] place-items-center border-b border-border">
                 <Spinner label={en ? "Loading events" : "Загружаем мероприятия"} />
@@ -201,38 +235,39 @@ export function OrganizerEvents({ origin, lang }: { origin: string | null; lang:
               <OrganizerSummary selected={selected} lang={lang} />
             )}
             <div className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-2">
-              <label className="grid w-full max-w-[22.5rem] gap-1 text-sm leading-[1.45] font-semibold text-muted-foreground">
-                {en ? "Find participants" : "Поиск участников"}
+              <Field
+                disabled={!selected}
+                className="w-full max-w-[22.5rem] text-sm leading-[1.45] font-semibold text-muted-foreground"
+              >
+                <FieldLabel>{en ? "Find participants" : "Поиск участников"}</FieldLabel>
                 <Input
                   className="text-base font-normal text-foreground"
                   type="search"
-                  disabled={!id}
                   autoComplete="off"
                   aria-description={en ? "Search by name or email" : "Поиск по имени или почте"}
                   placeholder={en ? "Name or email" : "Имя или email"}
-                  value={search}
+                  value={selected ? search : ""}
                   onChange={(event) => setSearch(event.target.value)}
                 />
-              </label>
+              </Field>
               <label className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 text-sm font-semibold text-muted-foreground">
-                <input
-                  className="size-[18px] shrink-0 accent-primary"
-                  type="checkbox"
-                  disabled={!id}
-                  checked={cancelled}
-                  onChange={(e) => setCancelled(e.target.checked)}
+                <Checkbox
+                  disabled={!selected}
+                  checked={!!selected && cancelled}
+                  onCheckedChange={setCancelled}
                 />
                 {en ? "Include canceled" : "Включить отменённые"}
               </label>
               {origin && (
                 <Participants
-                  key={JSON.stringify([origin, id, cancelled, q])}
+                  key={JSON.stringify([origin, generation, selected?.id, cancelled, q])}
                   origin={origin}
-                  id={id}
+                  id={selected?.id ?? ""}
                   cancelled={cancelled}
                   q={q}
                   canCancel={selected?.canCancel ?? false}
                   onError={onError}
+                  onCancelled={() => refresh.current()}
                   lang={lang}
                 />
               )}

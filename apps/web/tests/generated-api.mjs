@@ -23,6 +23,8 @@ test("Каталог передаёт фильтры и язык, различа
       return Response.json([]);
     }
     if (target.pathname.endsWith("/availability")) return Response.json({ remaining: -1 });
+    if (target.pathname.endsWith("/broken"))
+      return new Response("{", { headers: { "Content-Type": "application/json" } });
     return Response.json({}, { status: target.pathname.endsWith("/old") ? 410 : 404 });
   });
   const previous = process.env.API_BASE_URL;
@@ -31,6 +33,7 @@ test("Каталог передаёт фильтры и язык, различа
     assert.deepEqual(await catalog({ q: "Зал & город", theme: "Печать", sort: "start" }, "en"), []);
     assert.equal(await detail("old"), "gone");
     assert.equal(await detail("unknown"), "missing");
+    assert.equal(await detail("broken"), null);
     assert.deepEqual(await availability("old"), { status: 200, remaining: null });
   } finally {
     if (previous === undefined) delete process.env.API_BASE_URL;
@@ -41,6 +44,8 @@ test("Каталог передаёт фильтры и язык, различа
 test("Оформление сохраняет тело, ключ, статус и заголовки при ручном повторе", async (t) => {
   const calls = [];
   t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(init.headers.get("Idempotency-Key"), "same");
+    assert.equal(init.headers.get("X-Request-ID"), "order");
     calls.push([url, init.method, init.body, init.headers.get("Idempotency-Key")]);
     if (calls.length === 1) throw Error("Нет ответа");
     return Response.json(
@@ -53,7 +58,10 @@ test("Оформление сохраняет тело, ключ, статус �
       "event",
       { participants: [{ name: "Анна", email: "one@example.invalid", mode: "hall" }] },
       { "Idempotency-Key": "same" },
-      browserConfig("https://api.test", AbortSignal.timeout(1000)),
+      {
+        ...browserConfig("https://api.test", AbortSignal.timeout(1000)),
+        headers: { "X-Request-ID": "order" },
+      },
     );
   await assert.rejects(send, /Нет ответа/);
   assert.equal(calls.length, 1);

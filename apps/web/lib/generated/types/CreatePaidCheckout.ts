@@ -12,6 +12,12 @@ export type CreatePaidCheckoutPathParams = {
     id: string;
 };
 
+export const createPaidCheckoutHeaderParamsAcceptEnum = {
+    "application/vnd.eventhub.checkout+json": "application/vnd.eventhub.checkout+json"
+} as const;
+
+export type CreatePaidCheckoutHeaderParamsAcceptEnum = (typeof createPaidCheckoutHeaderParamsAcceptEnum)[keyof typeof createPaidCheckoutHeaderParamsAcceptEnum];
+
 export const createPaidCheckoutHeaderParamsAcceptLanguageEnum = {
     "ru": "ru",
     "en": "en"
@@ -26,6 +32,11 @@ export type CreatePaidCheckoutHeaderParams = {
     */
     "Idempotency-Key": string;
     /**
+     * @description Новый клиент явно запрашивает актуальный исход прежней команды.
+     * @type string | undefined
+    */
+    Accept?: CreatePaidCheckoutHeaderParamsAcceptEnum;
+    /**
      * @type string | undefined
     */
     "Accept-Language"?: CreatePaidCheckoutHeaderParamsAcceptLanguageEnum;
@@ -37,10 +48,20 @@ export const createPaidCheckout200StatusEnum = {
 
 export type CreatePaidCheckout200StatusEnum = (typeof createPaidCheckout200StatusEnum)[keyof typeof createPaidCheckout200StatusEnum];
 
+export const createPaidCheckout200StatusEnum2 = {
+    "confirmed": "confirmed",
+    "canceled": "canceled",
+    "expired": "expired",
+    "refunding": "refunding",
+    "refunded": "refunded"
+} as const;
+
+export type CreatePaidCheckout200StatusEnum2 = (typeof createPaidCheckout200StatusEnum2)[keyof typeof createPaidCheckout200StatusEnum2];
+
 /**
- * @description Страница оплаты группы доступна; участие ещё не подтверждено.
+ * @description Ссылка оплаты либо известный исход прежней команды при запросе нового формата.
 */
-export type CreatePaidCheckout200 = {
+export type CreatePaidCheckout200 = ({
     /**
      * @type string, uuid
     */
@@ -53,7 +74,16 @@ export type CreatePaidCheckout200 = {
      * @type string, uri
     */
     confirmationUrl: string;
-};
+} | {
+    /**
+     * @type string, uuid
+    */
+    groupId: string;
+    /**
+     * @type string
+    */
+    status: CreatePaidCheckout200StatusEnum2;
+});
 
 export const createPaidCheckout202StatusEnum = {
     "checking": "checking"

@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import type { GetServerSidePropsContext, InferGetServerSidePropsType } from "next";
 import Head from "next/head";
 import { useCallback, useRef, useState, type FormEvent } from "react";
@@ -5,6 +6,7 @@ import { AccountEntry } from "@/features/login/ui/account-entry";
 import { loginProps, recoveryPaths } from "@/features/login/server";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Field, FieldLabel } from "@/components/ui/field";
 import request, { browserConfig } from "@/lib/transport";
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
@@ -61,6 +63,7 @@ export default function Recover({
       });
       if (response.status === (reset ? 204 : 202)) {
         token.current = "";
+        if (reset) window.dispatchEvent(new Event("eventhub:session-changed"));
         setState("done");
       } else setState(reset && [400, 410].includes(response.status) ? "invalid" : "error");
     } catch {
@@ -78,9 +81,9 @@ export default function Recover({
         </p>
       ) : state === "invalid" ? (
         <>
-          <p role="alert">
+          <Alert as="p">
             {en ? "This link is invalid or has expired." : "Ссылка недействительна или устарела."}
-          </p>
+          </Alert>
           <a href={`/recover?${query}`}>{en ? "Request another link" : "Запросить новую ссылку"}</a>
         </>
       ) : state === "done" ? (
@@ -96,15 +99,15 @@ export default function Recover({
       ) : (
         <form method="post" className="grid gap-5" onSubmit={submit}>
           {reset ? (
-            <label className="grid gap-2">
-              {title}
+            <Field className="gap-2">
+              <FieldLabel>{title}</FieldLabel>
               <Input name="password" autoComplete="new-password" type="password" required />
-            </label>
+            </Field>
           ) : (
-            <label className="grid gap-2">
-              Email
+            <Field className="gap-2">
+              <FieldLabel>Email</FieldLabel>
               <Input name="email" autoComplete="email" type="email" required />
-            </label>
+            </Field>
           )}
           <Button
             type="submit"
@@ -120,11 +123,11 @@ export default function Recover({
                 : "Отправить ссылку"}
           </Button>
           {state === "error" && (
-            <p role="alert">
+            <Alert as="p">
               {en
                 ? "Could not confirm submission. Please try again."
                 : "Не удалось подтвердить отправку. Попробуйте ещё раз."}
-            </p>
+            </Alert>
           )}
         </form>
       )}

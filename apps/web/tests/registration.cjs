@@ -1,9 +1,9 @@
 const assert = require("node:assert/strict");
-const { chromium } = require("/opt/node_modules/playwright-core");
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/playwright-core");
 
 (async () => {
   const browser = await chromium.launch({
-    executablePath: "/usr/bin/chromium",
+    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
     args: ["--disable-dev-shm-usage"],
   });
   try {
@@ -35,6 +35,10 @@ const { chromium } = require("/opt/node_modules/playwright-core");
         body: route.request().postDataJSON(),
       });
       if (commands.length === 1) return route.abort("timedout");
+      if (commands.length === 2)
+        return route.fulfill({ status: 422, headers, json: { error: "invalid_participants" } });
+      if (commands.length === 3)
+        return route.fulfill({ status: 409, headers, json: { error: "group_limit" } });
       return route.fulfill({ headers, json: { status: "confirmed", groupId: "group-test" } });
     });
     await page.goto(base + card);
@@ -50,7 +54,8 @@ const { chromium } = require("/opt/node_modules/playwright-core");
     await row(2).getByLabel("Имя").fill("Иван");
     await row(1).getByLabel("Email").fill("anna@example.invalid");
     await row(2).getByLabel("Email").fill("ANNA@example.invalid");
-    await row(2).getByLabel("Формат").selectOption("online");
+    await row(2).getByRole("combobox", { name: "Формат" }).click();
+    await page.getByRole("option", { name: "Онлайн", exact: true }).click();
     const submit = page.getByRole("button", { name: "Подтвердить запись" });
     await submit.click();
     await page.getByRole("alert").filter({ hasText: "Участник 2" }).waitFor();
@@ -60,11 +65,19 @@ const { chromium } = require("/opt/node_modules/playwright-core");
     await page.getByRole("alert").filter({ hasText: "Подтверждение не получено" }).waitFor();
     assert.equal(await row(1).getByLabel("Email").isDisabled(), true);
     await submit.click();
+    await page.getByText("Проверьте данные участников.").waitFor();
+    await row(2).getByLabel("Имя").fill("Пётр");
+    await submit.click();
+    await page.getByRole("alert").filter({ hasText: "10 участников" }).waitFor();
+    await submit.click();
     await page
       .getByRole("status")
       .filter({ hasText: "Запись подтверждена. Участников: 2" })
       .waitFor();
-    assert.equal(commands.length, 2);
+    assert.equal(commands.length, 4);
+    assert.equal(commands[2].body.participants[1].name, "Пётр");
+    assert.deepEqual(commands[2].body, commands[3].body);
+    assert.notEqual(commands[2].key, commands[3].key);
     assert.ok(commands[0].key);
     assert.deepEqual(commands[0], commands[1]);
     assert.deepEqual(commands[0].body.participants, [

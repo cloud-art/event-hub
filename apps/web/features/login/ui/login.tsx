@@ -6,6 +6,7 @@ import { browserConfig } from "@/lib/transport";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Field, FieldLabel } from "@/components/ui/field";
 
 export function Login({
   apiOrigin,
@@ -68,18 +69,18 @@ export function Login({
       )}
       {apiOrigin && (
         <form
-          className="grid gap-3.5 [&_label>span]:leading-[1.45] [&_label>span]:text-muted-foreground [&_input]:px-2.5 [&_input]:text-[CanvasText]"
+          className="grid gap-3.5 [&_label>span]:leading-[1.45] [&_label>span]:text-muted-foreground [&_input]:px-2.5"
           method="post"
           onSubmit={submit}
         >
-          <label className="grid gap-1">
-            <span className="text-sm font-semibold">Email</span>
+          <Field>
+            <FieldLabel className="text-sm font-semibold">Email</FieldLabel>
             <Input type="email" name="email" autoComplete="username" required />
-          </label>
-          <label className="grid gap-1">
-            <span className="text-sm font-semibold">{en ? "Password" : "Пароль"}</span>
+          </Field>
+          <Field>
+            <FieldLabel className="text-sm font-semibold">{en ? "Password" : "Пароль"}</FieldLabel>
             <Input type="password" name="password" autoComplete="current-password" required />
-          </label>
+          </Field>
           <Button
             disabled={pending}
             type="submit"

@@ -13,6 +13,20 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
         const response = await page.goto(new URL(path, base).href);
         assert.equal(response.status(), 200);
         const header = page.locator("header").first();
+        const login = header.getByRole("link", { name: "Sign in", exact: true });
+        await page.waitForFunction((target) => {
+          const link = document.querySelector('header a[href^="/login?"]');
+          return link && new URL(link.href).searchParams.get("returnTo") === target;
+        }, path);
+        const href = await login.getAttribute("href");
+        const tab = await page.context().newPage();
+        await tab.goto(new URL(href, base).href);
+        assert.equal(
+          await tab.getByRole("link", { name: "Back", exact: true }).getAttribute("href"),
+          path,
+        );
+        await tab.close();
+        await page.bringToFront();
         const links = header.getByRole("link");
         for (const link of await links.all()) {
           const box = await link.boundingBox();

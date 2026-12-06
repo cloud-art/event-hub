@@ -5,12 +5,12 @@ export type { CancelRegistrationPathParams, CancelRegistration204, CancelRegistr
 export type { CreateAccount202, CreateAccount400, CreateAccountMutationRequestLangEnum, CreateAccountMutationRequest, CreateAccountMutationResponse, CreateAccountMutation } from "./CreateAccount.ts";
 export type { CreateExportPathParams, CreateExportQueryParamsIncludeCancelledEnum, CreateExportQueryParams, CreateExport202, CreateExport400, CreateExport401, CreateExport403, CreateExport503, CreateExportMutationResponse, CreateExportMutation } from "./CreateExport.ts";
 export type { CreateFreeRegistrationPathParams, CreateFreeRegistrationHeaderParams, CreateFreeRegistration200StatusEnum, CreateFreeRegistration200, CreateFreeRegistration400, CreateFreeRegistration401, CreateFreeRegistration403, CreateFreeRegistration404, CreateFreeRegistration409, CreateFreeRegistration415, CreateFreeRegistration422, CreateFreeRegistration429, ParticipantsModeEnum2, CreateFreeRegistrationMutationRequest, CreateFreeRegistrationMutationResponse, CreateFreeRegistrationMutation } from "./CreateFreeRegistration.ts";
-export type { CreatePaidCheckoutPathParams, CreatePaidCheckoutHeaderParamsAcceptLanguageEnum, CreatePaidCheckoutHeaderParams, CreatePaidCheckout200StatusEnum, CreatePaidCheckout200, CreatePaidCheckout202StatusEnum, CreatePaidCheckout202, CreatePaidCheckout400, CreatePaidCheckout401, CreatePaidCheckout403, CreatePaidCheckout404, CreatePaidCheckout409, CreatePaidCheckout415, CreatePaidCheckout422, CreatePaidCheckout429, CreatePaidCheckout503, ParticipantsModeEnum3, CreatePaidCheckoutMutationRequest, CreatePaidCheckoutMutationResponse, CreatePaidCheckoutMutation } from "./CreatePaidCheckout.ts";
+export type { CreatePaidCheckoutPathParams, CreatePaidCheckoutHeaderParamsAcceptEnum, CreatePaidCheckoutHeaderParamsAcceptLanguageEnum, CreatePaidCheckoutHeaderParams, CreatePaidCheckout200StatusEnum, CreatePaidCheckout200StatusEnum2, CreatePaidCheckout200, CreatePaidCheckout202StatusEnum, CreatePaidCheckout202, CreatePaidCheckout400, CreatePaidCheckout401, CreatePaidCheckout403, CreatePaidCheckout404, CreatePaidCheckout409, CreatePaidCheckout415, CreatePaidCheckout422, CreatePaidCheckout429, CreatePaidCheckout503, ParticipantsModeEnum3, CreatePaidCheckoutMutationRequest, CreatePaidCheckoutMutationResponse, CreatePaidCheckoutMutation } from "./CreatePaidCheckout.ts";
 export type { Credentials } from "./Credentials.ts";
 export type { DownloadExportPathParams, DownloadExport200, DownloadExport400, DownloadExport401, DownloadExport403, DownloadExport404, DownloadExport409, DownloadExport503, DownloadExportQueryResponse, DownloadExportQuery } from "./DownloadExport.ts";
 export type { ErrorBody } from "./ErrorBody.ts";
 export type { ExportJobStateEnum, ExportJob } from "./ExportJob.ts";
-export type { GetAccountEventPathParams, HoldsStatusEnum, HistoryStatusEnum, GetAccountEvent200, GetAccountEvent401, GetAccountEvent403, GetAccountEvent404, GetAccountEventQueryResponse, GetAccountEventQuery } from "./GetAccountEvent.ts";
+export type { GetAccountEventPathParams, HoldsStatusEnum, ParticipantsModeEnum4, HistoryStatusEnum, GetAccountEvent200, GetAccountEvent401, GetAccountEvent403, GetAccountEvent404, GetAccountEventQueryResponse, GetAccountEventQuery } from "./GetAccountEvent.ts";
 export type { GetAvailabilityPathParams, GetAvailability200, GetAvailability404, GetAvailability410, GetAvailabilityQueryResponse, GetAvailabilityQuery } from "./GetAvailability.ts";
 export type { GetExportPathParams, GetExport200, GetExport400, GetExport401, GetExport403, GetExport404, GetExport503, GetExportQueryResponse, GetExportQuery } from "./GetExport.ts";
 export type { GetPublicEventPathParams, GetPublicEventQueryParamsLangEnum, GetPublicEventQueryParams, GetPublicEvent200, GetPublicEvent400, GetPublicEvent404, GetPublicEvent410, GetPublicEventQueryResponse, GetPublicEventQuery } from "./GetPublicEvent.ts";
@@ -33,9 +33,9 @@ export { accountEventFormatEnum, paymentsStatusEnum, canceledSeatsStatusEnum } f
 export { createAccountMutationRequestLangEnum } from "./CreateAccount.ts";
 export { createExportQueryParamsIncludeCancelledEnum } from "./CreateExport.ts";
 export { createFreeRegistration200StatusEnum, participantsModeEnum2 } from "./CreateFreeRegistration.ts";
-export { createPaidCheckoutHeaderParamsAcceptLanguageEnum, createPaidCheckout200StatusEnum, createPaidCheckout202StatusEnum, participantsModeEnum3 } from "./CreatePaidCheckout.ts";
+export { createPaidCheckoutHeaderParamsAcceptEnum, createPaidCheckoutHeaderParamsAcceptLanguageEnum, createPaidCheckout200StatusEnum, createPaidCheckout200StatusEnum2, createPaidCheckout202StatusEnum, participantsModeEnum3 } from "./CreatePaidCheckout.ts";
 export { exportJobStateEnum } from "./ExportJob.ts";
-export { holdsStatusEnum, historyStatusEnum } from "./GetAccountEvent.ts";
+export { holdsStatusEnum, participantsModeEnum4, historyStatusEnum } from "./GetAccountEvent.ts";
 export { getPublicEventQueryParamsLangEnum } from "./GetPublicEvent.ts";
 export { participantsModeEnum } from "./Group.ts";
 export { listParticipantsQueryParamsIncludeCancelledEnum } from "./ListParticipants.ts";

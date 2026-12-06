@@ -1,5 +1,10 @@
 import Head from "next/head";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { Tabs } from "@/components/ui/tabs";
+import { Empty } from "@/components/ui/empty";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -11,6 +16,7 @@ import {
 import type { AccountEvent as Summary, GetAccountEvent200 as Details } from "@/lib/generated/types";
 import { browserConfig } from "@/lib/transport";
 import { personalState } from "../model/personal-state";
+import { PaymentLink } from "./payment-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, AlertDialog, DialogContent } from "@/components/ui/dialog";
 import type { PublicLang } from "../../../app/events";
@@ -63,8 +69,10 @@ function PaymentStates({ payments, lang }: Pick<Summary, "payments"> & { lang: P
     <div aria-live="polite">
       {payments.map((payment, i) => (
         <div key={payment.groupId}>
-          <p
-            className={`w-fit rounded-lg px-2 py-1 font-semibold ${payment.status === "confirmed" ? "bg-success text-success-foreground" : "bg-muted"}`}
+          <Badge
+            as="p"
+            variant={payment.status === "confirmed" ? "success" : "muted"}
+            className="py-1 font-semibold"
           >
             {payments.length > 1 && `${lang === "en" ? "Group" : "Группа"} ${i + 1}: `}
             {payment.status === "canceled" && payment.canceledSeats?.length
@@ -72,7 +80,7 @@ function PaymentStates({ payments, lang }: Pick<Summary, "payments"> & { lang: P
                 ? "Registrations canceled"
                 : "Записи отменены"
               : paymentLabels[lang][payment.status]}
-          </p>
+          </Badge>
           {!!payment.canceledSeats?.length && (
             <ul>
               {payment.canceledSeats.map((seat) => (
@@ -138,6 +146,7 @@ export function AccountEvents({
     return () => window.removeEventListener("hashchange", sync);
   }, []);
   const cancellation = useRef<AbortController | null>(null);
+  const activeRead = useRef<AbortController | null>(null);
   const [logoutError, setLogoutError] = useState(false);
   const path = `/me/events${id ? `/${encodeURIComponent(id)}` : ""}${en ? "?lang=en" : ""}`;
   useEffect(() => {
@@ -148,11 +157,10 @@ export function AccountEvents({
   }, [view, lang]);
   useEffect(() => {
     if (leaving) return;
-    let active: AbortController | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     function clear() {
       clearTimeout(timer);
-      active?.abort();
+      activeRead.current?.abort();
       setView("loading");
     }
     async function load(background = false) {
@@ -163,7 +171,7 @@ export function AccountEvents({
         return;
       }
       const request = new AbortController();
-      active = request;
+      activeRead.current = request;
       try {
         const config = {
           ...browserConfig(origin, AbortSignal.any([request.signal, AbortSignal.timeout(10000)])),
@@ -221,7 +229,9 @@ export function AccountEvents({
                 ) || personalState(event).holds?.some((h) => h.status !== "expired"),
             )
           ) {
-            timer = setTimeout(() => void load(true), 5000);
+            timer = setTimeout(() => {
+              if (!request.signal.aborted) void load(true);
+            }, 5000);
           }
         }
       } catch {
@@ -252,7 +262,7 @@ export function AccountEvents({
     document.addEventListener("visibilitychange", visibility);
     return () => {
       clearTimeout(timer);
-      active?.abort();
+      activeRead.current?.abort();
       cancellation.current?.abort();
       window.removeEventListener("pagehide", hide);
       window.removeEventListener("pageshow", restore);
@@ -313,11 +323,11 @@ export function AccountEvents({
                 ? "Reservation cannot be withdrawn."
                 : "Отказ от брони недоступен.",
         );
+      } else if (response.status === 409) {
+        if ((await response.json()).error !== "cancellation_closed") throw new Error();
+        if (request.signal.aborted) return;
+        setNotice(en ? "The cancellation deadline has passed." : "Срок отмены записи истёк.");
       } else {
-        if (response.status === 409) {
-          setNotice(en ? "The cancellation deadline has passed." : "Срок отмены записи истёк.");
-          return;
-        }
         if (response.status !== 204 && response.status !== 404) throw new Error();
         setNotice(
           response.status === 204
@@ -345,6 +355,8 @@ export function AccountEvents({
         setSending(false);
       }
     }
+    // Фоновый ответ, запрошенный до отмены, больше не может вернуть старые действия.
+    activeRead.current?.abort();
     setView("loading");
     setAttempt((value) => value + 1);
   }
@@ -367,7 +379,6 @@ export function AccountEvents({
   const detail = typeof view === "object" && "detail" in view ? view.detail : null;
   const list = typeof view === "object" && "events" in view ? view : null;
   const hasHistory = Array.isArray(list?.historyEvents);
-  const visibleEvents = hasHistory && historyOpen ? list?.historyEvents : list?.events;
   const personal = personalState(detail);
   const singleHold = personal.holds?.length === 1;
   const selectedHold =
@@ -419,10 +430,10 @@ export function AccountEvents({
             (id ? (en ? "Event" : "Мероприятие") : en ? "My events" : "Мои мероприятия")}
         </h1>
       )}
-      {view === "denied" && <p role="alert">{en ? "Access denied." : "Нет доступа."}</p>}
+      {view === "denied" && <Alert as="p">{en ? "Access denied." : "Нет доступа."}</Alert>}
       {view === "error" && (
         <>
-          <p role="alert">{en ? "Could not load data." : "Не удалось загрузить данные."}</p>
+          <Alert as="p">{en ? "Could not load data." : "Не удалось загрузить данные."}</Alert>
           <Button type="button" variant="outline" onClick={() => setAttempt(attempt + 1)}>
             {en ? "Retry" : "Повторить"}
           </Button>
@@ -435,7 +446,7 @@ export function AccountEvents({
       {view === "missing" && !notice && (
         <p>{en ? "Event is unavailable." : "Мероприятие недоступно."}</p>
       )}
-      {(hasHistory || (!id && view === "loading")) && (
+      {!id && view === "loading" && (
         <nav
           aria-label={en ? "Event views" : "Разделы записей"}
           className="flex gap-1.5 border-b border-border max-[680px]:py-1 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:border-b-2 [&_a]:border-transparent [&_a]:px-3.5 [&_a]:py-2.5 [&_a]:font-semibold [&_a]:no-underline [&_a:not([aria-current])]:text-foreground [&_[aria-current]]:border-primary"
@@ -463,106 +474,39 @@ export function AccountEvents({
           className={id ? "max-w-4xl border-b border-border py-5" : "border-b border-border py-6"}
         >
           <div className="flex items-center gap-3" aria-hidden="true">
-            <span className="h-16 w-14 shrink-0 rounded-lg bg-muted min-[681px]:h-20 min-[681px]:w-28" />
+            <Skeleton className="h-16 w-14 shrink-0 rounded-lg min-[681px]:h-20 min-[681px]:w-28" />
             <div className="grid flex-1 gap-2">
-              <span className="h-3 w-24 bg-muted" />
-              <span className="h-5 w-3/5 max-w-80 bg-muted" />
-              <span className="h-3 w-2/5 max-w-56 bg-muted" />
+              <Skeleton className="h-3 w-24 rounded-none" />
+              <Skeleton className="h-5 w-3/5 max-w-80 rounded-none" />
+              <Skeleton className="h-3 w-2/5 max-w-56 rounded-none" />
             </div>
           </div>
           <Spinner label={en ? "Loading event data" : "Загружаем данные мероприятий"} />
         </section>
       )}
-      {visibleEvents &&
-        (visibleEvents.length === 0 ? (
-          <p className="m-0 py-5 text-muted-foreground">
-            {hasHistory && historyOpen
-              ? en
-                ? "No event history yet."
-                : "История мероприятий пока пуста."
-              : en
-                ? "You have no events yet."
-                : "У вас пока нет мероприятий."}
-          </p>
+      {list &&
+        (hasHistory ? (
+          <Tabs.Root
+            value={historyOpen ? "history" : "current"}
+            onValueChange={(value) => {
+              if (value !== "history" && value !== "current") return;
+              location.hash = value;
+              setHistoryOpen(value === "history");
+            }}
+          >
+            <Tabs.List aria-label={en ? "Event views" : "Разделы записей"}>
+              <Tabs.Tab value="current">{en ? "Current" : "Актуальные"}</Tabs.Tab>
+              <Tabs.Tab value="history">{en ? "History" : "История"}</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="current" keepMounted>
+              {!historyOpen && renderEvents(list.events, false)}
+            </Tabs.Panel>
+            <Tabs.Panel value="history" keepMounted>
+              {historyOpen && list.historyEvents && renderEvents(list.historyEvents, true)}
+            </Tabs.Panel>
+          </Tabs.Root>
         ) : (
-          <ul className="mx-0 mt-0 mb-4 list-none p-0">
-            {visibleEvents.map((event) => {
-              const seat =
-                !historyOpen && event.isParticipant && personalState(event).cancellableOwnSeatId;
-              return (
-                <li
-                  key={event.id}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 border-border py-6 not-first:border-t max-[680px]:grid-cols-1 max-[680px]:py-[18px] [&_p]:mt-1 [&_p]:mb-0 [&>[aria-live]]:border-s-2 [&>[aria-live]]:border-border [&>[aria-live]]:ps-3.5 [&>[aria-live]]:text-[.9375rem]"
-                >
-                  <div className="flex items-start gap-3 min-[681px]:items-center">
-                    {"theme" in event && typeof event.theme === "string" && (
-                      <EventArtwork
-                        theme={event.theme}
-                        className="h-[4.25rem] w-14 shrink-0 rounded-lg min-[681px]:me-3 min-[681px]:h-[5.375rem] min-[681px]:w-28"
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <Times event={event} lang={lang} />
-                      {en && !!event.fallbackFields?.length && (
-                        <p className="text-sm text-muted-foreground">
-                          Untranslated event details are shown in Russian.
-                        </p>
-                      )}
-                      <h2 className="my-[5px] font-serif text-lg leading-[1.12] font-medium min-[681px]:text-[1.375rem]">
-                        <Link
-                          className="text-primary no-underline hover:underline"
-                          href={`/me/events/${encodeURIComponent(event.id)}${en ? "?lang=en" : ""}`}
-                        >
-                          {event.title}
-                        </Link>
-                      </h2>
-                      {(event.invitationSource || (!event.isBooker && event.isParticipant)) && (
-                        <p className="text-sm text-muted-foreground">
-                          {en ? "You were invited" : "Вас пригласили"}
-                          {event.invitationSource && (
-                            <span className="block">
-                              {en ? "Registered by" : "Запись оформил"}: {event.invitationSource}
-                            </span>
-                          )}
-                        </p>
-                      )}
-                      <p className="m-0! text-sm leading-[1.55] text-muted-foreground">
-                        {event.city}
-                        {"venue" in event && typeof event.venue === "string"
-                          ? `, ${event.venue}`
-                          : ""}
-                        {event.freeParticipation === true && ` · ${en ? "Free" : "Бесплатно"}`}
-                      </p>
-                    </div>
-                  </div>
-                  <div
-                    className={`grid justify-items-start gap-1.5 min-[681px]:justify-self-end ${"theme" in event && event.theme ? "max-[680px]:ms-[4.25rem]" : ""}`}
-                  >
-                    {!event.payments?.length &&
-                    event.isParticipant &&
-                    !(hasHistory && historyOpen) ? (
-                      <p className="m-0! w-fit rounded-lg bg-success px-2 py-[3px] text-sm/[1.45] font-[650] text-success-foreground">
-                        {paymentLabels[lang].confirmed}
-                      </p>
-                    ) : (
-                      <PaymentStates payments={event.payments} lang={lang} />
-                    )}
-                    {seat && (
-                      <Link
-                        className={buttonVariants({
-                          variant: "ghost",
-                          className: "font-medium! text-muted-foreground!",
-                        })}
-                        href={`/me/events/${encodeURIComponent(event.id)}${en ? "?lang=en" : ""}#cancel=${seat}`}
-                      >
-                        {en ? "Cancel registration" : "Отменить запись"}
-                      </Link>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          renderEvents(list.events, false)
         ))}
       {detail && (
         <div className={personal.holds?.length ? undefined : "max-w-4xl"}>
@@ -692,10 +636,14 @@ export function AccountEvents({
                       </p>
                     )}
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-                      {h.status === "awaiting_payment" && h.paymentUrl && (
-                        <a className={buttonVariants()} href={h.paymentUrl}>
-                          {en ? "Continue to payment" : "Перейти к оплате"}
-                        </a>
+                      {origin && id && h.status === "awaiting_payment" && (h.paymentUrl || h.startPayment) && (
+                        <PaymentLink
+                          origin={origin}
+                          id={id}
+                          groupId={h.id}
+                          accountPath={path}
+                          lang={lang}
+                        />
                       )}
                       {h.canWithdraw && h.status !== "expired" && (
                         <Button
@@ -869,7 +817,7 @@ export function AccountEvents({
       )}
       {typeof view === "object" && (
         <Button
-          className="[body:has(.site-session_details)_&]:hidden"
+          className="[body:has(.site-profile-trigger)_&]:hidden"
           type="button"
           variant="ghost"
           disabled={sending}
@@ -880,4 +828,97 @@ export function AccountEvents({
       )}
     </main>
   );
+
+  function renderEvents(visibleEvents: Summary[], isHistory: boolean) {
+    return visibleEvents.length === 0 ? (
+      <Empty className="py-5">
+        {isHistory
+          ? en
+            ? "No event history yet."
+            : "История мероприятий пока пуста."
+          : en
+            ? "You have no events yet."
+            : "У вас пока нет мероприятий."}
+      </Empty>
+    ) : (
+      <ul className="mx-0 mt-0 mb-4 list-none p-0">
+        {visibleEvents.map((event) => {
+          const seat =
+            !isHistory && event.isParticipant && personalState(event).cancellableOwnSeatId;
+          return (
+            <li
+              key={event.id}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 border-border py-6 not-first:border-t max-[680px]:grid-cols-1 max-[680px]:py-[18px] [&_p]:mt-1 [&_p]:mb-0 [&>[aria-live]]:border-s-2 [&>[aria-live]]:border-border [&>[aria-live]]:ps-3.5 [&>[aria-live]]:text-[.9375rem]"
+            >
+              <div className="flex items-start gap-3 min-[681px]:items-center">
+                {"theme" in event && typeof event.theme === "string" && (
+                  <EventArtwork
+                    theme={event.theme}
+                    className="h-[4.25rem] w-14 shrink-0 rounded-lg min-[681px]:me-3 min-[681px]:h-[5.375rem] min-[681px]:w-28"
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  <Times event={event} lang={lang} />
+                  {en && !!event.fallbackFields?.length && (
+                    <p className="text-sm text-muted-foreground">
+                      Untranslated event details are shown in Russian.
+                    </p>
+                  )}
+                  <h2 className="my-[5px] font-serif text-lg leading-[1.12] font-medium min-[681px]:text-[1.375rem]">
+                    <Link
+                      className="text-primary no-underline hover:underline"
+                      href={`/me/events/${encodeURIComponent(event.id)}${en ? "?lang=en" : ""}`}
+                    >
+                      {event.title}
+                    </Link>
+                  </h2>
+                  {(event.invitationSource || (!event.isBooker && event.isParticipant)) && (
+                    <p className="text-sm text-muted-foreground">
+                      {en ? "You were invited" : "Вас пригласили"}
+                      {event.invitationSource && (
+                        <span className="block">
+                          {en ? "Registered by" : "Запись оформил"}: {event.invitationSource}
+                        </span>
+                      )}
+                    </p>
+                  )}
+                  <p className="m-0! text-sm leading-[1.55] text-muted-foreground">
+                    {event.city}
+                    {"venue" in event && typeof event.venue === "string" ? `, ${event.venue}` : ""}
+                    {event.freeParticipation === true && ` · ${en ? "Free" : "Бесплатно"}`}
+                  </p>
+                </div>
+              </div>
+              <div
+                className={`grid justify-items-start gap-1.5 min-[681px]:justify-self-end ${"theme" in event && event.theme ? "max-[680px]:ms-[4.25rem]" : ""}`}
+              >
+                {!event.payments?.length && event.isParticipant && !isHistory ? (
+                  <Badge
+                    as="p"
+                    variant="success"
+                    className="m-0! py-[3px] text-sm/[1.45] font-[650]"
+                  >
+                    {paymentLabels[lang].confirmed}
+                  </Badge>
+                ) : (
+                  <PaymentStates payments={event.payments} lang={lang} />
+                )}
+                {seat && (
+                  <Link
+                    className={buttonVariants({
+                      variant: "ghost",
+                      className: "font-medium! text-muted-foreground!",
+                    })}
+                    href={`/me/events/${encodeURIComponent(event.id)}${en ? "?lang=en" : ""}#cancel=${seat}`}
+                  >
+                    {en ? "Cancel registration" : "Отменить запись"}
+                  </Link>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
 }

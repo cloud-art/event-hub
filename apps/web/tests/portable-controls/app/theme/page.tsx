@@ -25,6 +25,8 @@ export default function ThemeSample() {
       <Button>Добавить</Button>
       <EventCard event={{ ...event, theme: "История" }} lang="ru" href="/events/city-archive" />
       <EventCard event={event} lang="ru" href="/events/city-archive" alternate />
+      <Button variant="outline">С рамкой</Button>
+      <Button variant="ghost">Без рамки</Button>
     </main>
   );
 }

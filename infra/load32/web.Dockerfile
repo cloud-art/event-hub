@@ -1,4 +1,4 @@
-ARG DEPS=eventhub-prod-test-3feb18468b-web:latest
+ARG DEPS
 FROM ${DEPS}
 USER root
 WORKDIR /current
@@ -9,7 +9,7 @@ COPY pages pages
 COPY features features
 COPY lib lib
 COPY components components
-COPY next.config.mjs postcss.config.mjs tsconfig.json proxy.ts ./
+COPY next.config.mjs postcss.config.mjs tsconfig.json proxy.ts instrumentation-client.ts ./
 RUN npm run build
 ENV NODE_ENV=production
 USER node

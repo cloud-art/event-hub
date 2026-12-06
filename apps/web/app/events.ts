@@ -4,6 +4,7 @@ import {
   listPublicEvents,
 } from "../lib/generated/clients/index.ts";
 import { eventZone } from "../lib/event-stamp.ts";
+import { decimalPrice, isPublicCatalog, isPublicEvent } from "../lib/public-event.ts";
 import type {
   PublicEvent as EventItem,
   GetPublicEventQueryParams,
@@ -32,7 +33,7 @@ export async function catalog(
     serverConfig(),
   ).catch(() => null);
   const data = response?.ok ? await response.json().catch(() => null) : null;
-  return Array.isArray(data) ? data : null;
+  return isPublicCatalog(data) ? data : null;
 }
 
 export async function detail(
@@ -46,7 +47,8 @@ export async function detail(
   ).catch(() => null);
   if (response?.status === 404) return "missing";
   if (response?.status === 410) return "gone";
-  return response?.ok ? response.json() : null;
+  const data = response?.ok ? await response.json().catch(() => null) : null;
+  return isPublicEvent(data) ? data : null;
 }
 
 export async function availability(id: string) {
@@ -73,12 +75,17 @@ export function eventTime(event: EventItem, value: string, lang: PublicLang = "r
   }).format(new Date(value));
 }
 
-export function publicPrice(value: EventItem["price"], lang: PublicLang) {
-  if (typeof value !== "string" || !/^\d+(?:\.\d{1,2}0*)?$/.test(value)) return null;
+export function publicPrice(
+  value: EventItem["price"],
+  lang: PublicLang,
+  display: "detail" | "schedule" = "detail",
+) {
+  if (typeof value !== "string" || !decimalPrice.test(value)) return null;
   if (!/[1-9]/.test(value)) return lang === "en" ? "Free" : "Бесплатно";
   const amount = new Intl.NumberFormat(lang === "en" ? "en-GB" : "ru-RU", {
     style: "currency",
     currency: "RUB",
+    minimumFractionDigits: display === "schedule" ? 0 : 2,
   }).format(value as `${number}`);
-  return `${lang === "en" ? "Price" : "Стоимость"}: ${amount}`;
+  return display === "schedule" ? amount : `${lang === "en" ? "Price" : "Стоимость"}: ${amount}`;
 }

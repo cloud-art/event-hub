@@ -21,11 +21,11 @@ const { chromium } = require("/opt/node_modules/playwright-core");
         .evaluateAll((links) => links.map((a) => new URL(a.href).pathname.split("/").pop()));
     const wait = async (page) => {
       await page.getByRole("heading", { level: 1 }).waitFor();
-      if (
-        page.viewportSize().width < 768 &&
-        !(await page.locator("details.peer").evaluate((el) => el.open))
-      )
-        await page.locator("[aria-controls=catalog-extra-filters]").click();
+      if (page.viewportSize().width < 768) {
+        const toggle = page.locator("button[aria-controls=catalog-extra-filters]");
+        await toggle.waitFor();
+        if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+      }
       await page.locator("form [name=q]").waitFor();
     };
     const submit = async () => {
@@ -62,8 +62,9 @@ const { chromium } = require("/opt/node_modules/playwright-core");
     await p.goto(root);
     await wait(p);
     await q.fill("встреча");
-    await p.locator("#catalog-dates summary").click();
-    await p.locator("[name=from]").fill("2026-01-01");
+    await p.locator("#catalog-dates button").click();
+    await p.getByLabel("Дата с", { exact: true }).fill("2026-01-01");
+    await p.keyboard.press("Escape");
     await submit();
     const url = p.url();
     assert.deepEqual(await ids(p), seedEvents);

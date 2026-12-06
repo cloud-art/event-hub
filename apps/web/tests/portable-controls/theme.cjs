@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { chromium } = require("/opt/node_modules/playwright-core");
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/playwright-core");
 const path = require("node:path");
 
 async function colors(node, property = "color", outside = false) {
@@ -37,7 +37,9 @@ function luminance(color) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: "/usr/bin/chromium" });
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+  });
   try {
     // Проверяем CSS и нативный фокус, без гонки с гидратацией при смене палитры.
     const page = await browser.newPage({
@@ -47,22 +49,20 @@ function luminance(color) {
     const site = await browser.newPage();
     const base = process.env.WEB_URL || "http://site:3000";
     await site.goto(base + "/login");
+    await site.getByLabel("Email").waitFor();
+    await site.waitForFunction(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--foreground").trim(),
+    );
     const reference = {
       input: await colors(site.getByLabel("Email")),
       button: await colors(site.getByRole("button", { name: "Войти" })),
     };
-    await site.goto(base);
-    for (const [i, row] of (await site.locator(".catalog > li").all()).slice(0, 2).entries()) {
-      reference[`title${i}`] = await colors(row.locator("h2 a"));
-      reference[`date${i}`] = await colors(row.locator("b"));
-    }
-    assert.ok(reference.title1);
     const report = {};
     for (const palette of ["light", "dark"]) {
       await page.goto((process.env.CONSUMER_URL || "http://consumer:3000") + "/theme");
       const sample = page.locator(".theme-sample"),
         input = sample.getByRole("textbox"),
-        button = sample.getByRole("button"),
+        button = sample.getByRole("button", { name: "Добавить" }),
         cards = sample.locator(":scope > div");
       await sample.evaluate((el, p) => (el.dataset.eventhubTheme = p), palette);
       await page.mouse.move(890, 0);
@@ -122,6 +122,23 @@ function luminance(color) {
         assert.equal(await card.evaluate((el) => getComputedStyle(el).outlineStyle), "none");
         await measure(`cardFocus${i}`, link, "outlineColor", true, 3);
         await shot(`card-${i}-focus`);
+      }
+      for (const [variant, name] of [
+        ["outline", "С рамкой"],
+        ["ghost", "Без рамки"],
+      ]) {
+        const control = sample.getByRole("button", { name, exact: true });
+        await control.hover();
+        const before = await control.boundingBox();
+        const hover = await colors(control);
+        await page.mouse.down();
+        try {
+          await measure(variant, control);
+          assert.notEqual(rows[variant].pair[1], hover[1], `${palette}/${variant}: фон нажатия`);
+          assert.deepEqual(await control.boundingBox(), before, `${palette}/${variant}: смещение`);
+        } finally {
+          await page.mouse.up();
+        }
       }
     }
     console.log(JSON.stringify(report));

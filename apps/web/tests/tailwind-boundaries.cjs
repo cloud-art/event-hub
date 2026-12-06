@@ -4,7 +4,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
 
 const widths = [320, 390, 639, 640, 641, 703, 704, 705, 767, 768, 769, 1280];
 const card = 'li:has(h4 a[href^="/events/print-studio"])';
-const toggle = 'summary[aria-controls="catalog-extra-filters"]';
+const toggle = '[aria-controls="catalog-extra-filters"]';
 const filters = [
   toggle,
   "#catalog-filters",

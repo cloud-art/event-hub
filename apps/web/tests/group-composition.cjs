@@ -61,7 +61,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
           const row = dialog.locator("fieldset").nth(i);
           await row.getByLabel("Name").fill(p.name);
           await row.getByLabel("Email").fill(p.email);
-          await row.getByLabel("Attendance").selectOption(p.mode);
+          await row.getByRole("combobox", { name: "Attendance" }).click();
+          await page
+            .getByRole("option", { name: p.mode === "hall" ? "In person" : "Online", exact: true })
+            .click();
         }
         if (emails.length === 2) {
           for (let i = 2; i < 10; i++) await add.click();

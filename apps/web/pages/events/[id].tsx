@@ -26,11 +26,23 @@ export async function getServerSideProps({
   resolvedUrl,
 }: GetServerSidePropsContext<{ id: string }>) {
   const lang = publicLang(query.lang);
-  const [event, navigation] = await Promise.all([
+  const [loaded, navigation] = await Promise.all([
     detail(params!.id, lang),
     headerSession(req.headers.host, req.cookies["__Host-eventhub"]),
   ]);
   res.setHeader("Cache-Control", "private, no-store");
+  const apiOrigin =
+    process.env.CONTENT_SOURCE === "bitrix" ? accountApiOrigin(req.headers.host) : null;
+  const [seats, registration] =
+    loaded && typeof loaded === "object"
+      ? await Promise.all([
+          availability(loaded.id),
+          apiOrigin
+            ? registrationSession(loaded.id, req.headers.host, req.cookies["__Host-eventhub"])
+            : null,
+        ])
+      : [null, null];
+  const event = seats?.status === 404 ? "missing" : seats?.status === 410 ? "gone" : loaded;
   res.statusCode = event === "gone" ? 410 : event === "missing" ? 404 : event === null ? 503 : 200;
   const time =
     event && typeof event === "object"
@@ -38,17 +50,6 @@ export async function getServerSideProps({
         ? startTime(event, lang)
         : eventStamp(event.startsAt, event.timezone, lang)
       : null;
-  const apiOrigin =
-    process.env.CONTENT_SOURCE === "bitrix" ? accountApiOrigin(req.headers.host) : null;
-  const [seats, registration] =
-    event && typeof event === "object"
-      ? await Promise.all([
-          availability(event.id),
-          apiOrigin
-            ? registrationSession(event.id, req.headers.host, req.cookies["__Host-eventhub"])
-            : null,
-        ])
-      : [null, null];
   const catalogPath = catalogQuery(
     lang === "en" || query.lang === "ru" ? `/?lang=${lang}` : "/",
     readCatalogFilters(query),
@@ -58,7 +59,7 @@ export async function getServerSideProps({
       event,
       time,
       remaining: seats?.remaining ?? null,
-      registration,
+      registration: event && typeof event === "object" ? registration : null,
       headerSession: navigation,
       resolvedUrl,
       apiOrigin,

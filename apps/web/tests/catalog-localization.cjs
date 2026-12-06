@@ -183,9 +183,17 @@ async function run() {
       const q = lang === "en" ? "Archive" : "архив";
       const form = page.getByRole("search");
       await form.locator("[name=q]").fill(q);
-      await form.locator("[name=city]").selectOption("online");
-      await form.locator("#catalog-dates summary").click();
-      await form.locator("[name=from]").fill("2027-03-27");
+      await form
+        .getByRole("combobox", { name: lang === "en" ? "City" : "Город", exact: true })
+        .click();
+      await page
+        .getByRole("option", { name: lang === "en" ? "Online" : "Онлайн", exact: true })
+        .click();
+      await form.locator("#catalog-dates button").click();
+      await page
+        .getByLabel(lang === "en" ? "Date from" : "Дата с", { exact: true })
+        .fill("2027-03-27");
+      await page.keyboard.press("Escape");
       await form.getByRole("button", { name: lang === "en" ? "Search" : "Найти" }).click();
       await page.waitForURL((url) => url.searchParams.get("q") === q);
       const url = page.url();

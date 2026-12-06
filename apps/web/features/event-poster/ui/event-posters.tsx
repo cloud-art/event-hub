@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Spinner } from "@/components/ui/spinner";
 import { PosterStrip } from "./poster-strip";
 import { EventArtwork } from "./event-artwork";
-import { startTime, type EventItem, type PublicLang } from "../../../app/events";
+import { publicPrice, startTime, type EventItem, type PublicLang } from "../../../app/events";
 
 const messages = {
   ru: {
@@ -227,15 +227,7 @@ export function EventSchedule({
                         </div>
                         {event.price != null && (
                           <span className="col-start-2 text-sm/[1.45rem] font-[550] text-primary min-[681px]:col-auto min-[681px]:text-base">
-                            {Number(event.price) === 0
-                              ? lang === "en"
-                                ? "Free"
-                                : "Бесплатно"
-                              : Number(event.price).toLocaleString(lang, {
-                                  style: "currency",
-                                  currency: "RUB",
-                                  minimumFractionDigits: 0,
-                                })}
+                            {publicPrice(event.price, lang, "schedule")}
                           </span>
                         )}
                         {catalogArtwork(event) && (
@@ -304,7 +296,7 @@ export function EventCard({
         </div>
         <h2 className="m-0 px-4 pt-3.5 pb-4.5 font-[family-name:Georgia,serif] text-[2rem]/[1.12] font-normal wrap-anywhere [@media(max-width:44rem)]:text-[1.75rem]">
           <Link
-            className="text-inherit no-underline after:absolute after:inset-0 after:content-[''] [&:hover]:underline"
+            className="text-inherit no-underline focus-visible:outline-current after:absolute after:inset-0 after:content-[''] [&:hover]:underline"
             href={href}
           >
             {content(event, "title")}

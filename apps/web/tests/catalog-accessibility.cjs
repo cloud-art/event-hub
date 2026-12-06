@@ -67,7 +67,7 @@ const { chromium } = require("/opt/node_modules/playwright-core");
       const large = await page.evaluate(() => document.documentElement.scrollWidth);
       assert.equal(large, metrics.width);
       if (view === "каталог") {
-        await page.locator("#catalog-dates summary").click();
+        await page.locator("#catalog-dates button").click();
         assert.equal(
           await page.evaluate(() => document.documentElement.scrollWidth),
           metrics.width,

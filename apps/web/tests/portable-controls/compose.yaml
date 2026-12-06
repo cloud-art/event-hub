@@ -23,10 +23,25 @@ services:
         exec node_modules/.bin/next dev --webpack --hostname 0.0.0.0
   browser:
     build: ../../../../infra/login/browser
-    entrypoint: [node, /tests/check.cjs]
+    environment:
+      CONSUMER_URL: ${CONSUMER_URL:-http://consumer:3000}
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        case "$${1:-}" in
+          posters|theme) exec node "/tests/$$1.cjs" ;;
+          consumer|site) exec node /tests/check.cjs "$$1" ;;
+          check) shift; case "$${1:-site}" in consumer|site) exec node /tests/check.cjs "$${1:-site}" ;; esac ;;
+        esac
+        echo "Неизвестный сценарий: $$*" >&2
+        exit 2
+      - sh
+    command: [check]
     volumes:
       - ./check.cjs:/tests/check.cjs:ro
       - ./theme.cjs:/tests/theme.cjs:ro
+      - ./posters.cjs:/tests/posters.cjs:ro
 networks:
   catalog:
     external: true

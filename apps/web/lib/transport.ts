@@ -1,6 +1,7 @@
 import type { RequestConfig as FetchConfig } from "@kubb/plugin-client/clients/fetch";
 
-export type RequestConfig<T = unknown> = FetchConfig<T> & Pick<RequestInit, "cache" | "redirect">;
+export type RequestConfig<T = unknown> = Omit<FetchConfig<T>, "headers"> &
+  Pick<RequestInit, "cache" | "redirect"> & { headers?: Record<string, string> };
 export type ResponseErrorConfig<T> = T;
 
 export function browserConfig(origin: string, signal: AbortSignal) {

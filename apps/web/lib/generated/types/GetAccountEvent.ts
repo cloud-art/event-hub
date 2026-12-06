@@ -21,6 +21,13 @@ export const holdsStatusEnum = {
 
 export type HoldsStatusEnum = (typeof holdsStatusEnum)[keyof typeof holdsStatusEnum];
 
+export const participantsModeEnum4 = {
+    "hall": "hall",
+    "online": "online"
+} as const;
+
+export type ParticipantsModeEnum4 = (typeof participantsModeEnum4)[keyof typeof participantsModeEnum4];
+
 export const historyStatusEnum = {
     "canceled": "canceled"
 } as const;
@@ -80,6 +87,33 @@ export type GetAccountEvent200 = (AccountEvent & {
          * @type string | undefined, uri
         */
         paymentUrl?: string;
+        /**
+         * @description Повтор исходной команды только для заказчика до первой попытки.
+         * @type object | undefined
+        */
+        startPayment?: {
+            /**
+             * @type string
+            */
+            key: string;
+            /**
+             * @type array
+            */
+            participants: {
+                /**
+                 * @type string
+                */
+                name: string;
+                /**
+                 * @type string
+                */
+                email: string;
+                /**
+                 * @type string
+                */
+                mode: ParticipantsModeEnum4;
+            }[];
+        };
         /**
          * @type array | undefined
         */

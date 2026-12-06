@@ -9,8 +9,18 @@ const hold = z.object({
     .string()
     .regex(/^\d{1,9}\.\d{2}$/)
     .optional(),
-  members: z.array(z.object({ name: z.string(), email: z.string().email() })).optional(),
+  members: z.array(z.object({ name: z.string(), email: z.string() })).optional(),
   canWithdraw: z.boolean().default(false),
+  startPayment: z
+    .object({
+      key: z.string().regex(/^[!-~]{1,200}$/),
+      participants: z
+        .array(z.object({ name: z.string(), email: z.string(), mode: z.enum(["hall", "online"]) }))
+        .min(1)
+        .max(10),
+    })
+    .optional()
+    .catch(undefined),
   paymentUrl: z
     .string()
     .url()
@@ -18,19 +28,20 @@ const hold = z.object({
       const url = URL.canParse(value) && new URL(value);
       return !!url && ["https:", "http:"].includes(url.protocol) && !url.username && !url.password;
     })
-    .optional(),
+    .optional()
+    .catch(undefined),
 });
 const history = z.object({
   id: z.string(),
-  email: z.string().email(),
+  email: z.string(),
   status: z.literal("canceled"),
 });
 
 export function personalState(value: unknown) {
   const parsed = z
     .object({
-      holds: z.array(hold).optional(),
-      history: z.array(history).optional(),
+      holds: z.array(hold).optional().catch(undefined),
+      history: z.array(history).optional().catch(undefined),
       cancellableOwnSeatId: z.string().uuid().optional().catch(undefined),
     })
     .safeParse(value);

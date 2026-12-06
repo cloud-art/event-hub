@@ -1,8 +1,10 @@
+import { Alert } from "@/components/ui/alert";
 import { AccountEntry } from "@/features/login/ui/account-entry";
 import type { InferGetServerSidePropsType } from "next";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { loginProps } from "@/features/login/server";
 
 export const getServerSideProps = loginProps;
@@ -42,9 +44,9 @@ export default function Register({
   return (
     <AccountEntry event={event} lang={lang} returnPath={returnPath} title={title}>
       {!apiOrigin ? (
-        <p role="alert">
+        <Alert as="p">
           {en ? "Registration is temporarily unavailable." : "Регистрация временно недоступна."}
-        </p>
+        </Alert>
       ) : state === "accepted" ? (
         <p role="status">
           {en
@@ -53,14 +55,14 @@ export default function Register({
         </p>
       ) : (
         <form className="grid gap-5" method="post" onSubmit={submit}>
-          <label className="grid gap-2">
-            <span className="text-sm font-semibold">Email</span>
+          <Field className="gap-2">
+            <FieldLabel className="text-sm font-semibold">Email</FieldLabel>
             <Input required type="email" name="email" autoComplete="email" />
-          </label>
-          <label className="grid gap-2">
-            <span className="text-sm font-semibold">{en ? "Password" : "Пароль"}</span>
+          </Field>
+          <Field className="gap-2">
+            <FieldLabel className="text-sm font-semibold">{en ? "Password" : "Пароль"}</FieldLabel>
             <Input required type="password" name="password" autoComplete="new-password" />
-          </label>
+          </Field>
           <Button
             type="submit"
             disabled={state === "pending"}
@@ -69,11 +71,11 @@ export default function Register({
             {title}
           </Button>
           {state === "error" && (
-            <p role="alert">
+            <Alert as="p">
               {en
                 ? "Could not confirm submission. Please try again."
                 : "Не удалось подтвердить отправку. Попробуйте ещё раз."}
-            </p>
+            </Alert>
           )}
         </form>
       )}

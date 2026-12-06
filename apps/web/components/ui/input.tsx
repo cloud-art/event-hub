@@ -3,7 +3,10 @@
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import { cn } from "@/lib/utils";
 
-export function Input({ className, ...props }: InputPrimitive.Props) {
+export function Input({
+  className,
+  ...props
+}: Omit<InputPrimitive.Props, "className"> & { className?: string }) {
   return (
     <InputPrimitive
       data-slot="input"

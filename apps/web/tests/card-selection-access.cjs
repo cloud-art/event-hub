@@ -35,7 +35,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
       route.fulfill({ json: { remaining: seats } }),
     );
     await p.goto(`${web}/?lang=en&q=${encodeURIComponent("оттиска")}&sort=start`);
-    const card = p.locator('main a[href^="/events/print-studio"]').first();
+    const results = p.locator('#catalog-results a[href^="/events/"]');
+    const paths = () => results.evaluateAll((links) => links.map((a) => new URL(a.href).pathname));
+    const card = p.locator('#catalog-results a[href^="/events/print-studio"]');
+    await card.waitFor();
+    assert.deepEqual(await paths(), ["/events/print-studio"]);
     await card.click();
     const back = p.getByRole("link", { name: "Back to events" });
     const selection = new URL(await back.getAttribute("href"), web);
@@ -82,6 +86,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     await own.waitFor();
     assert.equal(await own.getAttribute("href"), "/me/events/print-studio?lang=en");
     await back.click();
+    await card.waitFor();
+    assert.deepEqual(await paths(), ["/events/print-studio"]);
     assert.equal(new URL(p.url()).searchParams.get("q"), "оттиска");
     console.log(
       "Проверены подборка EN, вход и возврат, остаток, повтор чтения допуска и дубликат до отправки.",

@@ -8,7 +8,7 @@ COPY pages pages
 COPY features features
 COPY lib lib
 COPY components components
-COPY next.config.mjs postcss.config.mjs tsconfig.json proxy.ts ./
+COPY next.config.mjs postcss.config.mjs tsconfig.json proxy.ts instrumentation-client.ts ./
 FROM base AS production
 RUN npm run build
 ENV NODE_ENV=production

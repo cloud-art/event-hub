@@ -45,7 +45,7 @@ const fs = require("node:fs/promises");
             fullPage: true,
           });
           if (name === "catalog") {
-            const toggle = page.locator("summary");
+            const toggle = page.locator("[aria-controls=catalog-extra-filters]");
             if (await toggle.isVisible()) {
               await toggle.focus();
               await page.keyboard.press("Enter");
@@ -73,7 +73,7 @@ const fs = require("node:fs/promises");
         }
         if (width === 390 && name === "catalog") {
           await page.evaluate(() => (document.documentElement.style.fontSize = "100%"));
-          const toggle = page.locator("summary"),
+          const toggle = page.locator("[aria-controls=catalog-extra-filters]"),
             input = page.getByRole("searchbox");
           const city = page.getByLabel("Город"),
             theme = page.getByLabel("Тема");
@@ -82,19 +82,21 @@ const fs = require("node:fs/promises");
           );
           await toggle.focus();
           await page.keyboard.press("Enter");
-          await city.selectOption("online");
-          assert.equal(await city.inputValue(), "online");
-          await page.getByLabel("Тема").fill("Печатная графика");
+          await city.click();
+          await page.getByRole("option", { name: "Онлайн", exact: true }).click();
+          assert.equal(await city.innerText(), "Онлайн");
+          await theme.click();
+          await page.getByRole("option", { name: "Печатная графика", exact: true }).click();
           await input.fill("архив");
           await toggle.focus();
           await page.keyboard.press("Space");
           assert.ok(
             (await input.isVisible()) && (await city.isVisible()) && !(await theme.isVisible()),
           );
-          assert.equal(await city.inputValue(), "online");
+          assert.equal(await city.innerText(), "Онлайн");
           await page.keyboard.press("Enter");
           assert.equal(await input.inputValue(), "архив");
-          assert.equal(await theme.inputValue(), "Печатная графика");
+          assert.equal(await theme.innerText(), "Печатная графика");
           assert.equal(new URL(page.url()).search, "");
           await page
             .locator(".catalog h4 a")
@@ -112,9 +114,9 @@ const fs = require("node:fs/promises");
           assert.equal(selection.searchParams.get("theme"), "Печатная графика");
           await page.reload();
           assert.equal(await input.inputValue(), "архив");
-          assert.equal(await city.inputValue(), "online");
+          assert.equal(await page.locator("[name=city]").inputValue(), "online");
           await toggle.click();
-          assert.equal(await theme.inputValue(), "Печатная графика");
+          assert.equal(await theme.innerText(), "Печатная графика");
         }
       }
       await page.close();

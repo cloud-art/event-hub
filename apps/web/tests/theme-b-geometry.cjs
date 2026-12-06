@@ -30,7 +30,7 @@ const probes = {
     weekday: [".date small", ".catalog section h2 small"],
   },
   organizer: {
-    select: ["#meeting", "main select"],
+    select: ["#meeting", "main [data-slot=select-trigger]"],
     art: [".session img", "main img"],
     search: ["#query", "main [type=search]"],
     count: ["#result", "main p[role=status]"],

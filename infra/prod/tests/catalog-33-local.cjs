@@ -117,8 +117,8 @@ function cards(html) {
       const enter = () => p.keyboard.press("Enter");
       try {
         await p.goto(`${web}/?lang=ru`);
-        await tab("#catalog-dates summary"); await enter();
-        await tab(".calendar-enhanced button[aria-label]:not([title])"); await enter(); await enter();
+        await tab("#catalog-dates button"); await enter();
+        await tab(".catalog-calendar [role=gridcell] button"); await enter(); await enter();
         const date = await p.locator("[name=from]").inputValue();
         assert.ok(date && date === await p.locator("[name=to]").inputValue());
         await tab("[aria-controls=catalog-extra-filters]"); await enter();

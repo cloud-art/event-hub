@@ -1,4 +1,14 @@
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Empty } from "@/components/ui/empty";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Spinner } from "@/components/ui/spinner";
 import { AlertDialog, DialogContent } from "@/components/ui/dialog";
 import { useState } from "react";
@@ -30,6 +40,8 @@ export function ParticipantsView({
 }) {
   const en = lang === "en";
   const [selected, setSelected] = useState<string | null>(null);
+  const canConfirm =
+    canCancel && rows.some((row) => row.id === selected && row.status !== "Отменена");
   return (
     <>
       {!loading && rows.length > 0 && (
@@ -55,44 +67,34 @@ export function ParticipantsView({
         aria-label={en ? "Participants" : "Участники"}
         tabIndex={0}
       >
-        <table className="w-full border-collapse text-start max-[680px]:block">
-          <thead className="text-primary max-[680px]:sr-only">
-            <tr>
+        <Table className="max-[680px]:block">
+          <TableHeader className="max-[680px]:sr-only">
+            <TableRow>
               {(en
                 ? ["Name", "Email", "Status", "Registration date"]
                 : ["Имя", "Email", "Статус", "Дата записи"]
               ).map((label) => (
-                <th
-                  key={label}
-                  scope="col"
-                  className="bg-muted px-3 py-2.5 text-start align-top whitespace-nowrap"
-                >
+                <TableHead key={label} scope="col">
                   {label}
-                </th>
+                </TableHead>
               ))}
-              {canCancel && (
-                <th
-                  scope="col"
-                  className="bg-muted px-3 py-2.5 text-start align-top whitespace-nowrap"
-                >
-                  {en ? "Action" : "Действие"}
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody className="max-[680px]:block [&_td]:wrap-anywhere [&_tr+tr]:border-t [&_tr+tr]:border-border min-[681px]:[&_td]:px-3 min-[681px]:[&_td]:py-[11px] max-[680px]:[&_td:nth-child(even)]:text-muted-foreground max-[680px]:[&_td:nth-child(even)]:leading-[1.45] max-[680px]:[&_td:first-child]:font-[650]">
+              {canCancel && <TableHead scope="col">{en ? "Action" : "Действие"}</TableHead>}
+            </TableRow>
+          </TableHeader>
+          <TableBody className="max-[680px]:block [&_td]:wrap-anywhere [&_tr+tr]:border-t [&_tr+tr]:border-border min-[681px]:[&_td]:px-3 min-[681px]:[&_td]:py-[11px] max-[680px]:[&_td:nth-child(even)]:text-muted-foreground max-[680px]:[&_td:nth-child(even)]:leading-[1.45] max-[680px]:[&_td:first-child]:font-[650]">
             {rows.map((row) => (
-              <tr
+              <TableRow
                 key={row.id}
                 className="max-[680px]:grid max-[680px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] max-[680px]:gap-x-3 max-[680px]:gap-y-1 max-[680px]:py-3"
               >
-                <td className="max-[680px]:font-semibold">{row.name}</td>
-                <td className="max-[680px]:col-start-1 max-[680px]:row-start-2 max-[680px]:text-sm">
+                <TableCell className="max-[680px]:font-semibold">{row.name}</TableCell>
+                <TableCell className="max-[680px]:col-start-1 max-[680px]:row-start-2 max-[680px]:text-sm">
                   {row.email}
-                </td>
-                <td className="max-[680px]:col-start-2 max-[680px]:row-start-1">
-                  <span
-                    className={`inline-block rounded-lg px-2 py-[3px] text-sm leading-[1.35] font-[550] max-[680px]:text-[.8125rem] ${row.status === "Отменена" ? "bg-muted text-destructive" : "bg-success text-success-foreground"}`}
+                </TableCell>
+                <TableCell className="max-[680px]:col-start-2 max-[680px]:row-start-1">
+                  <Badge
+                    variant={row.status === "Отменена" ? "destructive" : "success"}
+                    className="inline-block py-[3px] text-sm leading-[1.35] font-[550] max-[680px]:text-[.8125rem]"
                   >
                     {row.status === "Отменена"
                       ? en
@@ -101,9 +103,9 @@ export function ParticipantsView({
                       : en
                         ? "Registration confirmed"
                         : "Запись подтверждена"}
-                  </span>
-                </td>
-                <td className="max-[680px]:text-sm">
+                  </Badge>
+                </TableCell>
+                <TableCell className="max-[680px]:text-sm">
                   {row.date && (
                     <>
                       <span className="min-[681px]:hidden">
@@ -112,13 +114,13 @@ export function ParticipantsView({
                       {row.date}
                     </>
                   )}
-                </td>
+                </TableCell>
                 {canCancel && (
-                  <td>
+                  <TableCell>
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={canceling !== null}
+                      disabled={canceling !== null || row.status === "Отменена"}
                       loadingLabel={
                         canceling === row.id ? (en ? "Canceling" : "Отменяем") : undefined
                       }
@@ -126,26 +128,26 @@ export function ParticipantsView({
                     >
                       {en ? "Cancel" : "Отменить"}
                     </Button>
-                  </td>
+                  </TableCell>
                 )}
-              </tr>
+              </TableRow>
             ))}
             {(loading || rows.length === 0) && (
-              <tr className="max-[680px]:block">
-                <td
+              <TableRow className="max-[680px]:block">
+                <TableCell
                   colSpan={canCancel ? 5 : 4}
                   className="py-4 text-center text-muted-foreground max-[680px]:block"
                 >
                   {loading ? (
                     <Spinner label={en ? "Loading participants" : "Загружаем участников"} />
                   ) : (
-                    <span role="status">{en ? "No participants." : "Участников нет."}</span>
+                    <Empty>{en ? "No participants." : "Участников нет."}</Empty>
                   )}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {hasMore && (
         <Button variant="outline" type="button" disabled={loading} onClick={loadMore}>
@@ -153,7 +155,7 @@ export function ParticipantsView({
         </Button>
       )}
       <AlertDialog.Root
-        open={selected !== null && canCancel && rows.some((row) => row.id === selected)}
+        open={canConfirm}
         onOpenChange={(open) => {
           if (!open) setSelected(null);
         }}
@@ -169,9 +171,9 @@ export function ParticipantsView({
             <Button
               type="button"
               variant="destructive"
-              disabled={canceling !== null}
+              disabled={!canConfirm || canceling !== null}
               onClick={() => {
-                if (selected !== null) cancelRegistration(selected);
+                if (canConfirm && selected !== null) cancelRegistration(selected);
                 setSelected(null);
               }}
             >

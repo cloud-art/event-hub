@@ -95,6 +95,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     page.setDefaultTimeout(8000);
     await page.goto(`${web}${path}`);
     await page.getByRole("button", { name: "Записаться" }).click();
+    await page.getByRole("checkbox", { name: "Я участвую" }).uncheck();
     await page.getByRole("button", { name: "Добавить участника" }).click();
     const row = (i) => page.getByRole("group", { name: `Участник ${i}`, exact: true });
     const newEmails = [randomUUID(), randomUUID()].map((id) => `${id}@example.invalid`);
@@ -105,10 +106,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
       await row(i + 1)
         .getByLabel("Email")
         .fill(address);
-      if (EVENT_FORMAT === "hybrid")
+      if (EVENT_FORMAT === "hybrid") {
         await row(i + 1)
-          .getByLabel("Формат")
-          .selectOption(i === 0 ? "hall" : "online");
+          .getByRole("combobox", { name: "Формат" })
+          .click();
+        await page
+          .getByRole("option", { name: i === 0 ? "В зале" : "Онлайн", exact: true })
+          .click();
+      }
     }
     const [rejected] = await Promise.all([
       page.waitForResponse(

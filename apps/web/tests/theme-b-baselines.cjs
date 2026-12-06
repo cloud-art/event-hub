@@ -368,36 +368,36 @@ function compare(expected, actual, width) {
       await page.waitForFunction(
         () => {
           const strip = document.querySelector(".poster-strip"),
-            second = strip.children[2].getBoundingClientRect();
-          return Math.abs((second.left + second.right) / 2 - innerWidth / 2) <= 1;
+            second = strip.querySelectorAll("a")[1].getBoundingClientRect(),
+            viewport = strip.getBoundingClientRect();
+          return Math.abs(second.left + second.right - viewport.left - viewport.right) <= 2;
         },
         undefined,
         { timeout: 5000 },
       );
       await drag(-1);
       assert.equal(new URL(page.url()).pathname, "/");
-      await page.locator("#catalog-dates summary").click();
+      const toggle = page.locator("#catalog-dates button");
+      await toggle.click();
       await page.getByLabel(en ? "Date from" : "Дата с", { exact: true }).waitFor();
-      const picker = page.locator("#catalog-dates");
-      const toggle = picker.locator("summary");
+      const picker = page.getByRole("dialog", { name: en ? "Dates" : "Даты" });
       await picker.getByRole("button", { name: en ? "Month" : "Месяц", exact: true }).click();
       await picker
         .getByRole("button", { pressed: false })
         .filter({ hasText: /^(Feb|фев)/i })
         .click();
-      assert.equal(await picker.locator("[name=to]").inputValue(), "2027-02-28");
+      assert.equal(await page.locator("[name=to]").inputValue(), "2027-02-28");
       await toggle.click();
       await picker.getByRole("button", { name: en ? "Year" : "Год", exact: true }).click();
       await picker.getByRole("button", { name: "2028", exact: true }).click();
-      assert.equal(await picker.locator("[name=from]").inputValue(), "2028-01-01");
-      assert.equal(await picker.locator("[name=to]").inputValue(), "2028-12-31");
+      assert.equal(await page.locator("[name=from]").inputValue(), "2028-01-01");
+      assert.equal(await page.locator("[name=to]").inputValue(), "2028-12-31");
       await toggle.click();
       await picker.getByRole("button", { name: en ? "Dates" : "Даты", exact: true }).click();
-      await picker.getByRole("button", { name: /27 (March|марта)/ }).click();
-      await picker.getByRole("button", { name: /20 (March|марта)/ }).click();
-      await page
-        .getByRole("combobox", { name: en ? "City" : "Город", exact: true })
-        .selectOption("Казань");
+      await picker.locator('[data-day="2027-03-27"] button').click();
+      await picker.locator('[data-day="2027-03-20"] button').click();
+      await page.getByRole("combobox", { name: en ? "City" : "Город", exact: true }).click();
+      await page.getByRole("option", { name: /Казань|Kazan/ }).click();
       await page
         .getByRole("search")
         .getByRole("button", { name: en ? "Search" : "Найти", exact: true })
@@ -534,7 +534,7 @@ function compare(expected, actual, width) {
         await page
           .getByRole("link", { name: en ? "Continue to payment" : "Перейти к оплате" })
           .getAttribute("href"),
-        "https://gateway.invalid/existing",
+        `/me/events/print-studio-repeat${en ? "?lang=en" : ""}`,
       );
       await page.route("https://gateway.invalid/existing", (route) =>
         route.fulfill({ contentType: "text/plain", body: "existing" }),
@@ -545,12 +545,20 @@ function compare(expected, actual, width) {
       await page.waitForURL("https://gateway.invalid/existing");
       await page.goBack();
       assert.equal(checkouts, 1, "Продолжение существующей оплаты не создаёт вторую бронь");
-      await page.locator("header summary").click();
-      await page
-        .locator("header")
-        .getByRole("button", { name: en ? "Sign out" : "Выйти" })
-        .waitFor();
+      const profile = page.locator("button.site-profile-trigger");
+      const panel = page.getByRole("dialog", { name: en ? "Profile" : "Профиль" });
+      await profile.focus();
+      await profile.press("Enter");
+      const logout = panel.getByRole("button", { name: en ? "Sign out" : "Выйти" });
+      await logout.waitFor();
+      assert.equal(await logout.evaluate((el) => el === document.activeElement), true);
       await page.keyboard.press("Escape");
+      await panel.waitFor({ state: "hidden" });
+      assert.equal(await profile.evaluate((el) => el === document.activeElement), true);
+      await profile.click();
+      await panel.waitFor();
+      await page.getByRole("heading", { level: 1 }).click();
+      await panel.waitFor({ state: "hidden" });
       await page
         .getByRole("heading", { level: 1, name: en ? "Seat reserved" : "Место забронировано" })
         .waitFor();
@@ -581,7 +589,7 @@ function compare(expected, actual, width) {
         .click();
       await page.goBack();
       assert.equal(cancels, 0, "Открытие и закрытие подтверждения не отменяет место");
-      await page.getByRole("link", { name: en ? "History" : "История" }).click();
+      await page.getByRole("tab", { name: en ? "History" : "История" }).click();
       await page
         .getByText(en ? "No event history yet." : "История мероприятий пока пуста.")
         .waitFor();
@@ -631,8 +639,8 @@ function compare(expected, actual, width) {
       viewport: { width: 390, height: 844 },
     });
     await plain.goto(`${web}/?lang=en&q=archive`);
-    await plain.locator("#catalog-dates summary").click();
-    assert.equal(await plain.locator(".calendar-enhanced").isVisible(), false);
+    await plain.locator("#catalog-dates button[popovertarget]").click();
+    assert.equal(await plain.locator("#catalog-dates-panel button").count(), 0);
     await plain.getByLabel("Date from").fill("2027-03-20");
     await plain.getByRole("button", { name: "Search", exact: true }).click();
     await plain.waitForURL(

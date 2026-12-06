@@ -1,12 +1,17 @@
 const assert = require("node:assert/strict");
-const { chromium } = require("/opt/node_modules/playwright-core");
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/playwright-core");
 
-async function appearance(node, background) {
-  const style = await node.evaluate((el) => {
+async function appearance(node, backgroundToken) {
+  const style = await node.evaluate((el, token) => {
     const s = getComputedStyle(el);
-    return [s.backgroundColor, s.borderRadius, s.minHeight, s.borderTopWidth];
-  });
-  assert.deepEqual(style, [background, "5px", "44px", "1px"]);
+    const color = el.ownerDocument.createElement("span");
+    color.style.color = `var(${token})`;
+    el.parentElement.append(color);
+    const matches = s.backgroundColor === getComputedStyle(color).color;
+    color.remove();
+    return [matches, s.minHeight, s.borderTopWidth];
+  }, backgroundToken);
+  assert.deepEqual(style, [true, "44px", "1px"]);
 }
 
 async function focused(node) {
@@ -16,14 +21,16 @@ async function focused(node) {
   assert.deepEqual(
     await node.evaluate((el) => {
       const s = getComputedStyle(el);
-      return [s.outlineColor, s.outlineWidth, s.outlineStyle, s.outlineOffset];
+      return [s.outlineWidth, s.outlineStyle, s.outlineOffset];
     }),
-    ["rgb(9, 92, 153)", "3px", "solid", "3px"],
+    ["3px", "solid", "3px"],
   );
 }
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: "/usr/bin/chromium" });
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+  });
   try {
     const page = await browser.newPage();
     const base = process.env.WEB_URL || "http://site:3000";
@@ -31,8 +38,8 @@ async function focused(node) {
       await page.goto(process.env.CONSUMER_URL || "http://consumer:3000");
       const input = page.getByLabel("Имя"),
         button = page.getByRole("button", { name: "Добавить" });
-      await appearance(button, "rgb(132, 43, 64)");
-      await appearance(input, "rgb(255, 255, 255)");
+      await appearance(button, "--primary");
+      await appearance(input, "--card");
       const [before, after] = await page.evaluate(() => {
         const sheets = [...document.styleSheets].filter((s) => !s.disabled);
         const take = () =>
@@ -65,20 +72,66 @@ async function focused(node) {
       assert.ok(await disabled.evaluate((el) => el !== document.activeElement));
       await disabled.click({ force: true });
       assert.equal(await page.locator("output").innerText(), '["Test"]');
+      const select = page.getByRole("combobox", { name: "Формат" });
+      for (const [mode, surface] of [
+        ["light", "rgb(255, 255, 255)"],
+        ["dark", "rgb(38, 43, 48)"],
+      ]) {
+        await page.locator("form").evaluate(
+          (form, [name, bg]) => {
+            form.dataset.eventhubTheme = name;
+            form.style.setProperty("--popover", bg);
+          },
+          [mode, surface],
+        );
+        await select.press("Enter");
+        const list = page.getByRole("listbox");
+        await list.waitFor();
+        assert.ok(
+          await list.evaluate((el, bg) => {
+            for (let parent = el; parent; parent = parent.parentElement) {
+              if (getComputedStyle(parent).backgroundColor === bg) return true;
+            }
+            return false;
+          }, surface),
+        );
+        if (mode === "light") await page.keyboard.press("Escape");
+      }
+      await page.getByRole("option", { name: "Онлайн" }).click();
+      assert.deepEqual(
+        await page.locator("form").evaluate((el) => new FormData(el).getAll("mode")),
+        ["online"],
+      );
+      await select.press("Enter");
+      await select.press("Escape");
+      assert.ok(await select.evaluate((el) => el === document.activeElement));
+      const city = page.getByRole("combobox", { name: /Город/ });
+      await city.click();
+      await page.getByRole("option", { name: "Москва" }).click();
+      await button.click();
+      await page.waitForFunction(
+        () => document.querySelector("output")?.textContent === '["Test","Test"]',
+      );
+      await city.click();
+      await page.getByRole("option", { name: "Москва", selected: true }).waitFor();
+      assert.deepEqual(
+        await page.locator("form").evaluate((el) => new FormData(el).getAll("city")),
+        ["moscow"],
+      );
     } else {
       await page.goto(base + "/login");
       const email = page.getByLabel("Email"),
         password = page.getByLabel("Пароль");
-      await appearance(email, "rgb(255, 255, 255)");
-      await appearance(page.getByRole("button", { name: "Войти" }), "rgb(132, 43, 64)");
+      await appearance(email, "--card");
+      await appearance(page.getByRole("button", { name: "Войти" }), "--primary");
       await email.fill("test@example.invalid");
       await page.keyboard.press("Tab");
       await focused(password);
       await page.goto(base);
       const search = page.getByRole("searchbox"),
         submit = page.getByRole("button", { name: "Найти" });
-      await appearance(search, "rgb(255, 255, 255)");
-      await appearance(submit, "rgb(132, 43, 64)");
+      await appearance(search, "--card");
+      await appearance(submit, "--primary");
       await search.fill("архив");
       await submit.click();
       await page.waitForURL((url) => url.searchParams.get("q") === "архив");

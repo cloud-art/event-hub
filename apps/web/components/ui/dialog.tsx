@@ -4,7 +4,10 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Dialog } from "@base-ui/react/dialog";
 import { cn } from "@/lib/utils";
 
-function DialogContent({ className, ...props }: Dialog.Popup.Props) {
+function DialogContent({
+  className,
+  ...props
+}: Omit<Dialog.Popup.Props, "className"> & { className?: string }) {
   return (
     <Dialog.Portal>
       <Dialog.Backdrop data-slot="dialog-overlay" className="fixed inset-0 z-50 bg-black/40" />

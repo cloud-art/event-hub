@@ -55,13 +55,78 @@
 }
 
 @layer base {
-  :where([data-eventhub-theme]) :where([data-slot="button"], [data-slot="input"]) {
+  @media (prefers-reduced-motion: no-preference) {
+    :where([data-slot="popup-fallback"]:popover-open) {
+      transition: opacity 100ms ease-out;
+      @starting-style {
+        opacity: 0;
+      }
+    }
+    :where(
+      [data-slot="dialog-content"],
+      [data-slot="dialog-overlay"],
+      [data-slot="popover-content"],
+      [data-slot="select-content"],
+      [data-slot="combobox-content"]
+    ) {
+      transition:
+        opacity 100ms ease-out,
+        scale 100ms ease-out,
+        translate 100ms ease-out;
+      &[data-starting-style],
+      &[data-ending-style] {
+        opacity: 0;
+        &:not([data-slot="dialog-overlay"]) {
+          scale: 0.95;
+        }
+      }
+    }
+    :where(
+      [data-slot="popover-content"],
+      [data-slot="select-content"],
+      [data-slot="combobox-content"]
+    ) {
+      transform-origin: var(--transform-origin);
+      &[data-starting-style][data-side="bottom"] {
+        translate: 0 -0.5rem;
+      }
+      &[data-starting-style][data-side="top"] {
+        translate: 0 0.5rem;
+      }
+    }
+  }
+  :where([data-eventhub-theme]) [data-slot="tabs-list"] ~ [role="tabpanel"]:focus-visible {
+    outline: none;
+  }
+  :where([data-eventhub-theme])
+    [data-slot="tabs-list"]:has(~ [role="tabpanel"]:focus-visible)
+    [aria-selected="true"] {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+  }
+  :where([data-eventhub-theme])
+    :where(
+      [data-slot="button"],
+      [data-slot="input"],
+      [data-slot="native-select"],
+      [role="combobox"],
+      [role="checkbox"],
+      [role="tab"]
+    ) {
     box-sizing: border-box;
     font: inherit;
     border-style: solid;
   }
   :where([data-eventhub-theme])
-    :where([data-slot="button"], [data-slot="input"], a[href]):focus-visible {
+    :where(
+      [data-slot="button"],
+      [data-slot="input"],
+      [data-slot="native-select"],
+      [role="combobox"],
+      [role="checkbox"],
+      [role="tab"],
+      a[href]
+    ):focus-visible {
     outline: 3px solid var(--ring);
     outline-offset: 3px;
   }

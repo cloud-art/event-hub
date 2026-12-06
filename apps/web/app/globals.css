@@ -15,9 +15,6 @@
       min-width: 0;
       flex-wrap: nowrap;
     }
-    body .site-session details {
-      min-width: 0;
-    }
     body .site-header nav {
       grid-area: 2 / 1 / 3 / -1;
     }
@@ -213,12 +210,20 @@
     max-height: 72dvh;
     overflow: auto;
   }
-  @media (scripting: none) {
-    .calendar-enhanced {
-      display: none;
-    }
-    #catalog-dates[open] {
-      flex-basis: 100%;
+  [data-slot="popup-fallback"] {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    color: var(--foreground);
+    @supports (position-area: bottom span-left) {
+      inset: auto;
+      margin: 0;
+      position-area: bottom span-left;
+      justify-self: end;
+      position-try-fallbacks:
+        flip-inline,
+        flip-block,
+        flip-block flip-inline;
     }
   }
   .site-footer {
@@ -247,7 +252,7 @@
       flex-wrap: nowrap;
       gap: 0.5rem;
     }
-    .site-session details {
+    .site-profile {
       flex: 1 1 auto;
     }
     a.event-poster {

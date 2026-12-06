@@ -20,7 +20,7 @@ const services = Object.fromEntries(["web","fpm","api","entry","db","browser","s
 if (services.web.id !== read("web.id").toString().trim()) throw Error("Не совпадает ID образа сайта");
 const webSources = digest(cmd("tar", ["--sort=name","--mtime=@0","--owner=0","--group=0","-cf","-",
   "app","pages","features","lib","components","package.json","package-lock.json","next.config.mjs","postcss.config.mjs",
-  "tsconfig.json","proxy.ts"], {cwd:"apps/web"}));
+  "tsconfig.json","proxy.ts","instrumentation-client.ts"], {cwd:"apps/web"}));
 if (webSources !== process.env.BUILT_SOURCE_SHA256) throw Error("Исходники изменились с момента сборки");
 const checked = assess(report, after, samples);
 if (JSON.stringify(checked) !== JSON.stringify(result)) throw Error("Результат не воспроизводится");

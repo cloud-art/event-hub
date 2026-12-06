@@ -61,7 +61,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     const confirmAccount = async (address) => {
       const setup = await context.newPage();
       try {
-        await setup.goto(`${api}/confirm-email`);
+        await setup.goto(`${api}/api/v1/events`);
         const post = (path, body) =>
           setup.evaluate(
             async ([path, body]) =>

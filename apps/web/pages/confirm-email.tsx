@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import type { GetServerSidePropsContext, InferGetServerSidePropsType } from "next";
 import { useEffect, useRef, useState } from "react";
 import { AccountEntry } from "@/features/login/ui/account-entry";
@@ -49,9 +50,9 @@ export default function ConfirmEmail({
       title={en ? "Email verification" : "Подтверждение email"}
     >
       {state === "invalid" ? (
-        <p role="alert">
+        <Alert as="p">
           {en ? "This link is invalid or has expired." : "Ссылка недействительна или устарела."}
-        </p>
+        </Alert>
       ) : state === "done" ? (
         <p role="status">{en ? "Email verified." : "Email подтверждён."}</p>
       ) : (
@@ -64,11 +65,11 @@ export default function ConfirmEmail({
             {en ? "Verify email" : "Подтвердить email"}
           </Button>
           {state === "error" && (
-            <p role="alert">
+            <Alert as="p">
               {en
                 ? "Could not verify email. Please try again."
                 : "Не удалось подтвердить email. Попробуйте ещё раз."}
-            </p>
+            </Alert>
           )}
         </>
       )}
