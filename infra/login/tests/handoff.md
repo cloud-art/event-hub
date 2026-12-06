@@ -47,10 +47,10 @@ export LOGIN_PROJECT="reviewroles-$(openssl rand -hex 12)"
 printf 'Проект: %s\n' "$LOGIN_PROJECT"
 ```
 
-При ненулевом коде остановиться, ничего не очищать. Только теперь оператор лично читает и принимает [условия демоверсии](https://www.1c-bitrix.ru/download/files/law/eula_bus.pdf); без согласия не выполнять следующий блок. Флаг действует только для первого `make`, не экспортировать его.
+При ненулевом коде остановиться, ничего не очищать. Только теперь оператор лично читает и принимает [условия демоверсии](https://www.1c-bitrix.ru/download/files/law/eula_bus.pdf); без согласия не выполнять следующий блок.
 
 ```bash
-time timeout 3600 env BITRIX_ACCEPT_LICENSE=1 make
+time timeout 3600 make
 test "$(git -C product-test rev-parse HEAD)" = "$(git rev-parse HEAD:product-test)"
 ```
 

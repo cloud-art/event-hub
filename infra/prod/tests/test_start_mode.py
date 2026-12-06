@@ -21,8 +21,8 @@ class StartModeTest(unittest.TestCase):
         for name in ("sh", "cat"):
             (self.bin / name).symlink_to(shutil.which(name))
         for name, body in {
-            "make": 'echo "make:$*:$EVENTHUB_DEV_ALIASES:$LOGIN_HOST:$LOGIN_API_PORT" >> calls',
-            "python3": 'echo "python3:$*" >> calls\nexit 23',
+            "make": 'echo "make:$*:$EVENTHUB_DEV_ALIASES:$LOGIN_HOST:$LOGIN_API_PORT:$BITRIX_ACCEPT_LICENSE" >> calls',
+            "python3": 'echo "python3:$*:${BITRIX_ACCEPT_LICENSE-unset}" >> calls\nexit 23',
         }.items():
             path = self.bin / name
             path.write_text("#!/bin/sh\n" + body + "\n")
@@ -41,13 +41,13 @@ class StartModeTest(unittest.TestCase):
         result = self.run_make()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.work / "calls").read_text().splitlines(),
-                         ["make:login-localhost-up:1:localhost:3182"])
+                         ["make:login-localhost-up:1:localhost:3182:1"])
 
     def test_explicit_prod_failure_does_not_fall_back_to_dev(self):
         result = self.run_make("prod", file_mode="dev\n")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual((self.work / "calls").read_text().splitlines(),
-                         ["python3:infra/prod/start.py"])
+                         ["python3:infra/prod/start.py:unset"])
 
     def test_invalid_mode_never_starts(self):
         for mode, file_mode in (("", "dev\n"), ("unknown", "dev\n"),
