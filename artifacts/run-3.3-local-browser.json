@@ -1,0 +1,588 @@
+{
+  "image": "sha256:921dff3f94f0d94740f4ec3a468e8ec280758842f2f92f2e704458a75941138f",
+  "rows": [
+    {
+      "label": "1 ru: встреча",
+      "actual": {
+        "api": [
+          "print-studio",
+          "city-archive"
+        ],
+        "html": [
+          [
+            "print-studio",
+            "city-archive"
+          ],
+          [
+            "print-studio",
+            "city-archive"
+          ]
+        ],
+        "sessions": [
+          [
+            "print-studio",
+            "city-archive"
+          ],
+          [
+            "print-studio",
+            "city-archive"
+          ]
+        ]
+      },
+      "expected": {
+        "api": [
+          "print-studio",
+          "city-archive"
+        ],
+        "html": [
+          [
+            "print-studio",
+            "city-archive"
+          ],
+          [
+            "print-studio",
+            "city-archive"
+          ]
+        ],
+        "sessions": [
+          [
+            "print-studio",
+            "city-archive"
+          ],
+          [
+            "print-studio",
+            "city-archive"
+          ]
+        ]
+      },
+      "status": "факт",
+      "starts": [
+        "2027-03-20T10:00:00+03:00",
+        "2027-03-27T16:00:00+05:00"
+      ],
+      "titles": [
+        [
+          "Студия печатной графики",
+          "Как читать городской архив"
+        ],
+        [
+          "Студия печатной графики",
+          "Как читать городской архив"
+        ]
+      ],
+      "headings": [],
+      "source": "Symfony, опубликованные записи Битрикса"
+    },
+    {
+      "label": "1 en: встреча",
+      "actual": {
+        "api": [
+          "print-studio",
+          "city-archive"
+        ],
+        "html": [
+          [
+            "print-studio",
+            "city-archive"
+          ],
+          [
+            "print-studio",
+            "city-archive"
+          ]
+        ],
+        "sessions": [
+          [
+            "print-studio",
+            "city-archive"
+          ],
+          [
+            "print-studio",
+            "city-archive"
+          ]
+        ]
+      },
+      "expected": {
+        "api": [
+          "print-studio",
+          "city-archive"
+        ],
+        "html": [
+          [
+            "print-studio",
+            "city-archive"
+          ],
+          [
+            "print-studio",
+            "city-archive"
+          ]
+        ],
+        "sessions": [
+          [
+            "print-studio",
+            "city-archive"
+          ],
+          [
+            "print-studio",
+            "city-archive"
+          ]
+        ]
+      },
+      "status": "факт",
+      "starts": [
+        "2027-03-20T10:00:00+03:00",
+        "2027-03-27T16:00:00+05:00"
+      ],
+      "titles": [
+        [
+          "Студия печатной графики (Russian)",
+          "Как читать городской архив (Russian)"
+        ],
+        [
+          "Студия печатной графики (Russian)",
+          "Как читать городской архив (Russian)"
+        ]
+      ],
+      "headings": [],
+      "source": "Symfony, опубликованные записи Битрикса"
+    },
+    {
+      "label": "1 en: Студия печатной графики",
+      "actual": {
+        "api": [
+          "print-studio"
+        ],
+        "html": [
+          [
+            "print-studio"
+          ],
+          [
+            "print-studio"
+          ]
+        ],
+        "sessions": [
+          [
+            "print-studio"
+          ],
+          [
+            "print-studio"
+          ]
+        ]
+      },
+      "expected": {
+        "api": [
+          "print-studio"
+        ],
+        "html": [
+          [
+            "print-studio"
+          ],
+          [
+            "print-studio"
+          ]
+        ],
+        "sessions": [
+          [
+            "print-studio"
+          ],
+          [
+            "print-studio"
+          ]
+        ]
+      },
+      "status": "факт",
+      "starts": [
+        "2027-03-20T10:00:00+03:00"
+      ],
+      "titles": [
+        [
+          "Студия печатной графики (Russian)"
+        ],
+        [
+          "Студия печатной графики (Russian)"
+        ]
+      ],
+      "headings": [
+        {
+          "text": "Студия печатной графики (in Russian)",
+          "label": "(in Russian)"
+        },
+        {
+          "text": "Студия печатной графики (in Russian)",
+          "label": "(in Russian)"
+        }
+      ],
+      "source": "Symfony, опубликованные записи Битрикса"
+    },
+    {
+      "label": "1 en: Студия печатной графики (in Russian)",
+      "actual": {
+        "api": [],
+        "html": [
+          [],
+          []
+        ],
+        "sessions": [
+          [],
+          []
+        ]
+      },
+      "expected": {
+        "api": [],
+        "html": [
+          [],
+          []
+        ],
+        "sessions": [
+          [],
+          []
+        ]
+      },
+      "status": "факт",
+      "starts": [],
+      "titles": [
+        [],
+        []
+      ],
+      "headings": [],
+      "source": "Symfony, опубликованные записи Битрикса",
+      "interpretation": "Сравнение с поиском без суффикса; обязанность игнорировать пометку не установлена."
+    },
+    {
+      "label": "2 Europe/Kaliningrad ru /",
+      "source": "тестовые ответы, не Symfony",
+      "text": "17:15 UTC+3",
+      "local": null,
+      "status": "факт"
+    },
+    {
+      "label": "2 Europe/Kaliningrad ru /events/audit-boundary",
+      "source": "тестовые ответы, не Symfony",
+      "text": "1 марта 2027 г. в 17:15",
+      "local": null,
+      "status": "факт"
+    },
+    {
+      "label": "2 Europe/Kaliningrad ru /me/events",
+      "source": "тестовые ответы, не Symfony",
+      "text": "1 марта 2027 г. в 17:15 (Москва)",
+      "local": "Ваше время: 1 марта 2027 г. в 16:15 (Europe/Kaliningrad)",
+      "status": "факт"
+    },
+    {
+      "label": "2 Europe/Kaliningrad ru /organizer/events",
+      "source": "тестовые ответы, не Symfony",
+      "text": "1 марта 2027 · 17:15 UTC+3",
+      "local": null,
+      "status": "факт"
+    },
+    {
+      "label": "2 Europe/Kaliningrad en /",
+      "source": "тестовые ответы, не Symfony",
+      "text": "17:15 UTC+3",
+      "local": null,
+      "status": "факт"
+    },
+    {
+      "label": "2 Europe/Kaliningrad en /events/audit-boundary",
+      "source": "тестовые ответы, не Symfony",
+      "text": "1 March 2027 at 17:15",
+      "local": null,
+      "status": "факт"
+    },
+    {
+      "label": "2 Europe/Kaliningrad en /me/events",
+      "source": "тестовые ответы, не Symfony",
+      "text": "1 March 2027 at 17:15 (Moscow)",
+      "local": "Your time: 1 March 2027 at 16:15 (Europe/Kaliningrad)",
+      "status": "факт"
+    },
+    {
+      "label": "2 Europe/Kaliningrad en /organizer/events",
+      "source": "тестовые ответы, не Symfony",
+      "text": "1 March 2027 · 17:15 UTC+3",
+      "local": null,
+      "status": "факт"
+    },
+    {
+      "label": "2 Asia/Vladivostok ru /",
+      "source": "тестовые ответы, не Symfony",
+      "text": "17:15 UTC+3",
+      "local": null,
+      "status": "факт"
+    },
+    {
+      "label": "2 Asia/Vladivostok ru /events/audit-boundary",
+      "source": "тестовые ответы, не Symfony",
+      "text": "1 марта 2027 г. в 17:15",
+      "local": null,
+      "status": "факт"
+    },
+    {
+      "label": "2 Asia/Vladivostok ru /me/events",
+      "source": "тестовые ответы, не Symfony",
+      "text": "1 марта 2027 г. в 17:15 (Москва)",
+      "local": "Ваше время: 2 марта 2027 г. в 00:15 (Asia/Vladivostok)",
+      "status": "факт"
+    },
+    {
+      "label": "2 Asia/Vladivostok ru /organizer/events",
+      "source": "тестовые ответы, не Symfony",
+      "text": "1 марта 2027 · 17:15 UTC+3",
+      "local": null,
+      "status": "факт"
+    },
+    {
+      "label": "2 Asia/Vladivostok en /",
+      "source": "тестовые ответы, не Symfony",
+      "text": "17:15 UTC+3",
+      "local": null,
+      "status": "факт"
+    },
+    {
+      "label": "2 Asia/Vladivostok en /events/audit-boundary",
+      "source": "тестовые ответы, не Symfony",
+      "text": "1 March 2027 at 17:15",
+      "local": null,
+      "status": "факт"
+    },
+    {
+      "label": "2 Asia/Vladivostok en /me/events",
+      "source": "тестовые ответы, не Symfony",
+      "text": "1 March 2027 at 17:15 (Moscow)",
+      "local": "Your time: 2 March 2027 at 00:15 (Asia/Vladivostok)",
+      "status": "факт"
+    },
+    {
+      "label": "2 Asia/Vladivostok en /organizer/events",
+      "source": "тестовые ответы, не Symfony",
+      "text": "1 March 2027 · 17:15 UTC+3",
+      "local": null,
+      "status": "факт"
+    },
+    {
+      "label": "3 клавиатура 320 px 100%",
+      "status": "факт",
+      "date": "2027-01-01",
+      "steps": [
+        {
+          "selector": "#catalog-dates summary",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": ".calendar-enhanced button[aria-label]:not([title])",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": "[aria-controls=catalog-extra-filters]",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": "[name=seats]",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": "[name=q]",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": "form a",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": "form a",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": "[name=q]",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": ".catalog h4 a",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": "main a[href^=\"/?\"]",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        }
+      ],
+      "returned": true,
+      "transitions": [
+        {
+          "action": "После отправки",
+          "url": "/?from=2027-01-01&to=2027-01-01&lang=ru&q=audit-no-matches-33&city=&theme=&seats=1&sort=start",
+          "history": 3,
+          "focus": "BODY",
+          "focusVisible": false,
+          "width": 320
+        },
+        {
+          "action": "После сброса",
+          "url": "/?lang=ru",
+          "history": 4,
+          "focus": "BODY",
+          "focusVisible": false,
+          "width": 320
+        },
+        {
+          "action": "Alt+Left: таймаут",
+          "url": "/?lang=ru",
+          "history": 4,
+          "focus": "BODY",
+          "focusVisible": false,
+          "width": 320
+        },
+        {
+          "action": "Контроль goBack",
+          "url": "/?from=2027-01-01&to=2027-01-01&lang=ru&q=audit-no-matches-33&city=&theme=&seats=1&sort=start",
+          "history": 4,
+          "focus": "BODY",
+          "focusVisible": false,
+          "width": 320
+        },
+        {
+          "action": "После возврата по ссылке карточки",
+          "url": "/?q=%D0%B3%D1%80%D0%B0%D1%84%D0%B8%D0%BA%D0%B8&sort=start&lang=ru",
+          "history": 7,
+          "focus": "BODY",
+          "focusVisible": false,
+          "width": 320
+        }
+      ],
+      "keyboardBack": false,
+      "fontPx": "16px"
+    },
+    {
+      "label": "3 клавиатура 320 px 200%",
+      "status": "факт",
+      "date": "2027-01-01",
+      "steps": [
+        {
+          "selector": "#catalog-dates summary",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": ".calendar-enhanced button[aria-label]:not([title])",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": "[aria-controls=catalog-extra-filters]",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": "[name=seats]",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": "[name=q]",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": "form a",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": "form a",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": "[name=q]",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": ".catalog h4 a",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        },
+        {
+          "selector": "main a[href^=\"/?\"]",
+          "visible": true,
+          "fits": true,
+          "width": 320
+        }
+      ],
+      "returned": true,
+      "transitions": [
+        {
+          "action": "После отправки",
+          "url": "/?from=2027-01-01&to=2027-01-01&lang=ru&q=audit-no-matches-33&city=&theme=&seats=1&sort=start",
+          "history": 3,
+          "focus": "BODY",
+          "focusVisible": false,
+          "width": 320
+        },
+        {
+          "action": "После сброса",
+          "url": "/?lang=ru",
+          "history": 4,
+          "focus": "BODY",
+          "focusVisible": false,
+          "width": 320
+        },
+        {
+          "action": "Alt+Left: таймаут",
+          "url": "/?lang=ru",
+          "history": 4,
+          "focus": "BODY",
+          "focusVisible": false,
+          "width": 320
+        },
+        {
+          "action": "Контроль goBack",
+          "url": "/?from=2027-01-01&to=2027-01-01&lang=ru&q=audit-no-matches-33&city=&theme=&seats=1&sort=start",
+          "history": 4,
+          "focus": "BODY",
+          "focusVisible": false,
+          "width": 320
+        },
+        {
+          "action": "После возврата по ссылке карточки",
+          "url": "/?q=%D0%B3%D1%80%D0%B0%D1%84%D0%B8%D0%BA%D0%B8&sort=start&lang=ru",
+          "history": 7,
+          "focus": "BODY",
+          "focusVisible": false,
+          "width": 320
+        }
+      ],
+      "keyboardBack": false,
+      "fontPx": "32px"
+    }
+  ],
+  "chromium": "142.0.7444.59"
+}
