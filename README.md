@@ -229,6 +229,17 @@ make -C product-test smoke
 Проверка `smoke` создаёт тестовый платёж и билет. Запускайте её на тестовом стенде.
 Обычный `make up` каталога не запускает двойники.
 
+## Проверка кода
+
+В `apps/web` после `npm ci` выполните `npm run lint` (Oxlint с проверкой
+типов) и `npm run fmt:check` (Oxfmt). Для исправления используйте
+`npm run lint:fix` и `npm run fmt`. Сгенерированный клиент Kubb не форматируется.
+
+В `apps/api` на PHP 8.5 после `composer install` с зависимостями для разработки
+выполните `composer lint` (PHPStan, уровень 5) и `composer fmt:check`
+(PHP CS Fixer, стандарт PSR-12). `composer fmt` применяет форматирование.
+Проверки не требуют запуска БД или Битрикса.
+
 ## Чтение мероприятий
 
 Типы и функции запросов сайта генерируются из `docs/architecture/account-api.yaml`.

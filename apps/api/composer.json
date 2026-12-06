@@ -10,5 +10,14 @@
     },
     "autoload": {
         "psr-4": {"App\\": "src/"}
+    },
+    "scripts": {
+        "lint": "phpstan analyse --no-progress",
+        "fmt": "php-cs-fixer fix",
+        "fmt:check": "php-cs-fixer fix --dry-run"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2",
+        "php-cs-fixer/shim": "^3"
     }
 }

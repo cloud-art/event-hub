@@ -6,6 +6,10 @@
     "api:check": "node scripts/check-generated.mjs",
     "dev": "next dev",
     "build": "next build",
+    "lint": "next typegen && oxlint --type-check",
+    "lint:fix": "next typegen && oxlint --type-check --fix",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -30,6 +34,9 @@
     "@types/node": "24.x",
     "@types/react": "19.x",
     "@types/react-dom": "19.x",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.0.2008",
     "tailwindcss": "4.x",
     "typescript": "5.x"
   }

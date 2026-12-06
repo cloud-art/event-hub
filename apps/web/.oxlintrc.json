@@ -1,0 +1,5 @@
+{
+  "plugins": ["typescript", "react", "nextjs"],
+  "options": { "typeAware": true },
+  "ignorePatterns": [".next/**", "lib/generated/**", "next-env.d.ts"]
+}

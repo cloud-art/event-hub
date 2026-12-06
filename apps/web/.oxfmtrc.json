@@ -1,0 +1,3 @@
+{
+  "ignorePatterns": [".next/**", "lib/generated/**", "next-env.d.ts", "package-lock.json"]
+}
