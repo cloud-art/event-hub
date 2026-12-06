@@ -1,0 +1,41 @@
+services:
+  export:
+    image: nginx:alpine
+    volumes: ["${ROUTE_STATE:?}/${ROUTE_EXPORT:?}:/usr/share/nginx/html/events:ro"]
+  sync:
+    image: &php ${COMPOSE_PROJECT_NAME:?}-php
+    environment:
+      BITRIX_EXPORT_URL: http://export/events
+    depends_on:
+      export: {condition: service_started}
+  init: {image: *php}
+  api: {image: *php}
+  account-mail: {image: *php}
+  confirmations: {image: *php}
+  participant-exports: {image: *php}
+  payment-notifications: {image: *php}
+  payment-reconciliation: {image: *php}
+  payment-refunds: {image: *php}
+  prepare:
+    image: *php
+    volumes: !override
+      - ${ROUTE_STATE:?}/credentials:/state
+      - ./infra/login/prepare.php:/opt/prepare.php:ro
+  route-browser:
+    build: ./infra/login/browser
+    profiles: [tools]
+    network_mode: host
+    entrypoint: [node, /opt/route.cjs]
+    environment:
+      HOME: /tmp
+      SNAPSHOT_ROUTE: "1"
+      WEB: ${ACCOUNT_WEB_ORIGIN:?}
+      API: ${ACCOUNT_API_ORIGIN:?}
+      GATEWAY: ${DEV_GATEWAY_ORIGIN:?}
+      MAILPIT: http://localhost:${LOGIN_MAILPIT_PORT:?}
+    volumes:
+      - ./infra/login/tests/handoff-browser.cjs:/opt/route.cjs:ro
+      - ${ROUTE_STATE:?}/credentials:/run:ro
+      - ${ROUTE_STATE:?}/browser:/state
+networks:
+  content: !override {internal: true}

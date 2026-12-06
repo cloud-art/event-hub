@@ -34,7 +34,7 @@ def run():
         os.close(lock)
 
 
-def run_locked(project, root):
+def inspect_copy(project, root):
     bx = project + "-bx"
     api = bx + "-catalog"
     network = bx + "-content"
@@ -79,6 +79,14 @@ def run_locked(project, root):
     for path in creds:
         require(path.resolve() == path and path.is_file() and path.stat().st_mode & 0o077 == 0,
                 "Нужны закрытые реквизиты этой копии: "+str(path))
+    return extra, creds
+
+
+def run_locked(project, root):
+    extra, creds = inspect_copy(project, root)
+    bx = project + "-bx"
+    api = bx + "-catalog"
+    network = bx + "-content"
     email = json.loads(creds[0].read_text())["email"]
     key = "audit-"+secrets.token_hex(12)
     browser_image = inspect("image", bx+"-wizard:latest")["Id"]

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 mode=${1:-normal}
-[[ $# -le 1 && ( $mode == normal || $mode == restart ) ]] || exit 2
+[[ $# -le 1 && ( $mode == normal || $mode == restart ) || $# == 2 && $mode == restart && $2 == equal ]] || exit 2
 cd "$(dirname "$0")"
 project=eh-refund-$(openssl rand -hex 12)
 export AUDIT_DB_PASSWORD=$(openssl rand -hex 24)
@@ -32,7 +32,7 @@ timeout 40 "${c[@]}" exec -T gateway sh -ec 'until wget -qO /dev/null http://127
 # Продолжаем тест в том же PHP-процессе, заменяем только обработчик возврата.
 restarted=0
 shopt -s lastpipe
-timeout 145 "${c[@]}" exec -T api php -d zend.assertions=1 tests/late-payment-after-start.php "$mode" |
+timeout 240 "${c[@]}" exec -T api php -d zend.assertions=1 tests/late-payment-after-start.php "$mode" "${2:-}" |
 while IFS= read -r line; do
     printf '%s\n' "$line"
     if [[ $mode == restart && $line == RESTART_REFUNDS ]]; then
@@ -41,3 +41,6 @@ while IFS= read -r line; do
     fi
 done
 [[ $mode != restart || $restarted == 1 ]]
+if [[ $# -lt 2 ]]; then
+    timeout 40 "${c[@]}" exec -T api php -d zend.assertions=1 tests/rescheduled-payment-boundary.php
+fi

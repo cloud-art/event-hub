@@ -34,7 +34,8 @@ try {
     putenv("PGAPPNAME=$schema");
     $projection = new EventProjection($db);
     $projection->migrate();
-    $batch = EventBatch::parse(file_get_contents('http://export:8090/events'));
+    $acceptance = $argv[1] ?? '';
+    $batch = EventBatch::parse(file_get_contents($acceptance === 'mail-chaos' ? 'php://stdin' : 'http://export:8090/events'));
     $event = &$batch['print-studio'];
     $event['published'] = true;
     $event['registrationOpensAt'] = '2000-01-01T00:00:00+03:00';
@@ -53,8 +54,19 @@ try {
     assert(sendRegistration('a', '', 'a@example.invalid')[0] === 400);
     assert(sendRegistration('a', 'invalid', 'bad-email')[0] === 422);
 
-    $acceptance = $argv[1] ?? '';
-    foreach (in_array($acceptance, ['mail-ok', 'mail-down'], true) ? ['hall'] : ['hall', 'online', 'quota'] as $race) {
+    if ($acceptance === 'mail-chaos') {
+        $waitProxy = static function (bool $enabled): void {
+            $deadline = microtime(true) + 40;
+            do {
+                $state = json_decode((string) @file_get_contents('http://smtp:8474/proxies/smtp'), true);
+                if (($state['enabled'] ?? null) === $enabled && $state['upstream'] === 'mailpit:1025') return;
+                usleep(100000);
+            } while (microtime(true) < $deadline);
+            throw new RuntimeException('Не дождались состояния SMTP-прокси.');
+        };
+        $waitProxy(false);
+    }
+    foreach (in_array($acceptance, ['mail-ok', 'mail-down', 'mail-chaos'], true) ? ['hall'] : ['hall', 'online', 'quota'] as $race) {
         $mode = $race === 'quota' ? 'online' : $race;
         if ($race === 'quota') {
             $held = array_fill_keys(array_map(fn ($n) => "held$n@example.invalid", range(1, 9)), 'online');
@@ -100,7 +112,16 @@ try {
         assert($statuses === [200, 409]);
     }
     if ($acceptance) {
-        $delivery = new \App\Registration\ConfirmationDelivery($db, 'smtp://mailpit:1025');
+        $delivery = new \App\Registration\ConfirmationDelivery($db, $acceptance === 'mail-chaos' ? 'smtp://smtp:1025' : 'smtp://mailpit:1025');
+        if ($acceptance === 'mail-chaos') {
+            assert($delivery->deliverNext());
+            assert($db->query('SELECT count(*) FROM registration_confirmations WHERE attempts=1 AND last_error IS NOT NULL AND sent_at IS NULL')->fetchColumn() === 1);
+            $inbox = json_decode(file_get_contents('http://mailpit:8025/api/v1/messages'), true, flags: JSON_THROW_ON_ERROR);
+            assert($inbox['total'] === 0);
+            echo "Запись подтверждена; первая отправка не удалась, почтовый ящик пуст.\n";
+            sleep(16);
+            $waitProxy(true);
+        }
         if ($acceptance === 'mail-down') {
             // Закрытый порт отдельного Mailpit: настоящий отказ соединения, без изменения рабочего SMTP.
             assert((new \App\Registration\ConfirmationDelivery($db, 'smtp://mailpit:1026'))->deliverNext());
@@ -110,6 +131,9 @@ try {
             sleep(16);
         }
         assert($delivery->deliverNext() && !$delivery->deliverNext());
+        if ($acceptance === 'mail-chaos') {
+            assert($db->query('SELECT count(*) FROM registration_confirmations WHERE attempts=2 AND last_error IS NULL AND sent_at IS NOT NULL')->fetchColumn() === 1);
+        }
         $counts = [];
         foreach (['registration_groups','registrations','seat_allocations','registration_confirmations'] as $table) {
             $counts[$table] = $db->query("SELECT count(*) FROM $table")->fetchColumn();

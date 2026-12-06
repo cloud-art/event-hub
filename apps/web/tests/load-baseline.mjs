@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 
 const exec = promisify(execFile);
 
-function localUrl(value) {
+export function localUrl(value) {
   const url = new URL(value);
   if (url.protocol !== "http:" || !["127.0.0.1", "[::1]"].includes(url.hostname)
     || url.username || url.password || url.search || url.hash) {
@@ -149,7 +149,7 @@ export async function run(env, accounts, collect = sample) {
   stop.abort();
   await sampling;
   return {
-    startedAt, elapsedMs, durationMs, visitorCount, urls,
+    startedAt, monotonicStartMs: start, elapsedMs, durationMs, visitorCount, urls,
     profile: { apiShare, registrationAccounts: accounts.length, pollOffsetsMs: [100, 2100],
       composeProject: env.LOAD_COMPOSE_PROJECT ?? null },
     summary: summarize(results),

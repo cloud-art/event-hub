@@ -24,7 +24,9 @@ export default async function Home({ searchParams }: {
   return <main className="mt-3 min-[681px]:mt-4">
     {!!events?.length && <EventPosters events={events} lang={lang} langQuery={filtered ? `?${selection}` : langQuery} />}
     <CatalogFilters lang={lang} langQuery={langQuery} params={params.toString()} options={all ?? events ?? []} />
-    {events?.length ? <EventSchedule events={events} lang={lang} citySelected={params.has("city")} langQuery={filtered ? `?${selection}` : langQuery} /> :
-      <PosterMessage state={events === null ? "error" : filtered ? "noMatches" : "unpublished"} lang={lang} />}
+    <section id="catalog-results" tabIndex={-1} aria-label={en ? "Search results" : "Результаты поиска"}>
+      {events?.length ? <EventSchedule events={events} lang={lang} citySelected={params.has("city")} langQuery={filtered ? `?${selection}` : langQuery} /> :
+        <PosterMessage state={events === null ? "error" : filtered ? "noMatches" : "unpublished"} lang={lang} />}
+    </section>
   </main>;
 }

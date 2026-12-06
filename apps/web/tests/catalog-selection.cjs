@@ -73,7 +73,7 @@ const { chromium } = require('/opt/node_modules/playwright-core');
     assert.deepEqual(await ids(p), ['city-archive']);
     const reset = p.getByRole('link', { name: /сбросить/i });
     await reset.click();
-    await p.waitForURL(new URL('/', root).href);
+    await p.waitForURL(new URL('/#catalog-query', root).href);
     await wait(p);
     assert.equal(await q.inputValue(), '');
     assert.deepEqual(await ids(p), seedEvents);

@@ -1,0 +1,64 @@
+name: eventhub-load32
+x-php: &php
+  image: ${LOAD_PHP_IMAGE:-eventhub-prod-test-3feb18468b-api:local}
+  environment:
+    DB_DSN: pgsql:host=db;dbname=load32
+    DB_USER: load32
+    DB_PASSWORD: isolated-fixture
+    CONTENT_SOURCE: bitrix
+  volumes:
+    - ../../apps/api/src:/app/src:ro
+    - ../../apps/api/bin:/app/bin:ro
+    - ../../apps/api/public:/app/public:ro
+    - ../../apps/api/config:/app/config:ro
+    - ../../apps/api/migrations:/app/migrations:ro
+services:
+  db:
+    image: postgres:17-alpine
+    environment: {POSTGRES_DB: load32, POSTGRES_USER: load32, POSTGRES_PASSWORD: isolated-fixture}
+    volumes: [load32-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "load32"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+  seed:
+    <<: *php
+    volumes:
+      - ./seed.php:/load/seed.php:ro
+      - ${LOAD_STATE:?}/snapshot.json:/load/snapshot.json:ro
+      - ../../apps/api/src:/app/src:ro
+      - ../../apps/api/migrations:/app/migrations:ro
+    command: [php, /load/seed.php]
+  fpm:
+    <<: *php
+    command: [php-fpm, -F]
+  api:
+    image: nginx:alpine
+    environment: {EVENTHUB_FPM: "fpm:9000"}
+    volumes:
+      - ../prod/nginx.conf:/etc/nginx/templates/default.conf.template:ro
+      - ../nginx/access.conf:/etc/nginx/conf.d/00-access.conf:ro
+  web:
+    image: ${LOAD_WEB_IMAGE:-eventhub-prod-test-3feb18468b-web:latest}
+    environment: {API_BASE_URL: "http://api:8080", CONTENT_SOURCE: bitrix}
+  smtp:
+    image: axllent/mailpit:v1.32.0
+  confirmations:
+    <<: *php
+    command: [php, bin/confirmations.php]
+  browser:
+    image: eventhub-prod-test-3feb18468b-browser:latest
+    entrypoint: [node, -e]
+    command:
+      - "require('/opt/node_modules/playwright-core').chromium.launchServer({executablePath:'/usr/bin/chromium',host:'0.0.0.0',port:9333,wsPath:'load32'}).catch(e=>{console.error(e);process.exit(1)})"
+  entry:
+    image: nginx:alpine
+    networks: [default, loopback]
+    volumes: [./entry.conf:/etc/nginx/conf.d/default.conf:ro]
+    ports: ["127.0.0.1::3000", "127.0.0.1::8080", "127.0.0.1::9333"]
+networks:
+  default: {internal: true}
+  loopback: {}
+volumes:
+  load32-db: {}

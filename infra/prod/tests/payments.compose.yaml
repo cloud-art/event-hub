@@ -1,8 +1,22 @@
 services:
   entry:
     ports: !reset []
-  sync:
-    networks: [default, test-content]
+  export:
+    image: node:22-alpine
+    user: node
+    read_only: true
+    volumes:
+      - ${TEST_STATE:?}/export:/snapshot:ro
+    command:
+      - node
+      - -e
+      - |
+        const fs = require('node:fs');
+        require('node:http').createServer((req,res) => {
+          if (req.method !== 'GET' || req.url !== '/events') { res.writeHead(404).end(); return; }
+          res.setHeader('content-type','application/json');
+          res.end(fs.readFileSync(fs.existsSync('/snapshot/phase') ? '/snapshot/phase' : '/snapshot/events'));
+        }).listen(8090);
   flags:
     image: nginx:alpine
     volumes:
@@ -27,8 +41,10 @@ services:
     image: nginx:alpine
     volumes:
       - ./infra/prod/tests/payment-page.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/prod/tests/payments-api.conf:/etc/nginx/conf.d/test-api.conf:ro
       - ${TEST_STATE:?}:/run/tls:ro
     networks:
-      default: {aliases: [pay.eventhub.test]}
+      default: {aliases: [pay.eventhub.test, api.eventhub.test]}
+    depends_on: [http, gateway]
 networks:
-  test-content: {external: true, name: "${TEST_CONTENT_NETWORK:?}"}
+  default: {internal: true}

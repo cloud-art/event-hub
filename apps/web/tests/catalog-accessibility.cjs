@@ -6,6 +6,7 @@ const { chromium } = require('/opt/node_modules/playwright-core');
   try {
     const page = await browser.newPage({ viewport: { width: 320, height: 740 },
       isMobile: true, hasTouch: true, deviceScaleFactor: 1, locale: 'ru-RU' });
+    page.setDefaultTimeout(15000);
     const base = process.env.WEB_URL || 'http://web:3000';
     const selection = `${base}/?lang=ru&sort=start`;
     const response = await page.goto(selection);
@@ -55,9 +56,13 @@ const { chromium } = require('/opt/node_modules/playwright-core');
       }
       console.log(JSON.stringify({ view, ...metrics, widthAtDoubleText: large }));
       if (view === 'каталог') {
-        for (let i = 0; i < 40 && !await card.evaluate(e => e === document.activeElement); i++)
+        for (let i = 0; i < 150 && !await card.evaluate(e => e === document.activeElement); i++)
           await page.keyboard.press('Tab');
-        assert(await card.evaluate(e => e === document.activeElement && getComputedStyle(e).outlineStyle !== 'none'));
+        const focus = await card.evaluate(e => ({
+          reached: e === document.activeElement, visible: e.matches(':focus-visible'),
+          outline: getComputedStyle(e).outlineStyle, rowOutline: getComputedStyle(e.closest('li')).outlineStyle,
+        }));
+        assert.ok(focus.reached && focus.visible && [focus.outline, focus.rowOutline].some(s => s !== 'none'), JSON.stringify(focus));
         await page.keyboard.press('Enter');
       }
     }
@@ -65,13 +70,33 @@ const { chromium } = require('/opt/node_modules/playwright-core');
     for (const url of [selection, new URL(path, base).href]) {
       const raw = await page.request.get(url, { headers: { 'User-Agent': 'TelegramBot (like TwitterBot)' } });
       const html = await raw.text();
-      console.log(JSON.stringify(await page.evaluate(({ html, status, robots }) => {
+      const meta = await page.evaluate(({ html, status, robots }) => {
         const doc = new DOMParser().parseFromString(html, 'text/html');
         return { status, title: doc.title, heading: doc.querySelector('main h1')?.textContent,
           description: doc.querySelector('meta[name=description]')?.content ?? null,
-          og: [...doc.querySelectorAll('meta[property^="og:"]')].map(e => e.getAttribute('property')),
+          og: Object.fromEntries([...doc.querySelectorAll('meta[property^="og:"]')].map(e => [e.getAttribute('property'), e.content])),
           robots: doc.querySelector('meta[name=robots]')?.content ?? robots };
-      }, { html, status: raw.status(), robots: raw.headers()['x-robots-tag'] ?? null })));
+      }, { html, status: raw.status(), robots: raw.headers()['x-robots-tag'] ?? null });
+      assert.equal(meta.status, 200);
+      for (const text of [meta.title, meta.heading, meta.description, meta.og['og:title'], meta.og['og:description']])
+        assert.ok(text?.trim());
+      assert.doesNotMatch(meta.robots ?? '', /\b(noindex|none)\b/i);
+      console.log(JSON.stringify(meta));
     }
+    const back = page.getByRole('link', { name: 'К расписанию' });
+    await back.focus();
+    await back.press('Enter');
+    const focused = async id => { await page.waitForFunction(id => document.activeElement?.id === id, id); };
+    await focused('catalog-results');
+    const search = page.getByRole('searchbox');
+    await search.fill('нетсовпадений0312');
+    await search.press('Enter');
+    await page.getByRole('status').filter({ hasText: 'ничего не найдено' }).waitFor();
+    await focused('catalog-results');
+    const reset = page.getByRole('link', { name: 'Сбросить фильтры' });
+    await reset.press('Enter');
+    await focused('catalog-query');
+    assert.equal(await search.inputValue(), '');
+    console.log('Фокус: возврат к выдаче, пустая выдача после поиска, поле после сброса.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

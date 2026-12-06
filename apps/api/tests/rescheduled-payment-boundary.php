@@ -14,7 +14,7 @@ try {
     $projection = new EventProjection($db);
     $projection->migrate();
     $worker = new PaymentNotifications($db);
-    foreach ([-1=>'confirmed', 0=>'confirmed', 1=>'deferred_recovery'] as $offset=>$expected) {
+    foreach ([-1=>'confirmed', 0=>'confirmed', 1=>'refund_after_start'] as $offset=>$expected) {
         $id = 'boundary-'.($offset+1);
         $event = ['id'=>$id,'published'=>true,'format'=>'onsite','price'=>'2.00','hallCapacity'=>1,
             'registrationOpensAt'=>'2000-01-01T12:00:00+00:00','startsAt'=>'2100-01-01T12:00:00+00:00'];
@@ -30,7 +30,7 @@ try {
             'status'=>'succeeded','paid'=>true,'amount'=>['value'=>'2.00','currency'=>'RUB'],
             'captured_at'=>$start->modify("$offset seconds")->format(DATE_ATOM),
         ]], JSON_THROW_ON_ERROR);
-        foreach ([$expected, $expected === 'confirmed' ? 'already_processed' : $expected] as $outcome) {
+        foreach ([$expected, 'already_processed'] as $outcome) {
             $insert = $db->prepare('INSERT INTO gateway_notifications(event_id,payload) VALUES(gen_random_uuid(),?) RETURNING event_id');
             $insert->execute([$payload]);
             $notification = $insert->fetchColumn();

@@ -69,3 +69,33 @@ docker compose -p eventhub-last-seat-race -f infra/last-seat/compose.yaml down
 Первый пробный запуск неверно считал общий размер почты вместо результатов
 поиска по адресу; его лог не засчитан. Успешные логи указаны в строке NFR-001.
 Вход, публичный HTTP-маршрут, платёжный шлюз и нагрузка в эту проверку не входят.
+
+## Автоматический отказ почты
+
+6 декабря 2026 года, проект `eh-mailcheck-13b6a2`, рабочее дерево поверх `35d6ef5`.
+Профиль `infra/last-seat/mail-chaos.yaml` поднимает свой PostgreSQL, Mailpit,
+SMTP-прокси и генератор `product-test/doubles/src/mail-chaos.js` без портов хоста
+и внешних сетей. Тест получает снимок тестового экспорта Битрикса с `print-studio`
+через стандартный ввод. Меняются только условия карточки в тестовой схеме.
+
+Команды из корня (Bash, в `export_container` указать контейнер экспорта тестовой CMS):
+
+```bash
+set -o pipefail
+export_container=eventhub-login-bx-export-1
+c=(docker compose -p "eh-mailcheck-$(openssl rand -hex 6)" -f infra/last-seat/mail-chaos.yaml)
+timeout 150 "${c[@]}" build test mail-chaos
+timeout 10 docker exec "$export_container" php83 -r 'readfile("http://localhost:8090/events");' |
+  timeout 120 "${c[@]}" run --rm -T test
+timeout 15 "${c[@]}" logs --no-color mail-chaos
+timeout 45 "${c[@]}" down --volumes --rmi local
+```
+
+В журнале `outage_started` в 10:47:10.165 UTC и `outage_finished` в 10:47:32.170 UTC.
+В период отказа два запроса на последнее место дали `200 confirmed` и `409 insufficient`;
+повтор команд вернул те же ответы. Первая отправка получила `curl:7`, Mailpit был пуст.
+После автоматического восстановления повтор через тот же `smtp:1025` доставил одно
+письмо победителю, проигравшему ни одного. В БД остались одна группа, запись, место
+и одно доставленное задание с двумя попытками. Следующий вызов обработчика не нашёл
+работы. Код завершения теста 0. Проверены контроллер и обработчик доставки без
+браузера; это 22 секунды полного отказа, не замер медленного SMTP и не приёмка оплаты.

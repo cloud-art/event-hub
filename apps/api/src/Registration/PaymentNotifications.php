@@ -100,6 +100,12 @@ final class PaymentNotifications
             return 'refund_after_withdrawal';
         }
         if ($group['late']) {
+            if ($afterStart && $group['withdrawal_requested_at'] === null) {
+                $this->db->prepare('DELETE FROM seat_allocations WHERE event_id=? AND allocation_key=? AND expires_at IS NOT NULL')
+                    ->execute([$group['event_id'],$hold]);
+                $this->queueRefund($payment,$amount);
+                return 'refund_after_start';
+            }
             $modes = [];
             foreach ($people as [,$email,$mode]) $modes[$email] = $mode;
             if ($afterStart) {

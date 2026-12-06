@@ -148,10 +148,11 @@ login-up|login-localhost-up)
         $access = new App\Organizer\Participants(new PDO(getenv("DB_DSN"),getenv("DB_USER"),getenv("DB_PASSWORD")));
         $deadline = time()+60;
         do {
-            if (array_column($access->events((int)$argv[1]),"id") === ["print-studio"]) exit(0);
+            $ids = array_column($access->events((int)$argv[1]), "id");
+            if ($argv[2] === "1" ? in_array("print-studio", $ids, true) : $ids === ["print-studio"]) exit(0);
             sleep(1);
         } while (time()<$deadline);
-        fwrite(STDERR,"Не подтверждено назначение из Битрикса.\n"); exit(1);' "$organizer"
+        fwrite(STDERR,"Не подтверждено назначение из Битрикса.\n"); exit(1);' "$organizer" "$existing"
     if [ -n "$overlay" ]; then
         echo "Откройте $ACCOUNT_WEB_ORIGIN/login в обычном браузере. Организатор: .local-login/organizer.json"
         if [ "$demo" = 1 ]; then

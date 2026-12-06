@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -eu
+[[ ${LOAD_COMPOSE_PROJECT:-} =~ ^eh-load32-[a-z0-9]{8}$ ]]
+exec docker compose --env-file /dev/null -p "$LOAD_COMPOSE_PROJECT" -f infra/load32/compose.yaml \
+  exec -T -e 'PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=3000' db psql -U load32 -d load32 "$@"

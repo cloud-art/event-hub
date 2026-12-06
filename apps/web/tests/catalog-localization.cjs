@@ -129,7 +129,7 @@ async function run() {
           [lang === 'en' ? translated[1] : originals.find(e => e.id === ids[1]).title]);
       }
       await copy.getByRole('link', { name: lang === 'en' ? 'Reset filters' : 'Сбросить фильтры' }).click();
-      await copy.waitForURL(base + path);
+      await copy.waitForURL(base + path + '#catalog-query');
       assert.equal(await copy.locator('[name=q]').inputValue(), '');
       await copy.close();
       await page.close();

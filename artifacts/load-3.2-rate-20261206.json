@@ -1,0 +1,55 @@
+{
+  "observations": [
+    {
+      "account": "A",
+      "status": 409,
+      "error": "insufficient",
+      "retryAfter": null
+    },
+    {
+      "account": "A",
+      "status": 409,
+      "error": "insufficient",
+      "retryAfter": null
+    },
+    {
+      "account": "A",
+      "status": 409,
+      "error": "insufficient",
+      "retryAfter": null
+    },
+    {
+      "account": "A",
+      "status": 409,
+      "error": "insufficient",
+      "retryAfter": null
+    },
+    {
+      "account": "A",
+      "status": 409,
+      "error": "insufficient",
+      "retryAfter": null
+    },
+    {
+      "account": "A",
+      "status": 429,
+      "error": "rate_limited",
+      "retryAfter": "60"
+    },
+    {
+      "account": "B",
+      "status": 409,
+      "error": "insufficient",
+      "retryAfter": null
+    },
+    {
+      "account": "A",
+      "status": 409,
+      "error": "insufficient",
+      "retryAfter": null
+    }
+  ],
+  "groupsBefore": 100,
+  "groupsAfter": 100,
+  "unchangedGroupsSha256": "bfbf0547ebd35de3b1d4d2b9a89bcb55193b08a39523f95cb94db8d2cb4a0e1a"
+}

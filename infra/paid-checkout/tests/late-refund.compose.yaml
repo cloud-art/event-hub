@@ -40,8 +40,8 @@ services:
       GATEWAY_SECRET: ${AUDIT_GATEWAY_SECRET:?}
       GATEWAY_WEBHOOK_URL: http://api:8080/webhooks/gateway
       GATEWAY_WEBHOOK_DUPLICATE_RATE: "1"
-      GATEWAY_WEBHOOK_LATE_RATE: "0"
-      GATEWAY_WEBHOOK_LATE_MAX_SECONDS: "5"
+      GATEWAY_WEBHOOK_LATE_RATE: "1"
+      GATEWAY_WEBHOOK_LATE_MAX_SECONDS: "30"
       GATEWAY_ERROR_RATE: "0"
       GATEWAY_TIMEOUT_RATE: "0"
     healthcheck: {test: [CMD, wget, -qO-, "http://127.0.0.1:8080/health"], interval: 1s, timeout: 2s, retries: 30}

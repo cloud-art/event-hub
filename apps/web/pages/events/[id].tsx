@@ -60,7 +60,7 @@ function HallAvailability({ id, initial, lang, online }: { id: string; initial: 
 
 export default function EventPage({ event, time, remaining, resolvedUrl, apiOrigin, lang, catalogPath }: InferGetServerSidePropsType<typeof getServerSideProps>) {
   const en = lang === "en";
-  const catalogLink = <Link className="inline-flex min-h-11 items-center gap-1 font-semibold no-underline" href={catalogPath}><span aria-hidden="true">‹</span>{en ? "Back to events" : "К расписанию"}</Link>;
+  const catalogLink = <a className="inline-flex min-h-11 items-center gap-1 font-semibold no-underline" href={`${catalogPath}#catalog-results`}><span aria-hidden="true">‹</span>{en ? "Back to events" : "К расписанию"}</a>;
   const [returnTo, setReturnTo] = useState(resolvedUrl);
   useEffect(() => {
     const update = () => setReturnTo(location.pathname + location.search + location.hash);

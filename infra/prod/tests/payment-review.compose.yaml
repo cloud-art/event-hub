@@ -6,7 +6,9 @@ services:
     environment:
       SMTP_URL: smtp://mail:1025
       MAIL_FROM: test@example.invalid
-    volumes:
+    volumes: !override
+      - ../../../infra/source/events.json:/events.json:ro
+      - ./incident.php:/exercise.php:ro
       - receipts:/var/lib/eventhub/payment-review
     command: ["sleep", "infinity"]
 volumes:
