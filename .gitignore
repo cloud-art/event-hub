@@ -6,3 +6,6 @@ apps/web/*.tsbuildinfo
 apps/bitrix/.local/
 .local-login/
 .eventhub-env
+__pycache__/
+/wget-log
+/wget-log.[0-9]*
