@@ -2,4 +2,5 @@
 !Dockerfile
 !wizard.cjs
 !serve.sh
+!unpack-prod.sh
 !export-router.php

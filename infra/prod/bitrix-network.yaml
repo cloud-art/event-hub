@@ -1,0 +1,4 @@
+services:
+  bitrix-network-check:
+    image: nginx:alpine
+    entrypoint: ["true"]

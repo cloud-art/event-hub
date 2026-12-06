@@ -1,0 +1,81 @@
+services:
+  bitrix-unpack:
+    profiles: [bitrix]
+    build: {context: apps/bitrix, target: cms}
+    volumes: [bitrix-www:/store]
+    working_dir: /store
+    command: ["sh", "/opt/unpack-prod.sh"]
+  bitrix-db:
+    profiles: [bitrix]
+    image: mysql:8.0
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_DATABASE: bx
+      MYSQL_USER: bx
+      MYSQL_PASSWORD: ${BX_DB_PASSWORD:?}
+      MYSQL_ROOT_PASSWORD: ${BX_ROOT_PASSWORD:?}
+    volumes: [bitrix-db:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -ubx bx -e 'SELECT 1'"]
+      interval: 3s
+      timeout: 3s
+      retries: 45
+  cms:
+    profiles: [bitrix]
+    build: {context: apps/bitrix, target: cms}
+    restart: unless-stopped
+    command: ["php83", "-d", "short_open_tag=On", "-d", "date.timezone=Europe/Moscow", "-d", "memory_limit=512M", "-d", "max_input_vars=10000", "-S", "0.0.0.0:8080", "-t", "/www"]
+    environment:
+      EVENTHUB_STATUS_API: http://entry:8080
+      BITRIX_STATUS_TOKEN: ${BITRIX_STATUS_TOKEN:?}
+    volumes:
+      - type: volume
+        source: bitrix-www
+        target: /www
+        volume: {subpath: site, nocopy: true}
+      - ./apps/bitrix/local/modules/eventhub.content:/www/local/modules/eventhub.content:ro
+      - ./infra/source/events.json:/dist/events.json:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/favicon.ico"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  bitrix-admin:
+    profiles: [bitrix]
+    image: nginx:alpine
+    restart: unless-stopped
+    ports: ["127.0.0.1:${BITRIX_PORT:-8182}:80"]
+    volumes: [./infra/prod/bitrix-admin.conf:/etc/nginx/conf.d/default.conf:ro]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -T 10 -qO- 'http://127.0.0.1/bitrix/admin/index.php?lang=ru' | grep -q USER_LOGIN"]
+      interval: 10s
+      timeout: 12s
+      retries: 5
+  bitrix-export:
+    profiles: [bitrix]
+    build: {context: apps/bitrix, target: cms}
+    restart: unless-stopped
+    command: ["php83", "-S", "0.0.0.0:8090", "/opt/export-router.php"]
+    volumes:
+      - type: volume
+        source: bitrix-www
+        target: /www
+        volume: {subpath: site, nocopy: true}
+      - ./apps/bitrix/local/modules/eventhub.content:/www/local/modules/eventhub.content:ro
+    healthcheck:
+      test: ["CMD", "wget", "-T", "15", "-qO", "/dev/null", "http://127.0.0.1:8090/events"]
+      interval: 10s
+      timeout: 16s
+      retries: 5
+  bitrix-wizard:
+    profiles: [bitrix]
+    build: {context: apps/bitrix, target: wizard}
+    environment:
+      BX_DB_HOST: bitrix-db
+      BX_DB_PASSWORD: ${BX_DB_PASSWORD:?}
+      BX_ADMIN_PASSWORD: ${BX_ADMIN_PASSWORD:?}
+      BX_ADMIN_EMAIL: ${BX_ADMIN_EMAIL:?}
+volumes:
+  bitrix-www:
+  bitrix-db:

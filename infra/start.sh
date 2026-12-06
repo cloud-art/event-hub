@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-mode=${EVENTHUB_ENV-}
+mode=${EVENTHUB_ENV-dev}
 if [ -z "${EVENTHUB_ENV+x}" ] && [ -f .eventhub-env ]; then
     mode=$(cat .eventhub-env)
 fi

@@ -7,6 +7,7 @@ import uuid
 from urllib.parse import urlsplit
 
 import release_preflight
+import managed_bitrix
 from release_control import DEFAULT_RETAIN_SECONDS, Release, existing_state, names, pin
 
 
@@ -41,7 +42,11 @@ web = endpoint("ACCOUNT_WEB_ORIGIN", {"https"}, True)
 api = endpoint("ACCOUNT_API_ORIGIN", {"https"}, True)
 if web == api:
     fail("ACCOUNT_API_ORIGIN (нужен отдельный адрес API)")
-endpoint("BITRIX_EXPORT_URL", {"http", "https"})
+external = "BITRIX_EXPORT_URL" in os.environ
+if external:
+    endpoint("BITRIX_EXPORT_URL", {"http", "https"})
+else:
+    os.environ["BITRIX_EXPORT_URL"] = managed_bitrix.EXPORT
 required("BITRIX_STATUS_TOKEN")
 endpoint("UNLEASH_FEATURES_URL", {"https", "http"})
 required("UNLEASH_CLIENT_TOKEN")
@@ -64,6 +69,8 @@ ports = [os.getenv(key, default) for key, default in
          (("PROD_WEB_PORT", "3280"), ("PROD_API_PORT", "8280"))]
 if any(not re.fullmatch(r"[1-9][0-9]{0,4}", p) or int(p) > 65535 for p in ports) or ports[0] == ports[1]:
     fail("PROD_WEB_PORT / PROD_API_PORT")
+if not external:
+    ports.append(managed_bitrix.configuration(required, fail, ports))
 
 project = os.getenv("EVENTHUB_PROD_PROJECT", "eventhub-prod")
 if not re.fullmatch(r"eventhub-prod(?:-[a-z0-9-]+)?", project):
@@ -102,7 +109,7 @@ def check_entry():
                        check=True, timeout=15)
 
 
-def start():
+def start(directory):
     # Не наследуем профили кандидата или автоматическое удаление соседних сервисов.
     for key in ("COMPOSE_PROFILES", "COMPOSE_REMOVE_ORPHANS", "COMPOSE_ENV_FILES",
                 "EVENTHUB_BLUE_API", "EVENTHUB_BLUE_WEB", "EVENTHUB_GREEN_API", "EVENTHUB_GREEN_WEB",
@@ -150,6 +157,27 @@ def start():
     archive = os.getenv("EVENTHUB_INITIAL_DUMP")
     if archive and (bootstrap or services):
         sys.exit("Начальный перенос разрешён только в новый проект без тома и контейнеров приложения.")
+    delivery_pending = False
+    if not external:
+        if not bootstrap and not services and action not in ("update", "resume"):
+            sys.exit("Для отката и очистки нужен работающий вход.")
+        if archive:
+            sys.exit("Для начального переноса укажите действующий внешний источник.")
+        cms = managed_bitrix.Installation(project, directory)
+        delivery_pending = cms.prepare(bool(bootstrap or services), ports)
+    elif directory and (directory / "bitrix-phase").exists():
+        sys.exit("Для этого проекта зарегистрирована управляемая CMS. Смена источника запрещена.")
+
+    def confirm_content():
+        if delivery_pending:
+            from content_delivery import check_delivery
+            check_delivery()
+            cms.mark("delivered")
+        elif external:
+            subprocess.run([*compose, "exec", "-T", "sync", "php", "-r",
+                            "exit(is_array(json_decode(@file_get_contents(getenv('BITRIX_EXPORT_URL')),true))?0:1);"],
+                           check=True, timeout=20)
+
     if services:
         expected = set(read(*compose, "config", "--services").splitlines())
         shared = expected - set(names("blue")) - {"init"}
@@ -159,6 +187,7 @@ def start():
         state = existing_state(control.load(), shared, running)
         control.operate(state, requested, action, services["db"])
         check_entry()
+        confirm_content()
         return
 
     if action not in ("update", "resume"):
@@ -213,6 +242,7 @@ def start():
             control.run("up", "--no-deps", "--no-build", "-d", "--wait", *sorted(shared), timeout=180)
             control.operate(state, requested, action, read(*compose, "ps", "-q", "db"))
             check_entry()
+            confirm_content()
             return
         sys.exit("Нет состояния выпуска для существующей БД. Автоматический выбор bootstrap запрещён.")
     control.write_route("blue", offline=True)
@@ -220,11 +250,12 @@ def start():
                    check=True, timeout=360)
     check_entry()
     control.save({"active": "blue", "slots": {"blue": list(pair)}, "pending": None})
+    confirm_content()
     print(f"EventHub: {web} (API: {api}); начальный комплект: API {pair[0]}, сайт {pair[1]}.")
 
 
 try:
-    with release_preflight.guard(project):
-        start()
+    with release_preflight.guard(project) as directory:
+        start(directory)
 except (RuntimeError, subprocess.SubprocessError) as error:
     sys.exit(f"Промышленная операция остановлена: {error}")

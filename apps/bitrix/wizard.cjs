@@ -1,5 +1,5 @@
 const { chromium } = require('playwright-core');
-const base = 'http://cms:8080';
+const base = process.env.BX_WIZARD_ORIGIN || 'http://cms:8080';
 const adminPath = '/bitrix/admin/index.php?lang=ru';
 
 async function checkAdmin(page) {
@@ -30,13 +30,13 @@ async function install(page) {
     await next.click();
     await next.click();
     for (const [name, value] of Object.entries({
-        host: 'db', user: 'bx', database: 'bx', password: process.env.BX_DB_PASSWORD,
+        host: process.env.BX_DB_HOST || 'db', user: 'bx', database: 'bx', password: process.env.BX_DB_PASSWORD,
     })) await field(name).fill(value);
     await next.click();
     await field('admin_password').waitFor({ timeout: 150000 });
     for (const [name, value] of Object.entries({
         login: 'admin', admin_password: process.env.BX_ADMIN_PASSWORD,
-        admin_password_confirm: process.env.BX_ADMIN_PASSWORD, email: 'admin@example.invalid',
+        admin_password_confirm: process.env.BX_ADMIN_PASSWORD, email: process.env.BX_ADMIN_EMAIL || 'admin@example.invalid',
         user_name: 'Администратор', user_surname: 'EventHub',
     })) await field(name).fill(value);
     await next.click();
@@ -56,4 +56,4 @@ async function install(page) {
     } finally {
         await browser.close();
     }
-})().catch(error => { console.error(error.message); process.exitCode = 1; });
+})().catch(error => { console.error(process.env.BX_DB_HOST ? 'Мастер Битрикса не подтвердил установку или вход.' : error.message); process.exitCode = 1; });

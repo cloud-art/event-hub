@@ -35,7 +35,7 @@ def guard(project):
             raise RuntimeError("Уже выполняется выпуск или откат этого проекта.") from None
         _held[project] = (os.getpid(), root)
         try:
-            yield
+            yield root
         finally:
             del _held[project]
     finally:

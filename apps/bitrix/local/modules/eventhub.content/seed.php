@@ -6,6 +6,12 @@ if (PHP_SAPI !== 'cli') {
 }
 
 $_SERVER['DOCUMENT_ROOT'] = '/www';
+if (getenv('EVENTHUB_MANAGED_SEED') === '1') {
+    $seedLock = fopen('/tmp/eventhub-seed.lock', 'c');
+    if (!$seedLock || !flock($seedLock, LOCK_EX | LOCK_NB)) {
+        throw new RuntimeException('Первичное наполнение уже выполняется.');
+    }
+}
 require_once '/www/bitrix/modules/main/include/prolog_before.php';
 
 if (!\Bitrix\Main\Loader::includeModule('iblock')) {
@@ -126,8 +132,7 @@ function ensureElement(int $block, string $id, string $name, array $fields = [])
     return (int) $result;
 }
 
-$venues = ['Мастерская на набережной' => 'print-workshop', 'Читальный зал' => 'reading-room', 'Мастерская' => 'workshop'];
-$speakers = ['Анна Белова' => 'anna-belova', 'Олег Лапин' => 'oleg-lapin'];
+['venues' => $venues, 'speakers' => $speakers] = require __DIR__.'/seed-keys.php';
 $participation = [
     'print-studio' => ['THEME' => 'Печать', 'EVENT_FORMAT' => 'гибридный', 'HALL_CAPACITY' => 1, 'PRICE' => '0', 'REGISTRATION_OPENS' => '2027-03-01 09:00'],
     'city-archive' => ['THEME' => 'История', 'EVENT_FORMAT' => 'очный', 'HALL_CAPACITY'=>20, 'PRICE'=>'125.00', 'REGISTRATION_OPENS'=>'2027-03-01 09:00'],
