@@ -145,7 +145,9 @@ services:
     command: ["php", "bin/account-mail.php"]
   confirmations:
     <<: *worker
-    environment: *mail
+    environment:
+      <<: *mail
+      ACCOUNT_API_ORIGIN: ${ACCOUNT_API_ORIGIN:?}
     command: ["php", "bin/confirmations.php"]
   flag-sync:
     <<: *worker

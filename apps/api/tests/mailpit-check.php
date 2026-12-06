@@ -44,7 +44,8 @@ function checkMailpit(PDO $db, string $schema, array $people, string $url, strin
             assert(count($messages) === 1);
             $message = $http("$mailpit/message/".$messages[0]['ID']);
             assert(array_column($message['To'], 'Address') === [$person['email']] && empty($message['Cc']) && empty($message['Bcc']));
-            assert($message['Subject'] === 'Запись подтверждена' && str_contains($message['Text'], $url));
+            assert($message['Subject'] === 'Запись подтверждена' && !str_contains($message['Text'], $url));
+            assert(preg_match('~https://api\.example\.invalid/api/v1/registration-stream#[a-f0-9]{64}\b~', $message['Text']) === 1);
             assert(str_contains($message['Text'], $title));
         }
         printf("Mailpit: два отдельных подтверждения; задержка %.1f с; после недоступности повтор успешен.\n", $elapsed);

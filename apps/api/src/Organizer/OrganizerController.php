@@ -52,7 +52,12 @@ final class OrganizerController
                         }
                     }
                     if ($operation === 'participants') {
-                        return new JsonResponse($service->page($id, $cancelled === '1', $offset, $search));
+                        $page = $service->page($id, $cancelled === '1', $offset, $search);
+                        if (!$service->events($user, $id)) {
+                            $service->audit($user, $id, $job, 'participants.denied');
+                            return new JsonResponse(['error' => 'forbidden'], 403);
+                        }
+                        return new JsonResponse($page);
                     }
                     if ($operation === 'create') {
                         $query = $db->prepare('INSERT INTO participant_exports(event_id,account_id,include_cancelled,search_query) VALUES (?,?,?,?) RETURNING id,state');

@@ -1,3 +1,4 @@
+import fcntl
 import json
 import os
 import shutil
@@ -24,6 +25,23 @@ def info(image=OLD, status="running", policy="unless-stopped"):
 
 
 class Workers(unittest.TestCase):
+    def test_previous_ready_during_owner_start(self):
+        php = os.getenv("TEST_PHP") or shutil.which("php")
+        if not php:
+            self.skipTest("Требуется PHP CLI")
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)/"eventhub-worker-v1"
+            directory.mkdir()
+            (directory/"ready").write_text("a"*32)
+            with (directory/"publication").open("w") as publication, (directory/"owner").open("w") as owner:
+                for lock in (publication, owner):
+                    fcntl.flock(lock, fcntl.LOCK_EX)
+                for action in ("ready", "request"):
+                    probe = subprocess.run([php,"-n","-d","sys_temp_dir="+tmp,str(HELPER),action],
+                                           capture_output=True, timeout=2)
+                    self.assertEqual((probe.returncode, probe.stdout), (1, b""))
+                self.assertFalse((directory/"request").exists())
+
     def test_real_boundary(self):
         php = os.getenv("TEST_PHP") or shutil.which("php")
         if not php:

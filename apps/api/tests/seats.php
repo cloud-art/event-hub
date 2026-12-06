@@ -17,9 +17,8 @@ if (($argv[1] ?? '') === 'worker') {
     exit;
 }
 $batch = EventBatch::parse(file_get_contents('http://export:8090/events'));
-assert(array_column($batch, 'format', 'id') === [
-    'print-studio' => 'hybrid', 'city-archive' => 'onsite', 'draft-session' => 'online',
-]);
+assert($batch[$id]['format'] === 'hybrid' && $batch['city-archive']['format'] === 'onsite');
+assert($batch['draft-session']['published'] === false);
 $old = $batch[$id];
 unset($old['format']);
 assert(!isset(EventBatch::parse(json_encode([$old]))[$id]['format']));
@@ -31,6 +30,7 @@ try {
     $projection = new EventProjection($db);
     $projection->migrate();
     $projection->import($batch);
+    $projection->import([['id' => 'unknown-capacity', 'hallCapacity' => null] + $batch['city-archive']]);
     $project = function (int $capacity) use (&$batch, $id, $projection) {
         $batch[$id]['hallCapacity'] = $capacity;
         $projection->import($batch);
@@ -58,11 +58,13 @@ try {
     assert($inventory->allocate($id, 'virtual', ['d' => 'online'], false) === 'allocated');
     assert($inventory->allocate($id, 'full', ['e' => 'hall'], false) === 'insufficient');
     assert($inventory->release($id, 'first', 'a') && !$inventory->availability($id)['overCapacity']);
-    assert($inventory->availability('city-archive')['remaining'] === null);
+    assert($inventory->availability('city-archive')['remaining'] === 20);
+    assert($inventory->availability('unknown-capacity')['remaining'] === null);
     $controller = new EventController();
     $read = fn ($id) => $controller->availability($id);
+    putenv('CONTENT_SOURCE=bitrix');
     assert($read($id)->getContent() === '{"remaining":0}');
-    assert($read('city-archive')->getContent() === '{"remaining":null}');
+    assert($read('unknown-capacity')->getContent() === '{"remaining":null}');
     putenv('CONTENT_SOURCE=mock');
     assert($read($id)->getContent() === '{"remaining":null}');
     putenv('CONTENT_SOURCE=bitrix');

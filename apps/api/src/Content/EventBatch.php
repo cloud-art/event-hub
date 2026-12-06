@@ -4,6 +4,16 @@ namespace App\Content;
 
 final class EventBatch
 {
+    private static function atom(mixed $value): ?\DateTimeImmutable
+    {
+        if (!is_string($value) || str_starts_with($value, '0000') || str_contains($value, "\0")) {
+            return null;
+        }
+        $date = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $value);
+        // PostgreSQL принимает числовое смещение только до 15:59 включительно.
+        return $date && abs($date->getOffset()) < 16 * 3600 && $date->format(\DateTimeInterface::ATOM) === $value ? $date : null;
+    }
+
     public static function parse(string $body): array
     {
         $batch = json_decode($body, false, flags: JSON_THROW_ON_ERROR);
@@ -38,8 +48,7 @@ final class EventBatch
                     throw new \UnexpectedValueException("Некорректный список: $key");
                 }
             }
-            $start = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $row->startsAt);
-            if (!$start || $start->format(\DateTimeInterface::ATOM) !== $row->startsAt
+            if (!self::atom($row->startsAt)
                 || !in_array($row->timezone, \DateTimeZone::listIdentifiers(), true)) {
                 throw new \UnexpectedValueException('Некорректная дата или часовой пояс.');
             }
@@ -59,7 +68,7 @@ final class EventBatch
                 throw new \UnexpectedValueException('Некорректная цена мероприятия.');
             }
             if (isset($row->registrationOpensAt)) {
-                $opens = is_string($row->registrationOpensAt) ? \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $row->registrationOpensAt) : false;
+                $opens = self::atom($row->registrationOpensAt);
                 if (!$opens || $opens->setTimezone(new \DateTimeZone($row->timezone))->format(\DateTimeInterface::ATOM) !== $row->registrationOpensAt) {
                     throw new \UnexpectedValueException('Некорректное время открытия записи.');
                 }

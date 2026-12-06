@@ -61,6 +61,15 @@ try {
     assert($logout->getStatusCode() === 204 && $logout->headers->getCookies()[0]->isCleared());
     assert($call("$browser/refresh", cookies: $jar, headers: $origin)->getStatusCode() === 401);
 
+    $separate = $call($browser, body: $credentials, headers: $origin)->headers->getCookies()[0];
+    $before = $call($browser, body: $credentials, headers: $origin)->headers->getCookies()[0];
+    $beforeJar = [$before->getName() => $before->getValue()];
+    $after = $call("$browser/refresh", cookies: $beforeJar, headers: $origin)->headers->getCookies()[0];
+    assert($call($browser, 'DELETE', cookies: $beforeJar, headers: $origin)->getStatusCode() === 204);
+    $issued->execute([hash('sha256', $after->getValue())]);
+    assert($issued->fetchColumn() === false);
+    assert($call("$browser/refresh", cookies: [$separate->getName() => $separate->getValue()], headers: $origin)->getStatusCode() === 204);
+
     $cookie = $call($browser, body: $credentials, headers: $origin)->headers->getCookies()[0];
     $deadline = $db->prepare("UPDATE account_sessions SET expires_at=clock_timestamp() + CAST(? AS interval)
         WHERE client='browser' AND refresh_hash=? RETURNING extract(epoch FROM expires_at)::bigint");

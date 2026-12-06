@@ -9,9 +9,11 @@ if ((int) ini_get('zend.assertions') !== 1) {
 }
 $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
 $db->exec('CREATE TEMP TABLE events (LIKE public.events INCLUDING ALL)');
+$db->exec('CREATE TEMP TABLE bitrix_import_receipts (LIKE public.bitrix_import_receipts INCLUDING ALL)');
 $projection = new EventProjection($db);
 $batch = EventBatch::parse(file_get_contents('http://export:8090/events'));
 $event = $batch['print-studio'];
+$event['contentRevision'] = hash('sha256', 'registration-terms');
 $event['price'] = '0.00';
 $event['streamUrl'] = 'https://stream.example.invalid/private-test';
 $event['registrationOpensAt'] = '2027-03-01T09:00:00+03:00';
@@ -24,6 +26,7 @@ $open = static function ($time) use ($db) {
     return $q->fetchColumn();
 };
 $import($event);
+assert($db->query("SELECT revision FROM pg_temp.bitrix_import_receipts WHERE event_id='print-studio'")->fetchColumn() === $event['contentRevision']);
 assert(!$open('2027-03-01T05:59:59Z') && $open('2027-03-01T06:00:00Z'));
 assert(!$open($event['startsAt']));
 assert($db->query('SELECT stream_url FROM events')->fetchColumn() === $event['streamUrl']);

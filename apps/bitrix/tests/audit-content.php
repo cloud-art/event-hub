@@ -54,7 +54,7 @@ try {
     if (!$item->Update($draft,['ACTIVE'=>'N'])) throw new RuntimeException($item->LAST_ERROR);
     $export = snapshot();
     if (!($export['incomplete']['publicationOnly'] ?? false) || $export['print-studio']['published'] || !$export['city-archive']['published']
-        || isset($export['renamed-print-studio']) || $export['print-studio']['title'] !== 'Проверка сохранения'
+        || isset($export['renamed-print-studio']) || !($export['print-studio']['publicationOnly'] ?? false)
         || !in_array($export['audit-price-125-000']['price'], ['125','125.0','125.00'], true)) {
         throw new RuntimeException('Не доставлены черновик, снятие публикации и соседняя карточка.');
     }

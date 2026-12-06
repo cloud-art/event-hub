@@ -43,6 +43,7 @@ try {
         if ($event !== 'holds') {
             $hold = $reserve($event, 'original');
             assert($holds->beginPayment($event, $hold));
+            $holds->authorizeSend($event, $hold);
             $db->prepare("UPDATE paid_hold_requests SET reserved_at=reserved_at-interval '20 minutes',expires_at=expires_at-interval '20 minutes' WHERE hold_id=?")->execute([$hold]);
             $db->prepare("UPDATE seat_allocations SET expires_at=expires_at-interval '20 minutes' WHERE allocation_key=?")->execute([$hold]);
             $expires = $db->prepare('SELECT expires_at FROM paid_hold_requests WHERE hold_id=?');

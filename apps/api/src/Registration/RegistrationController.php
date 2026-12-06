@@ -15,7 +15,7 @@ final class RegistrationController
         $request->attributes->remove('verified_booker_id');
         $request->attributes->remove('registration_allowed');
         $paid = $request->attributes->get('_route') === 'event_paid_checkout';
-        return VerifiedSession::handle($request, $paid ? 'POST' : 'GET, POST', 'Content-Type, Idempotency-Key, Authorization', function ($db, $account) use ($request, $id, $paid) {
+        $response = VerifiedSession::handle($request, $paid ? 'POST' : 'GET, POST', 'Content-Type, Idempotency-Key, Authorization', function ($db, $account) use ($request, $id, $paid) {
             $booker = (string) $account['id'];
             $request->attributes->set('verified_booker_id', $booker);
             $flags = new RegistrationFlags($db);
@@ -57,6 +57,10 @@ final class RegistrationController
             }
             return $this->create($request, $id, $paid, $db);
         });
+        if ($paid) {
+            $response->setVary('Accept', false);
+        }
+        return $response;
     }
 
     public function create(Request $request, string $id, bool $paid = false, ?\PDO $db = null): JsonResponse
@@ -109,7 +113,31 @@ final class RegistrationController
                 $hold = (new PaidHold($db))->reserve($id, $booker, $key, $rows);
                 $lang = $request->headers->get('Accept-Language') === 'en' ? '?lang=en' : '';
                 $web = AccountOrigin::browserOrigin($request->headers->all('origin')) ?? $web;
+                if ($request->headers->get('Accept') === 'application/vnd.eventhub.checkout+json') {
+                    $state = CheckoutState::read($db, $id, $hold, $booker, $origin);
+                    if ($state['status'] === 'not_started') {
+                        try {
+                            (new GroupPayment($db, $client))->checkout($id, $hold, $web.'/me/events/'.rawurlencode($id).$lang, $origin);
+                        } catch (\DomainException $error) {
+                            if (!in_array($error->getMessage(), ['payment_unavailable','payment_result_unknown'], true)) {
+                                throw $error;
+                            }
+                        }
+                        $state = CheckoutState::read($db, $id, $hold, $booker, $origin);
+                        if ($state['status'] === 'not_started') {
+                            throw new \DomainException('payment_unavailable');
+                        }
+                    }
+                    return new JsonResponse(
+                        $state,
+                        $state['status'] === 'checking' ? 202 : 200,
+                        $headers + ['Content-Type' => 'application/vnd.eventhub.checkout+json']
+                    );
+                }
                 $url = (new GroupPayment($db, $client))->checkout($id, $hold, $web.'/me/events/'.rawurlencode($id).$lang, $origin);
+                if ($url !== null) {
+                    $url = CheckoutState::read($db, $id, $hold, $booker, $origin)['confirmationUrl'] ?? null;
+                }
                 return $url === null ? new JsonResponse(['groupId' => $hold, 'status' => 'checking'], 202, $headers)
                     : new JsonResponse(['groupId' => $hold, 'status' => 'awaiting_payment', 'confirmationUrl' => $url], 200, $headers);
             }

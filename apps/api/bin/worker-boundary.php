@@ -14,6 +14,11 @@ function workerBoundary(): void
         if (!is_dir(WORKER_CONTROL) && !mkdir(WORKER_CONTROL, 0700)) {
             exit(74);
         }
+        // Готовность и запрос читают поколение только после завершения смены владельца.
+        $publication = fopen(WORKER_CONTROL.'/publication', 'c');
+        if (!$publication || !flock($publication, LOCK_EX)) {
+            exit(74);
+        }
         $lock = fopen(WORKER_CONTROL.'/owner', 'c');
         if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
             exit(74);
@@ -31,6 +36,7 @@ function workerBoundary(): void
             || !rename(WORKER_CONTROL.'/next', WORKER_CONTROL.'/ready')) {
             exit(74);
         }
+        fclose($publication);
     }
     clearstatcache();
     if (!file_exists(WORKER_CONTROL.'/request')) {
@@ -51,6 +57,10 @@ if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
     }
     if (!in_array($action, ['ready','request'], true)) {
         exit(2);
+    }
+    $publication = @fopen(WORKER_CONTROL.'/publication', 'r');
+    if (!$publication || !flock($publication, LOCK_EX | LOCK_NB)) {
+        exit(1);
     }
     $lock = @fopen(WORKER_CONTROL.'/owner', 'r');
     if (!$lock || flock($lock, LOCK_EX | LOCK_NB)) {

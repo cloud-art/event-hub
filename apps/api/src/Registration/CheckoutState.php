@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Registration;
+
+final class CheckoutState
+{
+    public const EXPIRED_UNSENT = <<<'SQL'
+        (h.expires_at<=statement_timestamp() AND p.send_state IS NOT DISTINCT FROM 'prepared'
+            AND p.gateway_payment_id IS NULL AND p.captured_at IS NULL AND p.nonpayment_confirmed_at IS NULL
+            AND p.reconcile_outcome IS DISTINCT FROM 'withdrawal_time_conflict')
+        SQL;
+
+    public const LINK = <<<'SQL'
+        CROSS JOIN LATERAL (SELECT h.expires_at>statement_timestamp() AND h.withdrawal_requested_at IS NULL
+            AND p.hold_id IS NULL AS first_payment,
+            CASE WHEN h.expires_at>statement_timestamp() AND h.withdrawal_requested_at IS NULL
+            AND p.reconcile_outcome IS DISTINCT FROM 'withdrawal_time_conflict'
+            AND p.captured_at IS NULL AND p.nonpayment_confirmed_at IS NULL AND p.creation_response->>'status'='pending'
+            AND p.creation_response#>>'{confirmation,type}'='redirect'
+            AND p.creation_response#>>'{confirmation,confirmation_url}'=nullif(?,'')||'/pay/'||p.gateway_payment_id::text
+            THEN p.creation_response#>>'{confirmation,confirmation_url}' END AS url) link
+        SQL;
+
+    public const PAYMENT = <<<'SQL'
+        CASE WHEN p.reconcile_outcome='withdrawal_time_conflict' THEN 'checking'
+            WHEN f.refund_id IS NOT NULL THEN 'refunded' WHEN f.payment_id IS NOT NULL THEN 'refunding'
+            WHEN g.id IS NOT NULL AND NOT EXISTS
+                (SELECT FROM registrations r WHERE r.group_id=g.id AND r.cancelled_at IS NULL) THEN 'canceled'
+            WHEN g.id IS NOT NULL THEN 'confirmed' WHEN p.nonpayment_confirmed_at IS NOT NULL THEN 'canceled'
+            WHEN p.hold_id IS NULL AND h.withdrawal_requested_at IS NOT NULL THEN 'canceled'
+            WHEN p.hold_id IS NULL AND h.expires_at<=statement_timestamp() THEN 'expired'
+        SQL
+        .' WHEN '.self::EXPIRED_UNSENT." THEN 'expired' ELSE 'checking' END";
+
+    public static function read(\PDO $db, string $event, string $hold, string $booker, string $origin): array
+    {
+        $query = $db->prepare('SELECT link.first_payment, link.url, '.self::PAYMENT.' AS status
+            FROM paid_hold_requests h LEFT JOIN paid_payment_attempts p USING(hold_id)
+            LEFT JOIN registration_groups g ON g.paid_hold_id=h.hold_id
+            LEFT JOIN payment_refunds f ON f.payment_id=p.gateway_payment_id AND f.registration_id IS NULL
+            '.self::LINK.' WHERE h.event_id=? AND h.hold_id=? AND h.booker_id=?');
+        $query->execute([$origin,$event,$hold,$booker]);
+        $row = $query->fetch();
+        if (!$row) {
+            throw new \DomainException('not_found');
+        }
+        return ['groupId' => $hold] + ($row['first_payment'] ? ['status' => 'not_started']
+            : ($row['url'] !== null && $row['status'] === 'checking'
+                ? ['status' => 'awaiting_payment', 'confirmationUrl' => $row['url']] : ['status' => $row['status']]));
+    }
+}

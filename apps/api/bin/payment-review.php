@@ -53,19 +53,27 @@ try {
     require dirname(__DIR__).'/vendor/autoload.php';
     $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
     $cases = $db->query(<<<'SQL'
-        SELECT 'payment' AS kind, p.hold_id AS operation,
+        SELECT 'payment' AS kind, p.hold_id AS operation, 'missing_payment_id' AS code,
             CASE WHEN h.withdrawal_requested_at IS NOT NULL
                 THEN 'Запрошен отзыв брони, идентификатор платежа неизвестен. Автоматическая сверка невозможна.'
                 ELSE 'Срок брони истёк, идентификатор платежа неизвестен. Автоматическая сверка невозможна.'
             END AS reason
         FROM paid_payment_attempts p JOIN paid_hold_requests h USING (hold_id)
         WHERE p.gateway_payment_id IS NULL AND p.captured_at IS NULL AND p.nonpayment_confirmed_at IS NULL
-            AND p.request_body IS NOT NULL
+            AND p.request_body IS NOT NULL AND (p.send_state IS NULL OR p.send_state='authorized')
             AND (h.withdrawal_requested_at IS NOT NULL OR h.expires_at <= now())
         UNION ALL
-        SELECT 'refund', operation_key, 'Возврат не подтверждён и помечен для ручной проверки. Автоматический повтор остановлен.'
+        SELECT 'payment', p.hold_id, 'withdrawal_time_conflict',
+            'Время оплаты совпало со временем отказа. Требуется ручной разбор.'
+        FROM paid_payment_attempts p
+        WHERE p.reconcile_outcome='withdrawal_time_conflict' OR (
+            p.captured_at IS NULL AND p.nonpayment_confirmed_at IS NULL
+            AND p.hold_id::text IN (SELECT n.payload #>> '{object,metadata,order_id}'
+                FROM gateway_notifications n WHERE n.outcome='withdrawal_time_conflict'))
+        UNION ALL
+        SELECT 'refund', operation_key, 'refund_review', 'Возврат не подтверждён и помечен для ручной проверки. Автоматический повтор остановлен.'
         FROM payment_refunds WHERE review_required AND refund_id IS NULL
-        ORDER BY kind, operation
+        ORDER BY kind, operation, code
         SQL)->fetchAll(PDO::FETCH_ASSOC);
     foreach ($cases as $i => $case) {
         $cases[$i]['operation'] = hash('sha256', $case['operation']);
@@ -84,8 +92,10 @@ try {
         exit(1);
     }
 
-    foreach ($cases as ['kind' => $kind, 'operation' => $operation, 'reason' => $reason]) {
-        $receipt = "$dir/$kind-$operation";
+    foreach ($cases as ['kind' => $kind, 'operation' => $operation, 'reason' => $reason, 'code' => $code]) {
+        // Сохраняем ключи уже доставленных оповещений для двух прежних причин.
+        $key = $code === 'withdrawal_time_conflict' ? "$kind-$operation-$code" : "$kind-$operation";
+        $receipt = "$dir/$key";
         if (is_link($receipt)) {
             throw new RuntimeException();
         }
@@ -104,7 +114,7 @@ try {
             $recipient,
             'Требуется ручная сверка',
             "kind: $kind\noperation: $operation\nreason: $reason",
-            "review-$kind-$operation"
+            "review-$key"
         );
         if ($error !== null) {
             @unlink($pending);

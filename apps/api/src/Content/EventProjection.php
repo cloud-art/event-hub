@@ -15,39 +15,38 @@ final class EventProjection
 
     public function migrate(): void
     {
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/001_events.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/002_seats.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/003_registration_terms.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/004_free_registrations.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/005_registration_refusals.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/006_confirmation_delivery.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/007_accounts.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/008_sessions.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/009_registration_flags.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/010_registration_attempts.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/011_registration_identity.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/012_free_cancellation.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/013_cancellation_delivery.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/014_paid_holds.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/015_payment_attempts.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/016_group_payment.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/017_gateway_notifications.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/018_payment_refunds.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/019_payment_reconciliation.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/020_payment_state_checks.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/021_hold_withdrawal.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/022_registration_cancellation.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/023_rescheduled_holds.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/024_registration_refunds.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/025_organizer.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/026_participant_export_search.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/027_account_recovery.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/028_verification_context.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/029_event_change_mail.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/030_bitrix_receipts.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/031_bitrix_organizers.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/032_registration_owner.sql'));
-        $this->db->exec(file_get_contents(__DIR__.'/../../migrations/033_group_cancellation_mail.sql'));
+        $nested = $this->db->inTransaction();
+        if ($nested) {
+            $this->db->exec('SAVEPOINT eventhub_local_migrate');
+        } else {
+            $this->db->beginTransaction();
+        }
+        try {
+            $files = glob(__DIR__.'/../../migrations/*.sql');
+            if (!$files) {
+                throw new \RuntimeException('Файлы миграций не найдены.');
+            }
+            foreach ($files as $file) {
+                $sql = file_get_contents($file);
+                if ($sql === false) {
+                    throw new \RuntimeException("Не удалось прочитать $file.");
+                }
+                $this->db->exec($sql);
+            }
+            if ($nested) {
+                $this->db->exec('RELEASE SAVEPOINT eventhub_local_migrate');
+            } else {
+                $this->db->commit();
+            }
+        } catch (\Throwable $error) {
+            if ($nested) {
+                $this->db->exec('ROLLBACK TO SAVEPOINT eventhub_local_migrate');
+                $this->db->exec('RELEASE SAVEPOINT eventhub_local_migrate');
+            } elseif ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $error;
+        }
     }
 
     public function import(array $events, ?string $checkedAt = null): void

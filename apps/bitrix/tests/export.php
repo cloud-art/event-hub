@@ -30,12 +30,11 @@ $db->startTransaction();
 try {
     $title = 'Проверка выдачи '.bin2hex(random_bytes(4));
     $element = new CIBlockElement();
-    if (!$element->Update($row['ID'], ['NAME' => $title, 'ACTIVE' => 'N'])) {
+    if (!$element->Update($row['ID'], ['NAME' => $title, 'ACTIVE' => 'Y'])) {
         throw new RuntimeException($element->LAST_ERROR);
     }
     $expected = $before;
     $expected['print-studio']['title'] = $title;
-    $expected['print-studio']['published'] = false;
     CIBlockElement::SetPropertyValuesEx($row['ID'], $block['ID'], [
         'PRICE' => '0', 'REGISTRATION_OPENS' => '2027-03-01 09:00',
         'STREAM_URL' => 'https://stream.example.invalid/private-test',

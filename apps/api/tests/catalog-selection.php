@@ -24,7 +24,7 @@ try {
     $withoutTheme = $card;
     unset($withoutTheme['theme']);
     $projection->import([
-        ['id' => 'b','catalogPoster' => 'press'] + $card, ['id' => 'a'] + $card, ['id' => 'c','timezone' => 'UTC'] + $card,
+        ['id' => 'b','catalogPoster' => 'press'] + $card, ['id' => 'a'] + $card, ['id' => 'c','timezone' => 'UTC','hallCapacity' => 2147483649] + $card,
         ['id' => 'd','title' => 'Лекция','city' => 'Казань','format' => 'online','timezone' => 'UTC','hallCapacity' => null] + $withoutTheme,
         ['id' => 'e','startsAt' => '2100-06-01T10:00:00+00:00','theme' => 'Кино'] + $card,
         ['id' => 'draft','published' => false] + $card, ['id' => 'past','startsAt' => '2000-01-01T10:00:00+00:00'] + $card,
@@ -40,6 +40,9 @@ try {
         return json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR);
     };
     $ids = static fn (array $params) => array_column($read($params), 'id');
+    assert($inventory->allocate('c', 'one', ['participant' => 'hall'], false) === 'allocated');
+    assert($read([], 200, '/c/availability') === ['remaining' => 2147483648]);
+    assert($ids(['seats' => '1']) === ['a','c','e']);
     assert($ids([]) === ['a','b','c','d','e']);
     $byId = array_column($read([]), null, 'id');
     assert($byId['a']['theme'] === $byId['b']['theme'] && $byId['a']['catalogPoster'] === null && $byId['b']['catalogPoster'] === 'press');

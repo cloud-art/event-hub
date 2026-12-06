@@ -2,14 +2,17 @@
 
 use App\Content\EventBatch;
 use App\Content\EventProjection;
+use App\Kernel;
 use App\Registration\ConfirmationDelivery;
 use App\Registration\FreeRegistration;
+use Symfony\Component\HttpFoundation\Request;
 
 require dirname(__DIR__).'/vendor/autoload.php';
 if ((int) ini_get('zend.assertions') !== 1) {
     throw new RuntimeException('Нужен -d zend.assertions=1');
 }
 $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
+putenv('ACCOUNT_API_ORIGIN=https://api.example.invalid');
 if (($argv[1] ?? '') === 'worker') {
     assert((new ConfirmationDelivery($db, 'smtp://'.$argv[2]))->deliverNext());
     exit;
@@ -21,7 +24,7 @@ try {
     putenv("PGOPTIONS=-c search_path=$schema");
     $projection = new EventProjection($db);
     $projection->migrate();
-    $batch = EventBatch::parse(file_get_contents('http://export:8090/events'));
+    $batch = EventBatch::parse(file_get_contents(getenv('TEST_EVENT_FIXTURE') ?: 'http://export:8090/events'));
     $id = 'print-studio';
     $url = 'https://stream.example.invalid/confirmation-test';
     $batch[$id] = array_replace($batch[$id], ['price' => '0', 'format' => 'online', 'streamUrl' => $url,
@@ -29,8 +32,13 @@ try {
     $projection->import($batch);
     $register = new FreeRegistration($db);
     $people = array_map(fn ($i) => ['name' => "Коллега $i", 'email' => "$schema-$i@example.invalid", 'mode' => 'online'], [1, 2]);
-    $group = $register->register($id, 'booker', 'mail', $people);
-    assert($register->register($id, 'booker', 'mail', $people) === $group);
+    $booker = (string) $db->query("INSERT INTO accounts(email,password_hash,verified_at)
+        VALUES ('booker@example.invalid','unused',now()) RETURNING id")->fetchColumn();
+    $access = bin2hex(random_bytes(32));
+    $db->prepare("INSERT INTO account_sessions(account_id,client,access_hash,refresh_hash,access_until)
+        VALUES (?,'token',?,?,now()+interval '15 minutes')")->execute([$booker, hash('sha256', $access), hash('sha256', random_bytes(32))]);
+    $group = $register->register($id, $booker, 'mail', $people);
+    assert($register->register($id, $booker, 'mail', $people) === $group);
     if (($argv[1] ?? '') === 'doubles') {
         require __DIR__.'/mailpit-check.php';
         checkMailpit($db, $schema, $people, $url, $batch[$id]['title']);
@@ -51,15 +59,17 @@ try {
     // В тестовой схеме перемещаем срок захвата в прошлое вместо ожидания минуты.
     $db->exec("UPDATE registration_confirmations SET available_at=now()-interval '1 second' WHERE attempts=1");
     $messages = [];
-    $cancelRecipients = [$people[0]['email'], 'booker@example.invalid'];
+    $kernel = new Kernel('test', false);
+    $links = [];
     $cancelMessages = [];
+    $cancelled = null;
+    $cancelRecipients = [];
     for ($attempt = 0; $attempt < 5; $attempt++) {
-        if ($attempt === 3) {
-            $insert = $db->prepare('INSERT INTO registration_confirmations(registration_id, delivery_key)
-                SELECT id, ? FROM registrations WHERE email=?');
-            foreach ($cancelRecipients as $email) {
-                $insert->execute([$email, $people[0]['email']]);
-            }
+        if ($attempt === 2) {
+            $projection->import([['id' => $id, 'published' => false, 'publicationOnly' => true]]);
+            $withdrawn = $db->prepare('SELECT stream_url FROM events WHERE id=? AND withdrawn AND NOT published');
+            $withdrawn->execute([$id]);
+            assert($withdrawn->fetchColumn() === $url);
         }
         $worker = proc_open([PHP_BINARY, '-d', 'zend.assertions=1', __FILE__, 'worker', $address], [], $pipes);
         $client = stream_socket_accept($server, 5);
@@ -82,6 +92,19 @@ try {
                     assert($db->query('SELECT count(*) FROM registrations')->fetchColumn() === 2);
                     sleep(20);
                 }
+                if ($attempt === 2) {
+                    assert(is_string($recipient));
+                    $cancelled = $recipient;
+                    $cancelRecipients = [$cancelled, 'booker@example.invalid'];
+                    $find = $db->prepare('SELECT id FROM registrations WHERE email=?');
+                    $find->execute([$cancelled]);
+                    $cancel = Request::create(
+                        "/api/v1/me/events/$id/registrations/".$find->fetchColumn(),
+                        'DELETE',
+                        server: ['HTTP_AUTHORIZATION' => 'Bearer '.$access]
+                    );
+                    assert($kernel->handle($cancel)->getStatusCode() === 204);
+                }
                 fwrite($client, $attempt === 0 ? "451 unavailable\r\n" : "250 accepted\r\n");
             } elseif (trim($line) === 'QUIT') {
                 fwrite($client, "221 bye\r\n");
@@ -99,13 +122,15 @@ try {
         if ($attempt >= 3) {
             assert(in_array($recipient, $cancelRecipients, true) && !isset($cancelMessages[$recipient]));
             assert(str_contains($headers, base64_encode('Запись отменена')));
-            assert(str_contains($body, $people[0]['email']) && str_contains($body, $batch[$id]['title']));
-            assert(!str_contains($body, $url) && !str_contains($body, $people[1]['email']));
+            assert(str_contains($body, $cancelled) && str_contains($body, $batch[$id]['title']));
+            assert(!str_contains($body, $url) && !str_contains($body, '/registration-stream'));
             $cancelMessages[$recipient] = $match[1];
             continue;
         }
         assert(in_array($recipient, array_column($people, 'email'), true));
-        assert(str_contains($body, $url) && str_contains($body, $batch[$id]['title']));
+        assert(!str_contains($body, $url) && str_contains($body, $batch[$id]['title']));
+        assert(preg_match('~https://api\.example\.invalid(/api/v1/registration-stream)#([a-f0-9]{64})$~D', $body, $link) === 1);
+        $links[$recipient] = $link;
         foreach ($people as $person) {
             if ($person['email'] !== $recipient) {
                 assert(!str_contains($headers.$body, $person['email']));
@@ -120,8 +145,17 @@ try {
         }
     }
     assert(count(array_unique($messages)) === 2);
+    assert(is_string($cancelled));
     assert(count(array_unique([...array_values($messages), ...array_values($cancelMessages)])) === 4);
-    assert($db->query('SELECT count(*) FROM registration_confirmations WHERE sent_at IS NOT NULL AND last_error IS NULL')->fetchColumn() === 4);
+    assert($db->query('SELECT count(*) FROM registration_confirmations WHERE sent_at IS NOT NULL AND last_error IS NULL')->fetchColumn() === 3);
+    foreach ($links as $recipient => [, $path, $token]) {
+        $scan = $kernel->handle(Request::create($path));
+        assert($scan->getStatusCode() === 200 && !$scan->headers->has('Location') && !str_contains($scan->getContent(), $url));
+        $open = $kernel->handle(Request::create($path, 'POST', ['token' => $token]));
+        assert($open->getStatusCode() === ($recipient === $cancelled ? 404 : 303));
+        assert($open->headers->get('Location') === ($recipient === $cancelled ? null : $url));
+        assert(!str_contains($open->getContent(), $url));
+    }
     assert(!(new ConfirmationDelivery($db, 'smtp://'.$address))->deliverNext());
     fclose($server);
     echo "Два адресата, подтверждение, задержка 20 секунд и повтор после ошибки SMTP проверены.\n";

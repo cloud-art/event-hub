@@ -37,8 +37,33 @@ try {
     assert($read() === $expected);
     assert((int)$db->query('SELECT count(*) FROM registrations WHERE ownership_disputed')->fetchColumn() === 1);
     $db->exec("UPDATE accounts SET verified_at=NULL WHERE email='TWO@example.invalid'");
+    $db->beginTransaction();
     $projection->migrate();
+    assert($db->inTransaction());
+    $db->rollBack();
     assert($read() === $expected);
+    $db->exec("DROP INDEX pending_confirmation_delivery;
+        DROP TRIGGER notify_event_change ON events;
+        DROP FUNCTION notify_event_change();
+        CREATE FUNCTION notify_event_change() RETURNS integer LANGUAGE sql AS 'SELECT 1'");
+    foreach ([false, true] as $nested) {
+        if ($nested) {
+            $db->beginTransaction();
+            $db->exec('CREATE TABLE caller_marker (id integer)');
+        }
+        try {
+            $projection->migrate();
+            throw new RuntimeException('Ожидалась ошибка несовместимого типа функции.');
+        } catch (PDOException $error) {
+            assert($error->getCode() === '42P13');
+        }
+        assert($db->inTransaction() === $nested);
+        assert($db->query("SELECT to_regclass('pending_confirmation_delivery') IS NULL")->fetchColumn());
+        if ($nested) {
+            assert($db->query("SELECT to_regclass('caller_marker') IS NOT NULL")->fetchColumn());
+            $db->rollBack();
+        }
+    }
     echo "Перенос прав и повторная миграция без автоматического разрешения спора проверены.\n";
 } finally {
     $db->exec("DROP SCHEMA $schema CASCADE");

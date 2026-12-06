@@ -26,10 +26,7 @@ final class RegistrationFlags
             throw new \RuntimeException('Нет конфигурации Unleash');
         }
         $body = (string) $response->getBody();
-        $data = json_decode($body, true, flags: JSON_THROW_ON_ERROR);
-        if (!is_array($data['features'] ?? null) || !array_is_list($data['features'])) {
-            throw new \UnexpectedValueException('Неверный снимок Unleash');
-        }
+        FlagSnapshot::validate($body);
         $this->db->prepare('INSERT INTO registration_flag_snapshot VALUES (true, ?) ON CONFLICT(singleton)
             DO UPDATE SET config=excluded.config')->execute([$body]);
     }

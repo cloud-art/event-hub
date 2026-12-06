@@ -17,8 +17,8 @@ final class PaidHold
         try {
             $this->lockEvent($event);
             $query = $this->db->prepare(<<<'SQL'
-                INSERT INTO paid_payment_attempts(hold_id, request_body)
-                SELECT h.hold_id, json_strip_nulls(json_build_object(
+                INSERT INTO paid_payment_attempts(hold_id, send_state, request_body)
+                SELECT h.hold_id, 'prepared', json_strip_nulls(json_build_object(
                     'amount', json_build_object('value', round(h.unit_price * jsonb_array_length(h.participants), 2)::text, 'currency', 'RUB'),
                     'metadata', json_build_object('order_id', h.hold_id),
                     'return_url', CAST(? AS text)
@@ -34,6 +34,35 @@ final class PaidHold
             $started = $query->rowCount() === 1;
             $this->db->commit();
             return $started;
+        } catch (\Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+    }
+
+    /** Одна граница для первого POST и повтора. После фиксации отсутствие ответа уже ничего не доказывает. */
+    public function authorizeSend(string $event, string $hold): array
+    {
+        $this->db->beginTransaction();
+        try {
+            $this->lockEvent($event);
+            $query = $this->db->prepare("SELECT p.*, h.withdrawal_requested_at, h.expires_at > clock_timestamp() AS active
+                FROM paid_hold_requests h JOIN paid_payment_attempts p USING (hold_id)
+                WHERE h.event_id=? AND h.hold_id=? FOR UPDATE OF h,p");
+            $query->execute([$event,$hold]);
+            $row = $query->fetch();
+            if (!$row || $row['withdrawal_requested_at'] !== null || $row['nonpayment_confirmed_at'] !== null || $row['send_state'] === 'revoked') {
+                throw new \DomainException('payment_unavailable');
+            }
+            if ($row['gateway_payment_id'] === null) {
+                if (!$row['active'] || $row['request_body'] === null || $row['captured_at'] !== null) {
+                    throw new \DomainException('payment_result_unknown');
+                }
+                $this->db->prepare("UPDATE paid_payment_attempts SET send_state='authorized' WHERE hold_id=?")
+                    ->execute([$hold]);
+            }
+            $this->db->commit();
+            return $row;
         } catch (\Throwable $error) {
             $this->db->rollBack();
             throw $error;

@@ -78,6 +78,7 @@ try {
     $ordinary = $service->reserve($id, 'owner', 'ordinary', [$rows[1]]);
     assert($pending !== $hold && $ordinary !== $pending);
     assert($service->beginPayment($id, $pending));
+    $service->authorizeSend($id, $pending);
     assert(!$service->beginPayment($id, $pending));
     $inventory = new SeatInventory($db);
     assert(!$inventory->release($id, $pending, $rows[0]['email']));
@@ -108,6 +109,7 @@ try {
     $ordinary = $service->reserve('rescheduled', 'owner', 'ordinary', [$rows[0]]);
     $pending = $service->reserve('rescheduled', 'owner', 'pending', [$rows[1]]);
     assert($service->beginPayment('rescheduled', $pending));
+    $service->authorizeSend('rescheduled', $pending);
     $moved['startsAt'] = date(DATE_ATOM, time() - 1);
     $projection->import([$moved]);
     $projection->migrate();

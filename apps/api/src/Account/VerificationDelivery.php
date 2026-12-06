@@ -13,29 +13,35 @@ final class VerificationDelivery
 
     public function deliverNext(): bool
     {
-        $job = $this->db->query(<<<'SQL'
-            WITH next AS (
-                SELECT id FROM accounts WHERE pending_token IS NOT NULL AND expires_at > now() AND available_at <= now()
-                ORDER BY available_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
-            )
-            UPDATE accounts a SET available_at=now()+interval '1 minute' FROM next WHERE a.id=next.id
-            RETURNING a.id,a.email,a.pending_token,a.verification_lang AS lang,a.verification_return_path AS return_path
-            SQL)->fetch(\PDO::FETCH_ASSOC);
-        $reset = false;
-        if (!$job) {
-            $web = (string)getenv('ACCOUNT_RECOVERY_WEB_ORIGIN');
-            if (!AccountOrigin::allowed($web)) {
-                return false;
+        $web = (string)getenv('ACCOUNT_RECOVERY_WEB_ORIGIN');
+        $this->db->beginTransaction();
+        try {
+            $queues = "WITH confirmation AS (SELECT id,email,pending_token,verification_lang AS lang,verification_return_path AS return_path,
+                    available_at,'confirm' AS kind FROM accounts
+                WHERE pending_token IS NOT NULL AND expires_at > now() AND available_at <= now()
+                ORDER BY available_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)";
+            $jobs = 'SELECT * FROM confirmation';
+            if (AccountOrigin::allowed($web)) {
+                $queues .= ", recovery AS (SELECT a.id,a.email,r.pending_token,r.lang,r.return_path,r.available_at,'reset' AS kind
+                    FROM account_recovery r JOIN accounts a ON a.id=r.account_id
+                    WHERE a.verified_at IS NOT NULL AND r.pending_token IS NOT NULL AND r.expires_at > now() AND r.available_at <= now()
+                    ORDER BY r.available_at,r.account_id LIMIT 1 FOR UPDATE OF r SKIP LOCKED)";
+                $jobs .= ' UNION ALL SELECT * FROM recovery';
             }
-            $job = $this->db->query("WITH next AS (SELECT account_id FROM account_recovery WHERE pending_token IS NOT NULL
-                AND expires_at>now() AND available_at<=now() ORDER BY available_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-                UPDATE account_recovery r SET available_at=now()+interval '1 minute' FROM next,accounts a
-                WHERE r.account_id=next.account_id AND a.id=r.account_id AND a.verified_at IS NOT NULL
-                RETURNING a.id,a.email,r.pending_token,r.lang,r.return_path")->fetch(\PDO::FETCH_ASSOC);
+            $job = $this->db->query("$queues $jobs ORDER BY available_at,id,kind LIMIT 1")->fetch(\PDO::FETCH_ASSOC);
             if (!$job) {
+                $this->db->commit();
                 return false;
             }
-            $reset = true;
+            $reset = $job['kind'] === 'reset';
+            $this->db->prepare($reset ? "UPDATE account_recovery SET available_at=now()+interval '1 minute' WHERE account_id=?"
+                : "UPDATE accounts SET available_at=now()+interval '1 minute' WHERE id=?")->execute([$job['id']]);
+            $this->db->commit();
+        } catch (\Throwable $error) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $error;
         }
         $subject = $reset ? ($job['lang'] === 'en' ? 'Reset your password' : 'Восстановление пароля') : ($job['lang'] === 'en' ? 'Verify your email' : 'Подтвердите email');
         $context = http_build_query(['lang' => $job['lang'],'returnTo' => $job['return_path']]);

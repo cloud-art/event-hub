@@ -204,6 +204,13 @@ try {
     assert($db->query('SELECT count(*) FROM paid_payment_attempts')->fetchColumn() === 0);
     $hold = $holds->reserve('paid', $ownerId, 'order', [['name' => 'Коллега','email' => $account['email'],'mode' => 'online']]);
     assert($holds->beginPayment('paid', $hold));
+    $byHold = array_column($read("$list/paid", $owner)['holds'], null, 'id');
+    assert($byHold[$replacement]['status'] === 'awaiting_payment');
+    assert($byHold[$replacement]['startPayment']['key'] === 'replacement');
+    assert($byHold[$replacement]['startPayment']['participants'] == $participants);
+    assert($byHold[$hold]['status'] === 'checking' && !isset($byHold[$hold]['startPayment']) && !isset($byHold[$hold]['paymentUrl']));
+    $read("$list/paid", $origin, 404, $jar);
+    $holds->authorizeSend('paid', $hold);
     $start = time() + 1200;
     $projection->import([array_replace($paid, ['startsAt' => date(DATE_ATOM, $start)])]);
     $received = time() + 60;
@@ -235,9 +242,22 @@ try {
     assert(isset($colleague['streamUrl']) && !isset($colleague['payments']));
     $paidSummary = array_column($read($list, $origin, jar:$jar)['events'], null, 'id')['paid'];
     assert($paidSummary['isParticipant'] && !isset($paidSummary['freeParticipation']));
+    $unsent = $holds->reserve('paid', $ownerId, 'unsent', [['name' => 'Имя','email' => 'unsent@example.invalid','mode' => 'online']]);
+    assert($holds->beginPayment('paid', $unsent));
+    $expire = $db->prepare("UPDATE paid_hold_requests SET reserved_at=reserved_at-interval '20 minutes',expires_at=expires_at-interval '20 minutes' WHERE hold_id=?");
+    $expire->execute([$unsent]);
+    $db->prepare("UPDATE seat_allocations SET expires_at=expires_at-interval '20 minutes' WHERE allocation_key=?")->execute([$unsent]);
+    $expired = $state();
+    $endedHold = array_column($expired['holds'], null, 'id')[$unsent];
+    assert($endedHold['status'] === 'expired' && !$endedHold['canWithdraw']);
+    assert(!isset($endedHold['paymentUrl']) && !isset($endedHold['startPayment']) && !isset($statuses($expired)[$unsent]));
+    assert(\App\Registration\CheckoutState::read($db, 'paid', $unsent, $ownerId, '') === [
+        'groupId' => $unsent, 'status' => 'expired',
+    ]);
     $second = $holds->reserve('paid', $ownerId, 'second', [['name' => 'Другой','email' => 'second@example.invalid','mode' => 'online']]);
     assert($holds->beginPayment('paid', $second));
-    $db->prepare("UPDATE paid_hold_requests SET reserved_at=reserved_at-interval '20 minutes',expires_at=expires_at-interval '20 minutes' WHERE hold_id=?")->execute([$second]);
+    $holds->authorizeSend('paid', $second);
+    $expire->execute([$second]);
     $db->prepare('DELETE FROM seat_allocations WHERE allocation_key=?')->execute([$second]);
     $holds->reserve('paid', 'other', 'replacement', [['name' => 'Другой','email' => 'second@example.invalid','mode' => 'online']]);
     assert($apply($second) === 'refund_required_duplicate');
@@ -253,6 +273,7 @@ try {
         $id = $holds->reserve('paid', $ownerId, $case, array_map(fn ($n) =>
             ['name' => 'Коллега','email' => $case === 'self' && $n === 1 ? 'OWNER@example.invalid' : "$case$n@example.invalid",'mode' => 'online'], [1,2]));
         assert($holds->beginPayment('paid', $id));
+        $holds->authorizeSend('paid', $id);
         if ($case === 'equal' || $case === 'after') {
             $db->prepare("UPDATE paid_hold_requests SET reserved_at=reserved_at-interval '20 minutes',expires_at=expires_at-interval '20 minutes' WHERE hold_id=?")->execute([$id]);
             $db->prepare("UPDATE seat_allocations SET expires_at=expires_at-interval '20 minutes' WHERE allocation_key=?")->execute([$id]);
@@ -342,7 +363,7 @@ try {
     } finally {
         $db->commit();
     }
-    assert(stream_get_contents($pipes[1]) === '409');
+    assert(stream_get_contents($pipes[1]) === '204');
     fclose($pipes[1]);
     assert(proc_close($child) === 0);
     foreach ([false,true] as $pending) {
@@ -350,6 +371,7 @@ try {
             ['name' => 'Тест','email' => 'expired'.(int)$pending.'@example.invalid','mode' => 'online']]);
         if ($pending) {
             assert($holds->beginPayment('paid', $ended));
+            $holds->authorizeSend('paid', $ended);
         }
         $db->prepare("UPDATE paid_hold_requests SET reserved_at=reserved_at-interval '20 minutes',expires_at=expires_at-interval '20 minutes' WHERE hold_id=?")->execute([$ended]);
         $db->prepare("UPDATE seat_allocations SET expires_at=expires_at-interval '20 minutes' WHERE allocation_key=?")->execute([$ended]);
@@ -398,6 +420,11 @@ try {
     assert($left->fetchColumn() === 2);
     assert($drop($own, $origin, $edge, $jar) === 204 && $drop($own, $origin, $edge + 1, $jar) === 204);
     $cancelled = $read($path, $origin, jar:$jar);
+    assert(!isset($cancelled['holds']) && !isset($cancelled['payments']));
+    assert($statuses($read($path, $owner))[$group] === 'confirmed');
+    assert(\App\Registration\CheckoutState::read($db, 'paid-group', $group, $ownerId, '') === [
+        'groupId' => $group, 'status' => 'confirmed',
+    ]);
     assert(array_column($cancelled['history'], 'id') === [$own] && !$cancelled['registrations'] && !isset($cancelled['streamUrl']));
     $left->execute([$group]);
     assert($left->fetchColumn() === 1 && array_column($read($path, $owner)['registrations'], 'id') === [$other]);

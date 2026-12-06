@@ -29,8 +29,14 @@ final class SessionController
         $cookie = '__Host-eventhub';
         if ($operation === 'logout') {
             if ($browser) {
-                $db->prepare("DELETE FROM account_sessions WHERE client='browser' AND refresh_hash=?")
-                    ->execute([hash('sha256', (string) $request->cookies->get($cookie))]);
+                $hash = hash('sha256', (string) $request->cookies->get($cookie));
+                $delete = $db->prepare("DELETE FROM account_sessions WHERE client='browser' AND refresh_hash=?");
+                $delete->execute([$hash]);
+                if (!$delete->rowCount()) {
+                    // Отдельный запрос видит историю ротации, завершившейся во время первого DELETE.
+                    $db->prepare("DELETE FROM account_sessions WHERE client='browser' AND id IN
+                        (SELECT session_id FROM session_refresh_history WHERE hash=?)")->execute([$hash]);
+                }
                 $response = new Response('', 204, $headers);
                 $response->headers->clearCookie($cookie, '/', null, true, true, Cookie::SAMESITE_LAX);
                 return $response;
@@ -80,6 +86,12 @@ final class SessionController
         $db->beginTransaction();
         try {
             if (isset($row)) {
+                $current = $db->prepare('SELECT password_hash FROM accounts WHERE id=? AND verified_at IS NOT NULL FOR UPDATE');
+                $current->execute([$row['id']]);
+                if ($current->fetchColumn() !== $row['password_hash']) {
+                    $db->rollBack();
+                    return new Response('', 401, $headers);
+                }
                 $issue = $db->prepare("INSERT INTO account_sessions(account_id,client,access_hash,refresh_hash,access_until)
                     VALUES (?,?,?,?,statement_timestamp()+interval '15 minutes')".$returning);
                 $issue->execute([$row['id'], $client, $accessHash, $refreshHash]);

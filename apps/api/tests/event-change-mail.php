@@ -37,11 +37,28 @@ try {
     assert($count() === 4);
     assert((new ConfirmationDelivery($db, 'smtp://127.0.0.1:1'))->deliverNext());
     assert($db->query('SELECT count(*) FROM registration_confirmations WHERE change_recipient IS NOT NULL AND sent_at IS NULL')->fetchColumn() === 4);
-    $db->exec('UPDATE registration_confirmations SET available_at=now() WHERE change_recipient IS NOT NULL');
+    $failed = $db->query('SELECT change_recipient FROM registration_confirmations WHERE last_error IS NOT NULL')->fetchColumn();
+    $db->exec("UPDATE registration_confirmations SET available_at=now()+interval '1 day' WHERE last_error IS NOT NULL");
+    $other = array_replace($event, ['id' => 'other']);
+    $projection->import([$other]);
+    (new FreeRegistration($db))->register('other', 'other-booker', 'order', [
+        ['name' => 'Участник','email' => $failed,'mode' => 'online']]);
+    $db->exec("UPDATE registration_confirmations SET sent_at=now() WHERE delivery_key='confirmation'");
+    $other['venue'] = 'Другой зал';
+    $projection->import([$other]);
     $delivery = new ConfirmationDelivery($db, 'smtp://127.0.0.1:2525');
-    for ($i = 0; $i < 4; ++$i) {
+    for ($i = 0; $i < 3; ++$i) {
         assert($delivery->deliverNext());
     }
+    assert(!$delivery->deliverNext());
+    $pending = $db->prepare('SELECT attempts FROM registration_confirmations WHERE change_recipient=? AND sent_at IS NULL ORDER BY enqueue_order');
+    $pending->execute([$failed]);
+    assert($pending->fetchAll(PDO::FETCH_COLUMN) === [1, 0]);
+    $db->exec('UPDATE registration_confirmations SET available_at=now() WHERE last_error IS NOT NULL');
+    assert($delivery->deliverNext());
+    $pending->execute([$failed]);
+    assert($pending->fetchAll(PDO::FETCH_COLUMN) === [0]);
+    assert($delivery->deliverNext());
     assert(!$delivery->deliverNext());
     $inbox = json_decode(file_get_contents('http://127.0.0.1:8025/api/v1/messages'), true, flags:JSON_THROW_ON_ERROR);
     $sent = [];
@@ -51,7 +68,7 @@ try {
         }
     }
     $counts = array_count_values($sent);
-    assert($counts[$ownerEmail] === 2 && $counts[$guestEmail] === 2);
+    assert($counts[$failed] === 3 && $counts[$failed === $ownerEmail ? $guestEmail : $ownerEmail] === 2);
     echo "Письма о двух изменениях, получатели, повтор импорта и восстановление SMTP проверены.\n";
 } finally {
     $db->exec("DROP SCHEMA $schema CASCADE");

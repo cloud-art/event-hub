@@ -16,7 +16,8 @@ final class PaymentReconciliation
         $job = $this->db->query("WITH next AS (
             SELECT p.hold_id,h.event_id FROM paid_payment_attempts p JOIN paid_hold_requests h USING(hold_id)
             WHERE p.reconcile_after<=now() AND p.captured_at IS NULL AND p.nonpayment_confirmed_at IS NULL
-            AND p.request_body IS NOT NULL AND (p.gateway_payment_id IS NOT NULL OR (h.expires_at>now() AND h.withdrawal_requested_at IS NULL))
+            AND p.request_body IS NOT NULL AND p.send_state IS DISTINCT FROM 'revoked'
+            AND (p.gateway_payment_id IS NOT NULL OR (h.expires_at>now() AND h.withdrawal_requested_at IS NULL))
             ORDER BY p.reconcile_after,p.hold_id LIMIT 1 FOR UPDATE OF p SKIP LOCKED)
             UPDATE paid_payment_attempts p SET reconcile_after=now()+interval '1 minute' FROM next
             WHERE p.hold_id=next.hold_id RETURNING p.hold_id,next.event_id,p.gateway_payment_id")->fetch();

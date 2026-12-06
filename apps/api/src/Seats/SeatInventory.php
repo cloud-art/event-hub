@@ -5,7 +5,7 @@ namespace App\Seats;
 final class SeatInventory
 {
     public const HALL_BALANCE_SQL = <<<'SQL'
-        (content->>'hallCapacity')::int - (
+        (content->>'hallCapacity')::bigint - (
             SELECT count(*) FROM seat_allocations WHERE event_id = events.id AND mode = 'hall'
             AND (expires_at IS NULL OR expires_at > statement_timestamp() OR payment_unresolved(event_id, allocation_key))
         )

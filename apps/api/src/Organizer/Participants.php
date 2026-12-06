@@ -91,6 +91,54 @@ final class Participants
             ->execute([$account,$event,$job,$action]);
     }
 
+    private function exportCsv(array $job): string
+    {
+        $file = fopen('php://temp', 'w+b');
+        if ($file === false) {
+            throw new \RuntimeException('Не удалось открыть файл выгрузки');
+        }
+        try {
+            $header = "\xEF\xBB\xBFИмя;E-mail;Статус;\"Дата записи\"\r\n";
+            $size = strlen($header);
+            if (fwrite($file, $header) !== $size) {
+                throw new \RuntimeException('Не удалось записать заголовок выгрузки');
+            }
+            $count = 0;
+            foreach ($this->rows($job['event_id'], $job['include_cancelled'], 15001, 0, $job['search_query']) as $row) {
+                if (++$count > 15000) {
+                    throw new \LengthException('Превышен размер выгрузки');
+                }
+                $fields = [];
+                foreach (['name','email','status','date'] as $key) {
+                    $value = $row[$key] ?? '';
+                    $fields[] = preg_match('/^(?:\s*[=+@-]|[\t\r\n])/u', $value) ? "'".$value : $value;
+                }
+                // fputcsv возвращает фактически записанную длину, в том числе при короткой записи.
+                $expected = count($fields) - 1 + 2;
+                foreach ($fields as $field) {
+                    $expected += strlen($field);
+                    if (strpbrk($field, ";\" \t\r\n") !== false) {
+                        $expected += 2 + substr_count($field, '"');
+                    }
+                }
+                if (fputcsv($file, $fields, ';', '"', '', "\r\n") !== $expected) {
+                    throw new \RuntimeException('Строка выгрузки записана не полностью');
+                }
+                $size += $expected;
+            }
+            if (!fflush($file) || !rewind($file)) {
+                throw new \RuntimeException('Не удалось подготовить выгрузку к чтению');
+            }
+            $csv = stream_get_contents($file);
+            if ($csv === false || strlen($csv) !== $size) {
+                throw new \RuntimeException('Файл выгрузки прочитан не полностью');
+            }
+            return $csv;
+        } finally {
+            fclose($file);
+        }
+    }
+
     public function prepareNext(): bool
     {
         $this->db->beginTransaction();
@@ -105,33 +153,24 @@ final class Participants
             $event = $job['event_id'];
             $state = 'denied';
             $csv = null;
-            if ($this->events($account, $event)) {
-                $file = fopen('php://temp', 'w+b');
-                fwrite($file, "\xEF\xBB\xBF");
-                fputcsv($file, ['Имя','E-mail','Статус','Дата записи'], ';', '"', '', "\r\n");
-                $count = 0;
-                foreach ($this->rows($event, $job['include_cancelled'], 15001, 0, $job['search_query']) as $row) {
-                    if (++$count > 15000) {
-                        break;
+            $this->db->exec('SAVEPOINT prepare_export');
+            try {
+                if ($this->events($account, $event)) {
+                    $csv = $this->exportCsv($job);
+                    if ($this->events($account, $event)) {
+                        $state = 'ready';
+                    } else {
+                        $csv = null;
                     }
-                    $fields = [];
-                    foreach (['name','email','status','date'] as $key) {
-                        $value = $row[$key] ?? '';
-                        $fields[] = preg_match('/^(?:\s*[=+@-]|[\t\r\n])/u', $value) ? "'".$value : $value;
-                    }
-                    fputcsv($file, $fields, ';', '"', '', "\r\n");
                 }
-                if ($count > 15000) {
-                    $state = 'failed';
-                } elseif ($this->events($account, $event)) {
-                    rewind($file);
-                    $csv = stream_get_contents($file);
-                    $state = 'ready';
-                }
-                fclose($file);
+                $this->db->prepare('UPDATE participant_exports SET state=?,csv=? WHERE id=?')->execute([$state,$csv,$job['id']]);
+                $this->audit($account, $event, $job['id'], 'prepare.'.$state);
+            } catch (\Throwable $error) {
+                $this->db->exec('ROLLBACK TO SAVEPOINT prepare_export');
+                $this->db->prepare("UPDATE participant_exports SET state='failed',csv=NULL WHERE id=?")->execute([$job['id']]);
+                $this->audit($account, $event, $job['id'], 'prepare.failed');
+                error_log('Ошибка подготовки выгрузки участников: '.$error->getCode());
             }
-            $this->db->prepare('UPDATE participant_exports SET state=?,csv=? WHERE id=?')->execute([$state,$csv,$job['id']]);
-            $this->audit($account, $event, $job['id'], 'prepare.'.$state);
             $this->db->commit();
             return true;
         } catch (\Throwable $error) {

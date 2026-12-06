@@ -68,6 +68,7 @@ try {
     $projection->import($batch);
     $unknown = (new PaidHold($db))->reserve($id, 'owner', 'third', [['name' => 'Другой','email' => 'other@example.invalid','mode' => 'hall']]);
     assert((new PaidHold($db))->beginPayment($id, $unknown));
+    (new PaidHold($db))->authorizeSend($id, $unknown);
     $db->prepare("UPDATE paid_hold_requests SET withdrawal_requested_at=now(),
         withdrawal_event_start=now()+interval '1 day' WHERE hold_id=?")->execute([$unknown]);
     $due();

@@ -73,11 +73,11 @@ final class AccountController
             if (!AccountOrigin::allowed((string)getenv('ACCOUNT_RECOVERY_WEB_ORIGIN'))) {
                 return new Response('', 503, $headers);
             }
-            $email = $input->email ?? null;
-            if (!is_string($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $email = is_string($input->email ?? null) ? trim($input->email) : '';
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 return new Response('', 400, $headers);
             }
-            $at = strrpos($email, '@');
+            $at = strrpos($email, '@') + 1;
             $email = substr($email, 0, $at).strtolower(substr($email, $at));
             $path = self::returnPath($input->returnTo ?? '/');
             $token = bin2hex(random_bytes(32));
@@ -129,33 +129,19 @@ final class AccountController
             && preg_match('~^(?:cancel|withdraw)=[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$~D', $fragment) ? $path : '/';
     }
 
-    public function page(): Response
+    public function page(Request $request): Response
     {
-        $nonce = base64_encode(random_bytes(18));
-        return new Response(<<<HTML
-            <!doctype html><html lang="ru"><meta charset="utf-8"><title>Подтверждение email</title>
-            <p role="status"></p><button type="button" hidden>Попробовать ещё раз</button>
-            <script nonce="$nonce">
-            const token = location.hash.slice(1);
-            history.replaceState(null, '', location.pathname);
-            const retry = document.querySelector('button');
-            const status = document.querySelector('[role=status]');
-            async function confirmEmail() {
-                retry.hidden = true;
-                status.textContent = 'Подтверждаем email…';
-                try {
-                    const r = await fetch('/api/v1/accounts/confirm-email', {method:'POST',
-                        headers:{'Content-Type':'application/json'}, body:JSON.stringify({token}),
-                        signal:AbortSignal.timeout(10000)});
-                    if (r.status !== 204 && r.status !== 400) throw Error();
-                    status.textContent = r.status === 204 ? 'Email подтверждён.' : 'Ссылка недействительна.';
-                } catch { retry.hidden = false; status.textContent = 'Не удалось подтвердить email. Попробуйте ещё раз.'; }
-            }
-            retry.onclick = confirmEmail;
-            if (/^[0-9a-f]{64}$/.test(token)) confirmEmail();
-            else status.textContent = 'Ссылка недействительна.';
-            </script></html>
-            HTML, 200, ['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer',
-                'Content-Security-Policy' => "default-src 'none'; script-src 'nonce-$nonce'; connect-src 'self'; frame-ancestors 'none'"]);
+        $web = (string) getenv('ACCOUNT_WEB_ORIGIN');
+        $headers = ['Cache-Control' => 'private, no-store', 'Referrer-Policy' => 'no-referrer'];
+        if (!AccountOrigin::allowed($web) || strcasecmp(Request::create($web)->getHttpHost(), $request->getHttpHost()) === 0) {
+            return new Response('', 503, $headers);
+        }
+        $query = $request->query->all();
+        $context = http_build_query([
+            'lang' => in_array($query['lang'] ?? null, ['ru', 'en'], true) ? $query['lang'] : null,
+            'returnTo' => isset($query['returnTo']) ? self::returnPath($query['returnTo']) : null,
+        ]);
+        // Без фрагмента в Location браузер сам сохранит фрагмент исходной ссылки.
+        return new Response('', 302, $headers + ['Location' => $web.'/confirm-email'.($context === '' ? '' : '?'.$context)]);
     }
 }

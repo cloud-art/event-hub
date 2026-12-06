@@ -27,7 +27,8 @@ function callApi(
     string $origin = 'https://web.invalid',
     array $extra = [],
     string $type = 'application/json',
-    ?string $raw = null
+    ?string $raw = null,
+    array $headers = []
 ): array {
     static $kernel;
     $kernel ??= new Kernel('paid_checkout_test', false);
@@ -35,10 +36,13 @@ function callApi(
         "/api/v1/events/$event/$action",
         $action === 'registration-access' ? 'GET' : 'POST',
         cookies: $cookie === null ? [] : ['__Host-eventhub' => $cookie],
-        server: ['HTTP_ORIGIN' => $origin, 'HTTPS' => 'on', 'CONTENT_TYPE' => $type, 'HTTP_IDEMPOTENCY_KEY' => $key,'HTTP_ACCEPT_LANGUAGE' => 'en'],
+        server: $headers + ['HTTP_ORIGIN' => $origin, 'HTTPS' => 'on', 'CONTENT_TYPE' => $type, 'HTTP_IDEMPOTENCY_KEY' => $key,'HTTP_ACCEPT_LANGUAGE' => 'en'],
         content: $raw ?? json_encode(['participants' => $rows] + $extra, JSON_THROW_ON_ERROR)
     );
     $response = $kernel->handle($request);
+    if ($action === 'paid-checkout') {
+        assert(!array_diff(['Origin', 'Accept'], $response->getVary()));
+    }
     return [$response->getStatusCode(), json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR),
         (int) $response->headers->get('Retry-After')];
 }
@@ -241,7 +245,14 @@ try {
     $expires = fn () => $db->query("SELECT expires_at FROM paid_hold_requests WHERE event_id='resume'")->fetchColumn();
     $original = $expires();
     $clearWindow();
-    [$code, $r] = $post('resume', 'resume', $rows);
+    [$code, $r] = callApi(
+        'resume',
+        'paid-checkout',
+        $cookie,
+        'resume',
+        $rows,
+        headers: ['HTTP_ACCEPT' => 'application/vnd.eventhub.checkout+json']
+    );
     assert($code === 200 && $r['groupId'] === $reserved && $r['status'] === 'awaiting_payment' && $expires() === $original);
     foreach (['timeout', 'expired'] as $event) {
         $clearWindow();
@@ -273,6 +284,37 @@ try {
     file_put_contents("$dir/mode", 'wrong-origin');
     [$code, $r] = $post('wrong', 'url', $rows);
     assert($code === 202 && $r['status'] === 'checking' && !array_key_exists('confirmationUrl', $r));
+    $token = bin2hex(random_bytes(32));
+    $db->prepare("INSERT INTO account_sessions(account_id,client,access_hash,access_until,refresh_hash)
+        VALUES (?,'token',?,now()+interval '1 hour',?)")->execute([$owner,hash('sha256', $token),hash('sha256', random_bytes(32))]);
+    $current = function ($event, $key, $headers, $jar) use ($rows) {
+        return array_slice(callApi(
+            $event,
+            'paid-checkout',
+            $jar,
+            $key,
+            $rows,
+            headers: $headers + ['HTTP_ACCEPT' => 'application/vnd.eventhub.checkout+json']
+        ), 0, 2);
+    };
+    $oldPosts = $posts();
+    $unknown = $db->query("SELECT hold_id FROM paid_hold_requests WHERE event_id='expired'")->fetchColumn();
+    foreach ([[[], $cookie], [['HTTP_AUTHORIZATION' => 'Bearer '.$token], null]] as [$headers, $jar]) {
+        $clearWindow();
+        assert($current('expired', 'lost', $headers, $jar) === [202, ['groupId' => $unknown, 'status' => 'checking']]);
+        assert($current('race', 'same', $headers, $jar) === [200, $reply]);
+    }
+    $holds->recordDefinitiveNonPayment('race', $hold);
+    foreach ([[[], $cookie], [['HTTP_AUTHORIZATION' => 'Bearer '.$token], null]] as [$headers, $jar]) {
+        assert($current('race', 'same', $headers, $jar) === [200, ['groupId' => $hold, 'status' => 'canceled']]);
+    }
+    $clearWindow();
+    assert(array_slice($post('race', 'same', $rows), 0, 2) === [202, ['groupId' => $hold, 'status' => 'checking']]);
+    // У сохранённого ответа шлюза всё ещё есть ссылка: сама отметка конфликта должна её закрыть.
+    $db->prepare("UPDATE paid_payment_attempts SET reconcile_outcome='withdrawal_time_conflict' WHERE hold_id=?")->execute([$reserved]);
+    assert($current('resume', 'resume', [], $cookie) === [202, ['groupId' => $reserved, 'status' => 'checking']]);
+    assert(array_slice($post('resume', 'resume', $rows), 0, 2) === [202, ['groupId' => $reserved, 'status' => 'checking']]);
+    assert($posts() === $oldPosts);
     echo "Проверены допуск, контракт, конкуренция, возобновление и истечение платной команды.\n";
 } finally {
     if ($db->inTransaction()) {

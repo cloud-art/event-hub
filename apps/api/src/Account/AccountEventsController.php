@@ -3,6 +3,7 @@
 namespace App\Account;
 
 use App\Content\EventProjection;
+use App\Registration\CheckoutState;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -38,13 +39,9 @@ final class AccountEventsController
                 FILTER (WHERE cancelled_at IS NOT NULL) AS history";
             }
             $sql .= ' FROM active WHERE booker OR participant GROUP BY event_id), payments AS (
-                SELECT h.event_id, json_agg(json_build_object(\'groupId\',h.hold_id,\'status\',CASE
-                    WHEN f.refund_id IS NOT NULL THEN \'refunded\' WHEN f.payment_id IS NOT NULL THEN \'refunding\'
-                    WHEN g.id IS NOT NULL AND NOT EXISTS
-                        (SELECT FROM registrations r WHERE r.group_id=g.id AND r.cancelled_at IS NULL) THEN \'canceled\'
-                    WHEN g.id IS NOT NULL THEN \'confirmed\' WHEN p.nonpayment_confirmed_at IS NOT NULL THEN \'canceled\'
-                    ELSE \'checking\' END, \'canceledSeats\', COALESCE((
+                SELECT h.event_id, json_agg(json_build_object(\'groupId\',h.hold_id,\'status\','.CheckoutState::PAYMENT.', \'canceledSeats\', COALESCE((
                         SELECT json_agg(json_build_object(\'email\',r.email,\'status\',CASE
+                            WHEN p.reconcile_outcome=\'withdrawal_time_conflict\' THEN \'canceled\'
                             WHEN s.refund_id IS NOT NULL THEN \'refunded\' WHEN s.operation_key IS NOT NULL THEN \'refunding\'
                             WHEN r.cancellation_event_start < r.cancelled_at + interval \'24 hours\' THEN \'no_refund\'
                             ELSE \'canceled\' END) ORDER BY r.email COLLATE "C")
@@ -53,7 +50,8 @@ final class AccountEventsController
                     ), \'[]\'::json)) ORDER BY h.reserved_at,h.hold_id) AS items
                 FROM paid_hold_requests h JOIN paid_payment_attempts p USING(hold_id)
                 LEFT JOIN payment_refunds f ON f.payment_id=p.gateway_payment_id AND f.registration_id IS NULL
-                LEFT JOIN registration_groups g ON g.paid_hold_id=h.hold_id WHERE h.booker_id=?';
+                LEFT JOIN registration_groups g ON g.paid_hold_id=h.hold_id WHERE h.booker_id=?
+                    AND NOT '.CheckoutState::EXPIRED_UNSENT;
             $args[] = (string)$account['id'];
             if ($id !== null) {
                 $sql .= ' AND h.event_id=?';
@@ -64,17 +62,18 @@ final class AccountEventsController
                     \'id\',h.hold_id,\'expiresAt\',h.expires_at,\'amount\',round(h.unit_price * jsonb_array_length(h.participants),2)::text,
                     \'members\',(SELECT json_agg(json_build_object(\'name\',person->>0,\'email\',person->>1) ORDER BY n)
                         FROM jsonb_array_elements(h.participants) WITH ORDINALITY AS members(person,n)),
+                    \'startPayment\',CASE WHEN link.first_payment THEN json_build_object(\'key\',h.command_key,
+                        \'participants\',(SELECT json_agg(json_build_object(\'name\',person->>0,\'email\',person->>1,\'mode\',person->>2) ORDER BY n)
+                            FROM jsonb_array_elements(h.participants) WITH ORDINALITY AS members(person,n))) END,
                     \'paymentUrl\',link.url,\'canWithdraw\',h.withdrawal_requested_at IS NULL AND p.nonpayment_confirmed_at IS NULL
+                        AND NOT '.CheckoutState::EXPIRED_UNSENT.'
                         AND (h.expires_at>statement_timestamp() OR p.hold_id IS NOT NULL),
-                    \'status\',CASE WHEN link.url IS NOT NULL THEN \'awaiting_payment\'
+                    \'status\',CASE WHEN link.first_payment OR link.url IS NOT NULL THEN \'awaiting_payment\'
+                        WHEN '.CheckoutState::EXPIRED_UNSENT.' THEN \'expired\'
                         WHEN h.expires_at<=statement_timestamp() AND (p.hold_id IS NULL OR p.nonpayment_confirmed_at IS NOT NULL)
                         THEN \'expired\' ELSE \'checking\' END)) ORDER BY h.reserved_at,h.hold_id) AS holds
                 FROM paid_hold_requests h LEFT JOIN paid_payment_attempts p USING(hold_id)
-                CROSS JOIN LATERAL (SELECT CASE WHEN h.expires_at>statement_timestamp() AND h.withdrawal_requested_at IS NULL
-                    AND p.captured_at IS NULL AND p.nonpayment_confirmed_at IS NULL AND p.creation_response->>\'status\'=\'pending\'
-                    AND p.creation_response#>>\'{confirmation,type}\'=\'redirect\'
-                    AND p.creation_response#>>\'{confirmation,confirmation_url}\'=nullif(?,\'\')||\'/pay/\'||p.gateway_payment_id::text
-                    THEN p.creation_response#>>\'{confirmation,confirmation_url}\' END AS url) link
+                '.CheckoutState::LINK.'
                 WHERE h.hold_id IS NOT NULL AND h.booker_id=? AND p.captured_at IS NULL
                     AND (p.nonpayment_confirmed_at IS NULL OR h.expires_at<=statement_timestamp())
                     AND (h.withdrawal_requested_at IS NULL OR (p.hold_id IS NOT NULL AND p.nonpayment_confirmed_at IS NULL))';

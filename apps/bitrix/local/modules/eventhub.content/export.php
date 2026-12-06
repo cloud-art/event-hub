@@ -39,14 +39,23 @@ try {
 
     $events = [];
     $snapshot = (int) (microtime(true) * 1000000);
-    $hasOrganizer = (bool) CIBlockProperty::GetList([], ['IBLOCK_ID' => $blocks['events'], 'CODE' => 'ORGANIZER_ID'])->Fetch();
+    if (!CIBlockProperty::GetList([], ['IBLOCK_ID' => $blocks['events'], 'ACTIVE' => 'Y', 'CODE' => 'ORGANIZER_ID'])->Fetch()) {
+        throw new RuntimeException('Источник назначений организаторов недоступен.');
+    }
     $filter = ['IBLOCK_ID' => $blocks['events']];
     if (isset($argv[1]) && ctype_digit($argv[1])) $filter['ID'] = (int)$argv[1];
     $rows = CIBlockElement::GetList(['ID' => 'ASC'], $filter, false, false,
         ['ID', 'XML_ID', 'NAME', 'ACTIVE', 'DETAIL_TEXT']);
     while ($row = $rows->Fetch()) {
+        $id = $row['XML_ID'];
+        if (!is_string($id) || !preg_match('/^[a-z0-9-]+$/D', $id) || isset($events[$id])
+            || !in_array($row['ACTIVE'], ['Y', 'N'], true)) {
+            throw new RuntimeException('Недостоверный идентификатор или признак публикации мероприятия.');
+        }
+        $published = $row['ACTIVE'] === 'Y';
         $values = $programEn = [];
-        $props = CIBlockElement::GetProperty($blocks['events'], $row['ID'], ['sort' => 'asc', 'value_id' => 'asc']);
+        $props = CIBlockElement::GetProperty($blocks['events'], $row['ID'], ['sort' => 'asc', 'value_id' => 'asc'],
+            $published ? ['ACTIVE' => 'Y'] : ['ACTIVE' => 'Y', 'CODE' => 'ORGANIZER_ID']);
         while ($prop = $props->Fetch()) {
             if ($prop['VALUE'] !== null && $prop['VALUE'] !== '') {
                 $values[$prop['CODE']][] = $prop['CODE'] === 'CATALOG_POSTER' ? $prop['VALUE_XML_ID'] : $prop['VALUE'];
@@ -56,18 +65,9 @@ try {
                 }
             }
         }
-        $assignment = $hasOrganizer ? ['organizerId' => $values['ORGANIZER_ID'][0] ?? null, 'assignmentVersion' => $snapshot] : [];
-        $terms = array_map(static fn ($items) => $items[0], $values);
-        if ($row['ACTIVE'] !== 'Y' && (
-            !trim((string)$row['DETAIL_TEXT']) || !trim((string)($values['CITY'][0] ?? ''))
-            || !isset($names['venues'][$values['VENUE'][0] ?? ''])
-            || !isset($values['STARTS_AT'][0], $values['TIMEZONE'][0])
-            || EventHubContentGuards::termErrors($terms)
-        )) {
-            // Снятие публикации передаём явно, не заменяя последнюю полную карточку черновиком.
-            if (preg_match('/^[a-z0-9-]+$/D',(string)$row['XML_ID'])) {
-                $events[] = [...$assignment, 'id'=>$row['XML_ID'], 'published'=>false, 'publicationOnly'=>true];
-            }
+        $assignment = ['organizerId' => $values['ORGANIZER_ID'][0] ?? null, 'assignmentVersion' => $snapshot];
+        if (!$published) {
+            $events[$id] = [...$assignment, 'id'=>$id, 'published'=>false, 'publicationOnly'=>true];
             continue;
         }
         $capacity = $values['HALL_CAPACITY'][0] ?? null;
@@ -100,7 +100,7 @@ try {
                 throw new RuntimeException('Цена содержит долю копейки или имеет неверный формат.');
             }
         }
-        $events[] = [
+        $events[$id] = [
             ...$assignment,
             'id' => $row['XML_ID'], 'published' => $row['ACTIVE'] === 'Y', 'title' => $row['NAME'],
             'city' => $values['CITY'][0] ?? null, 'startsAt' => $values['STARTS_AT'][0] ?? null,
@@ -127,7 +127,7 @@ try {
         $event['contentRevision'] = hash('sha256',json_encode($content,JSON_THROW_ON_ERROR));
     }
     unset($event);
-    echo json_encode($events, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), "\n";
+    echo json_encode(array_values($events), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), "\n";
 } catch (Throwable $error) {
     fwrite(STDERR, "Не удалось выгрузить мероприятия: {$error->getMessage()}\n");
     exit(1);

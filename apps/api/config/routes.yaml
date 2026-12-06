@@ -1,3 +1,7 @@
+registration_stream:
+    path: /api/v1/registration-stream
+    controller: App\Registration\RegistrationStreamController::open
+    methods: [GET, POST]
 bitrix_organizer:
     path: /internal/bitrix/organizer/{id}
     controller: App\Organizer\BitrixOrganizerController::read

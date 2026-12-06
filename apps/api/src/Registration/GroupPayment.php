@@ -54,20 +54,9 @@ final class GroupPayment
 
     private function send(string $event, string $hold): string
     {
-        $query = $this->db->prepare('SELECT p.*, h.expires_at > statement_timestamp() AS active
-            FROM paid_payment_attempts p JOIN paid_hold_requests h USING (hold_id)
-            WHERE h.event_id=? AND h.hold_id=? AND h.withdrawal_requested_at IS NULL');
-        $query->execute([$event, $hold]);
-        $attempt = $query->fetch();
-        if (!$attempt || $attempt['nonpayment_confirmed_at'] !== null) {
-            throw new \DomainException('payment_unavailable');
-        }
+        $attempt = (new PaidHold($this->db))->authorizeSend($event, $hold);
         if ($attempt['gateway_payment_id'] !== null) {
             return $attempt['gateway_payment_id'];
-        }
-        // Просроченный повтор POST мог бы впервые создать платёж. Здесь нужна сверка, а не новый POST.
-        if (!$attempt['active'] || $attempt['request_body'] === null) {
-            throw new \DomainException('payment_result_unknown');
         }
         $expected = json_decode($attempt['request_body'], true, flags: JSON_THROW_ON_ERROR);
         try {

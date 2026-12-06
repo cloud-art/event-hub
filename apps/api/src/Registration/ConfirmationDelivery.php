@@ -2,6 +2,8 @@
 
 namespace App\Registration;
 
+use App\Account\AccountOrigin;
+
 final class ConfirmationDelivery
 {
     public function __construct(private \PDO $db, private string $smtp)
@@ -13,16 +15,26 @@ final class ConfirmationDelivery
         // Фиксируем попытку до вызова SMTP. После остановки процесса задание снова доступно через минуту.
         $job = $this->db->query(<<<'SQL'
             WITH next AS (
-                SELECT registration_id, delivery_key FROM registration_confirmations
-                WHERE sent_at IS NULL AND available_at <= statement_timestamp()
-                ORDER BY available_at, registration_id LIMIT 1 FOR UPDATE SKIP LOCKED
+                SELECT c.registration_id, c.delivery_key FROM registration_confirmations c
+                JOIN registrations r ON r.id=c.registration_id JOIN registration_groups g ON g.id=r.group_id
+                WHERE c.sent_at IS NULL AND c.available_at <= statement_timestamp()
+                    AND (c.delivery_key <> 'confirmation' OR r.cancelled_at IS NULL)
+                    AND (c.change_recipient IS NULL OR NOT EXISTS (
+                        SELECT FROM registration_confirmations p JOIN registrations pr ON pr.id=p.registration_id
+                        JOIN registration_groups pg ON pg.id=pr.group_id
+                        WHERE p.sent_at IS NULL AND lower(p.change_recipient)=lower(c.change_recipient)
+                            AND pg.event_id=g.event_id
+                            AND (coalesce(p.enqueue_order,0),p.created_at,p.delivery_key)
+                                < (coalesce(c.enqueue_order,0),c.created_at,c.delivery_key)
+                    ))
+                ORDER BY c.available_at, c.registration_id LIMIT 1 FOR UPDATE OF c SKIP LOCKED
             ), claimed AS (
                 UPDATE registration_confirmations c SET attempts = attempts + 1,
                     available_at = statement_timestamp() + interval '1 minute'
                 FROM next WHERE c.registration_id = next.registration_id AND c.delivery_key = next.delivery_key
                 RETURNING c.registration_id, c.delivery_key, c.attempts, c.change_recipient, c.change_details,c.booker_group_notice
             )
-            SELECT r.id, r.email, e.content->>'title' AS title, e.stream_url, claimed.delivery_key, claimed.attempts,
+            SELECT r.id, r.email, e.content->>'title' AS title, claimed.delivery_key, claimed.attempts,
                 claimed.change_recipient, claimed.change_details,claimed.booker_group_notice
             FROM claimed JOIN registrations r ON r.id = claimed.registration_id
             JOIN registration_groups g ON g.id = r.group_id JOIN events e ON e.id = g.event_id
@@ -37,8 +49,26 @@ final class ConfirmationDelivery
         $subject = $confirmation ? 'Запись подтверждена' : 'Запись отменена';
         $text = $confirmation ? 'Вы записаны на мероприятие «'.$job['title'].'».'
             : 'Запись участника '.$job['email'].' на мероприятие «'.$job['title'].'» отменена.';
-        if ($confirmation && $job['stream_url'] !== null) {
-            $text .= "\nСсылка на трансляцию: ".$job['stream_url'];
+        if ($confirmation) {
+            $current = $this->db->prepare("SELECT e.stream_url IS NOT NULL AS has_stream
+                FROM registration_confirmations c JOIN registrations r ON r.id=c.registration_id
+                JOIN registration_groups g ON g.id=r.group_id JOIN events e ON e.id=g.event_id
+                WHERE r.id=? AND r.cancelled_at IS NULL AND c.delivery_key='confirmation'
+                    AND c.sent_at IS NULL AND c.attempts=?");
+            $current->execute([$job['id'], $job['attempts']]);
+            if (!$registration = $current->fetch(\PDO::FETCH_ASSOC)) {
+                return true;
+            }
+            if ($registration['has_stream']) {
+                $origin = (string) getenv('ACCOUNT_API_ORIGIN');
+                if (!AccountOrigin::allowed($origin)) {
+                    throw new \RuntimeException('Для ссылки на трансляцию нужен публичный адрес API.');
+                }
+                $token = bin2hex(random_bytes(32));
+                $this->db->prepare('INSERT INTO registration_stream_grants(token_hash,registration_id) VALUES (?,?)')
+                    ->execute([hash('sha256', $token), $job['id']]);
+                $text .= "\nСсылка на трансляцию: ".$origin.'/api/v1/registration-stream#'.$token;
+            }
         }
         if ($job['booker_group_notice']) {
             $text = 'Записи вашей группы на мероприятие «'.$job['title'].'» отменены.';

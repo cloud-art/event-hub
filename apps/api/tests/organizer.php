@@ -40,6 +40,57 @@ switch ($argv[1] ?? '') {
         }
         $db->exec("INSERT INTO staff_roles VALUES (1,'organizer'),(2,'organizer'),(3,'admin')");
         break;
+    case 'archive-access':
+        // Запуск после init в отдельной БД, без запущенного импортёра.
+        $projection = new EventProjection($db);
+        $card = ['id' => 'archive', 'published' => true, 'title' => 'Архив', 'timezone' => 'UTC',
+            'startsAt' => '2100-01-01T10:00:00+00:00', 'organizerId' => '1'];
+        $other = ['id' => 'other', 'organizerId' => null] + $card;
+        $snapshot = function (array $cards, int $version) use ($db, $projection) {
+            $projection->import(
+                array_map(fn ($c) => ['assignmentVersion' => $version] + $c, $cards),
+                $db->query('SELECT clock_timestamp()')->fetchColumn()
+            );
+        };
+        $snapshot([$card, $other], 1);
+        $group = $db->query("INSERT INTO registration_groups(event_id,booker_id,command_key,request_hash)
+            VALUES ('archive','4','archive','test') RETURNING id")->fetchColumn();
+        $seat = $db->prepare("INSERT INTO registrations(group_id,name,email,mode) VALUES (?,'Имя','member@example.invalid','hall') RETURNING id");
+        $seat->execute([$group]);
+        $registration = $seat->fetchColumn();
+        $path = $base.'/archive';
+        foreach ([1, 3] as $user) {
+            assert(request($path.'/participants', $user)['total'] === 1);
+            $job = request($path.'/exports', $user, 'POST', 202);
+            assert($service->prepareNext());
+            $files[$user] = $path.'/exports/'.$job['id'].'/file';
+            assert(str_contains(request($files[$user], $user), 'member@example.invalid'));
+        }
+        $deny = function ($user) use ($path, $files, $registration, $db) {
+            foreach ([[$path.'/participants','GET'], [$files[$user],'GET'], [$path.'/exports','POST'],
+                [$path.'/registrations/'.$registration,'DELETE']] as [$uri,$method]) {
+                assert(request($uri, $user, $method, 403) === ['error' => 'forbidden']);
+            }
+            $check = $db->prepare('SELECT count(*) FROM registrations WHERE id=? AND cancelled_at IS NULL');
+            $check->execute([$registration]);
+            assert((int)$check->fetchColumn() === 1);
+        };
+        $snapshot([$other], 2);
+        foreach ([1,3] as $user) {
+            assert(!in_array('archive', array_column(request($base, $user)['events'], 'id'), true));
+            $deny($user);
+        }
+        $snapshot([$card, $other], 3);
+        $db->exec('UPDATE organizer_source SET checked_at=NULL');
+        foreach ([1,3] as $user) {
+            $deny($user);
+        }
+        $snapshot([$card, $other], 4);
+        $db->exec('DELETE FROM staff_roles WHERE account_id IN (1,3)');
+        foreach ([1,3] as $user) {
+            $deny($user);
+        }
+        break;
     case 'export':
         assert(request('/api/v1/me/navigation', 4) === ['organizer' => false,'identity' => ['email' => 'staff4@example.invalid']]);
         assert(!array_key_exists('organizerId', (new EventProjection($db))->find('print-studio')));

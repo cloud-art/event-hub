@@ -79,7 +79,17 @@ try {
     $text = base64_decode(explode("\r\n\r\n", $message, 2)[1], true);
     assert(preg_match('~https://web\.example\.invalid/confirm-email\?lang=en&returnTo=%2Fevents%2Fprint-studio%23program#([0-9a-f]{64})~', $text, $match) === 1);
     assert($match[1] !== $old && $db->query('SELECT pending_token FROM accounts')->fetchColumn() === null);
-    assert($kernel->handle(Request::create('/confirm-email'))->getStatusCode() === 200);
+    putenv('ACCOUNT_WEB_ORIGIN=https://web.example.invalid');
+    foreach (['' => '', '?lang=en&returnTo=%2Fevents%2Fprint-studio%23program' => '?lang=en&returnTo=%2Fevents%2Fprint-studio%23program',
+        '?lang=ru&returnTo=https://outside.invalid/&token=ignored' => '?lang=ru&returnTo=%2F'] as $query => $expected) {
+        $legacy = $kernel->handle(Request::create('https://api.example.invalid/confirm-email'.$query));
+        assert($legacy->getStatusCode() === 302 && $legacy->getContent() === '');
+        assert($legacy->headers->get('Location') === 'https://web.example.invalid/confirm-email'.$expected);
+        assert($legacy->headers->get('Referrer-Policy') === 'no-referrer');
+    }
+    assert($kernel->handle(Request::create('https://web.example.invalid/confirm-email'))->getStatusCode() === 503);
+    assert($kernel->handle(Request::create('/api/v1/accounts/confirm-email'))->getStatusCode() === 405);
+    assert($db->query('SELECT verified_at IS NULL FROM accounts')->fetchColumn());
 
     // Оба процесса должны дойти до UPDATE до снятия блокировки.
     $db->beginTransaction();
@@ -112,23 +122,32 @@ try {
         assert($saved->fetchColumn() === ($i < 3 ? $target : '/'));
     }
     $db->exec("DELETE FROM accounts WHERE email LIKE 'case%@example.invalid'");
-    foreach (['nobody@example.invalid','User+alias@EXAMPLE.INVALID'] as $email) {
+    foreach (['nobody@example.invalid',$body['email']] as $email) {
         assert($post('/recovery/request', ['email' => $email,'lang' => 'en','returnTo' => '//other.invalid'])->getStatusCode() === 202);
     }
     $jobs = $db->query('SELECT pending_token,return_path FROM account_recovery')->fetchAll(PDO::FETCH_ASSOC);
     assert(count($jobs) === 1 && $jobs[0]['return_path'] === '/');
+    assert($post('', ['email' => 'later@example.invalid','password' => 'тест'])->getStatusCode() === 202);
+    $db->exec("UPDATE account_recovery SET available_at=now()-interval '1 minute'");
+    $delivery = new VerificationDelivery($db, 'smtp://127.0.0.1:1', 'https://web.example.invalid');
+    assert($delivery->deliverNext());
+    assert($db->query('SELECT count(*) FROM account_recovery WHERE available_at>now() AND pending_token IS NOT NULL')->fetchColumn() == 1);
+    assert($db->query("SELECT count(*) FROM accounts WHERE email='later@example.invalid' AND available_at<=now()")->fetchColumn() == 1);
+    $db->exec("DELETE FROM accounts WHERE email='later@example.invalid'");
+    $login = fn ($password) => $kernel->handle(Request::create(
+        '/api/v1/sessions/token',
+        'POST',
+        server:['CONTENT_TYPE' => 'application/json'],
+        content:json_encode(['email' => $body['email'],'password' => $password])
+    ));
+    assert($login('первый пароль')->getStatusCode() === 200);
     $reset = ['token' => $jobs[0]['pending_token'],'password' => 'новый пароль'];
     assert($post('/confirm-email', $reset)->getStatusCode() === 400);
     assert($post('/recovery/reset', $reset)->getStatusCode() === 204);
     assert($post('/recovery/reset', $reset)->getStatusCode() === 400);
     foreach (['первый пароль' => 401,'новый пароль' => 200] as $password => $status) {
-        $login = $kernel->handle(Request::create(
-            '/api/v1/sessions/token',
-            'POST',
-            server:['CONTENT_TYPE' => 'application/json'],
-            content:json_encode(['email' => 'User+alias@example.invalid','password' => $password])
-        ));
-        assert($login->getStatusCode() === $status);
+        assert($login($password)->getStatusCode() === $status);
+        assert($db->query('SELECT count(*) FROM account_sessions')->fetchColumn() == ($status === 200 ? 1 : 0));
     }
     if (($argv[1] ?? '') === 'doubles') {
         $recipient = "$schema@example.invalid";

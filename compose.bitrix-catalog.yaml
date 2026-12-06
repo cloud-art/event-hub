@@ -117,7 +117,11 @@ services:
   confirmations:
     profiles: [mail]
     build: apps/api
-    environment: *database
+    environment:
+      <<: *database
+      ACCOUNT_API_ORIGIN: ${ACCOUNT_API_ORIGIN:-http://localhost:${API_PORT:-8080}}
+      APP_ENV: local
+      ACCOUNT_LOCALHOST_LOGIN: "1"
     networks: [default, doubles]
     command: ["php", "bin/confirmations.php"]
     restart: unless-stopped

@@ -225,6 +225,7 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[!-~]{1,200}$' } }
+        - { name: Accept, in: header, required: false, description: Новый клиент явно запрашивает актуальный исход прежней команды., schema: { type: string, enum: [application/vnd.eventhub.checkout+json] } }
         - { name: Accept-Language, in: header, required: false, schema: { type: string, enum: [ru, en] } }
       requestBody: &groupBody
         required: true
@@ -249,26 +250,37 @@ paths:
                       mode: { type: string, enum: [hall, online] }
       responses:
         '200':
-          description: Страница оплаты группы доступна; участие ещё не подтверждено.
+          description: Ссылка оплаты либо известный исход прежней команды при запросе нового формата.
           content:
-            application/json:
+            application/vnd.eventhub.checkout+json:
               schema:
-                type: object
-                required: [groupId, status, confirmationUrl]
-                properties:
-                  groupId: { type: string, format: uuid }
-                  status: { type: string, enum: [awaiting_payment] }
-                  confirmationUrl: { type: string, format: uri }
+                oneOf:
+                  - &paymentRedirect
+                    type: object
+                    required: [groupId, status, confirmationUrl]
+                    properties:
+                      groupId: { type: string, format: uuid }
+                      status: { type: string, enum: [awaiting_payment] }
+                      confirmationUrl: { type: string, format: uri }
+                  - type: object
+                    required: [groupId, status]
+                    properties:
+                      groupId: { type: string, format: uuid }
+                      status: { type: string, enum: [confirmed, canceled, expired, refunding, refunded] }
+            application/json:
+              schema: *paymentRedirect
         '202':
           description: Проверить состояние группы в кабинете. Не начинать новый платёж.
           content:
             application/json:
-              schema:
+              schema: &checkingCheckout
                 type: object
                 required: [groupId, status]
                 properties:
                   groupId: { type: string, format: uuid }
                   status: { type: string, enum: [checking] }
+            application/vnd.eventhub.checkout+json:
+              schema: *checkingCheckout
         '400': *error
         '401': *error
         '403': *error
@@ -334,6 +346,21 @@ paths:
                             amount: { type: string }
                             canWithdraw: { type: boolean }
                             paymentUrl: { type: string, format: uri }
+                            startPayment:
+                              description: Повтор исходной команды только для заказчика до первой попытки.
+                              type: object
+                              required: [key, participants]
+                              properties:
+                                key: { type: string }
+                                participants:
+                                  type: array
+                                  items:
+                                    type: object
+                                    required: [name,email,mode]
+                                    properties:
+                                      name: { type: string }
+                                      email: { type: string }
+                                      mode: { type: string, enum: [hall,online] }
                             members: { type: array, items: { type: object, required: [name,email], properties: { name: { type: string }, email: { type: string, format: email } } } }
                       history:
                         type: array
