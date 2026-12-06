@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 import urllib.request
+from bitrix_fixture import write_export
 
 here = Path(__file__).resolve().parent
 root = here.parents[2]
@@ -93,7 +94,8 @@ def main(args):
         cards=json.loads((root/"infra/source/events.json").read_text())
         cards[0].update(price="2.50",format="onsite",hallCapacity=2,startsAt="2100-01-01T12:00:00+03:00",
                         registrationOpensAt="2000-01-01T12:00:00+03:00")
-        (work/"events.json").write_text(json.dumps(cards,ensure_ascii=False))
+        write_export(work/"events.json", cards)
+        (work/"events.json").chmod(0o644)
         # Собираем оба FPM из тех же зависимостей, но с актуальными циклами передачи из 2.2.
         context=work/"input"; context.mkdir()
         for directory in ("src","config","bin","public","migrations"):
@@ -123,6 +125,7 @@ def main(args):
         mark("Два комплекта и отдельный неготовый кандидат подготовлены.")
         resources={"services":{
             "upstream":{"image":"nginx:alpine","volumes":[f"{work}/events.json:/usr/share/nginx/html/events.json:ro",
+                f"{here}/fixture-http.conf:/etc/nginx/conf.d/default.conf:ro",
                 f"{root}/apps/api/tests/fixtures/staff-flags.json:/usr/share/nginx/html/features.json:ro"]},
             "relay":{"image":"axllent/mailpit:v1.32.0"},
             "tls":{"image":"nginx:alpine","volumes":[f"{root}/infra/nginx/access.conf:/etc/nginx/conf.d/00-access.conf:ro",

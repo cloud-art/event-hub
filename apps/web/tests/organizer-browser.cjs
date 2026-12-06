@@ -21,6 +21,15 @@ const row = {
   date: "02.12",
 };
 const longEmail = `${"participant".repeat(5)}@example.invalid`;
+const firstPage = [
+  row,
+  ...Array.from({ length: 99 }, (_, i) => ({
+    ...row,
+    id: participantId(i + 3),
+    name: `Участник ${i + 3}`,
+    email: `member${i + 3}@example.invalid`,
+  })),
+];
 const headers = {
   "access-control-allow-origin": web,
   "access-control-allow-credentials": "true",
@@ -285,7 +294,7 @@ async function tabTo(page, control) {
         key === "GET /studio/participants?offset=100"
           ? { status }
           : key === "GET /studio/participants?offset=0"
-            ? list([row], true)
+            ? list(firstPage, true)
             : success(key);
       await open();
       await text(row.email).waitFor();
@@ -316,7 +325,7 @@ async function tabTo(page, control) {
           ? "/hall/participants?offset=0"
           : "/studio/participants?offset=0&includeCancelled=1";
       respond = async (key) => {
-        if (key === "GET /studio/participants?offset=0") return list([row], true);
+        if (key === "GET /studio/participants?offset=0") return list(firstPage, true);
         if (key === "GET /studio/participants?offset=100") {
           await second.wait;
           return list([{ ...row, id: participantId(2), name: "Иван" }]);
@@ -337,7 +346,7 @@ async function tabTo(page, control) {
       second.release();
       await text("Иван").waitFor();
       assert.deepEqual(await table.locator("tbody tr td:first-child").allTextContents(), [
-        "Анна",
+        ...firstPage.map((participant) => participant.name),
         "Иван",
       ]);
       assert.equal(await more.count(), 0);

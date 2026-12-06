@@ -44,7 +44,15 @@ const path = require("node:path");
       }
       if (req.method() === "DELETE") {
         assert.ok(url.pathname.endsWith(`/holds/${id}`));
-        commands.push("withdraw");
+        commands.push(url.searchParams.get("acceptedPaidOutcome"));
+        if (withdrawal === 409)
+          return reply(
+            {
+              error: "paid_outcome_confirmation_required",
+              requiredPaidOutcome: "cancel_no_refund",
+            },
+            409,
+          );
         return route.fulfill({ status: withdrawal, headers });
       }
       if (url.pathname.endsWith("/me/events/print-studio"))
@@ -214,12 +222,22 @@ const path = require("node:path");
       await page.goto(web + back);
       await dialog.waitFor();
       assert.equal(commands.length, n + 1);
+      withdrawal = 409;
+      await dialog
+        .getByRole("button", {
+          name: en ? "Confirm cancellation" : "Подтвердить отмену",
+          exact: true,
+        })
+        .click();
+      await dialog.getByText(en ? /without a refund/ : /без возврата денег/).waitFor();
+      assert.equal(commands.length, n + 2);
+      assert.equal(commands.at(-1), null);
       withdrawal = 202;
       status = "checking";
       allowed = false;
       await dialog
         .getByRole("button", {
-          name: en ? "Confirm cancellation" : "Подтвердить отмену",
+          name: en ? "Accept this outcome" : "Подтвердить это последствие",
           exact: true,
         })
         .click();
@@ -234,7 +252,8 @@ const path = require("node:path");
         .waitFor();
       assert.equal(await withdraw.count(), 0);
       assert.equal(await pay.count(), 0);
-      assert.equal(commands.length, n + 2);
+      assert.equal(commands.length, n + 3);
+      assert.equal(commands.at(-1), "cancel_no_refund");
     }
     console.log(
       "RU/EN: подтверждение и восстановление, собственное место, бронь, история, повторный вход, проверка и истечение.",

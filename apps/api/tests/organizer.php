@@ -27,6 +27,10 @@ function request(string $path, int $user = 1, string $method = 'GET', int $expec
     return str_contains($response->headers->get('Content-Type'), 'json') ? json_decode($body, true, flags:JSON_THROW_ON_ERROR) : $body;
 }
 switch ($argv[1] ?? '') {
+    case 'live-import':
+        assert(request($event.'/participants')['total'] === 0);
+        assert(request($event.'/exports/'.$argv[2].'/file') === 'test-csv');
+        break;
     case 'init':
         (new EventProjection($db))->migrate();
         if ((int)$db->query('SELECT count(*) FROM accounts')->fetchColumn()) {

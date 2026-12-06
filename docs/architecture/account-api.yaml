@@ -386,13 +386,32 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
         - { name: hold, in: path, required: true, schema: { type: string, format: uuid } }
+        - name: acceptedPaidOutcome
+          in: query
+          required: false
+          description: Отдельное согласие на показанное последствие для всей группы, если деньги списаны до отказа. По умолчанию согласия нет.
+          schema: &paidOutcome { type: string, enum: [cancel_full_refund, cancel_no_refund, keep_paid_group] }
       responses:
         '202': { description: Время отказа сохранено. Результат оплаты пока неизвестен; спорные места остаются за бронью. }
         '204': { description: Места освобождены или уже отсутствуют. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/ForbiddenOrigin' }
         '404': { description: Бронь отсутствует или недоступна аккаунту. }
-        '409': { description: Запись уже оплачена либо бронь завершена без спорного платежа. }
+        '409':
+          description: При paid_outcome_confirmation_required отказ не принят. Даже при задержке уведомления запрос можно повторить только после явного подтверждения актуального последствия. Повтор принятого отказа сохраняет первоначальное время и не добавляет согласие. При already_paid исторический отказ не отменяет оплаченную группу; доступна штатная отмена отдельных мест по действующим условиям.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [error, requiredPaidOutcome]
+                    properties:
+                      error: { type: string, enum: [paid_outcome_confirmation_required] }
+                      requiredPaidOutcome: *paidOutcome
+                  - type: object
+                    required: [error]
+                    properties:
+                      error: { type: string, enum: [hold_expired, already_paid] }
   /accounts:
     post:
       operationId: createAccount

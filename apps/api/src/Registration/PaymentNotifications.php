@@ -39,11 +39,10 @@ final class PaymentNotifications
             return 'deferred_event';
         }
         $canceled = $event === 'payment.canceled';
-        $hold = $object['metadata']['order_id'] ?? null;
-        $payment = $object['id'] ?? null;
+        $hold = PaymentUuid::canonical($object['metadata']['order_id'] ?? null);
+        $payment = PaymentUuid::canonical($object['id'] ?? null);
         $time = $object['captured_at'] ?? null;
-        if (!is_string($hold) || !is_string($payment) || !preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD', $payment)
-        ) {
+        if ($hold === null || $payment === null) {
             return 'invalid_payment';
         }
         if ($canceled) {
@@ -133,7 +132,7 @@ final class PaymentNotifications
             return $this->applyCapturedWithdrawal($hold);
         }
         if ($group['late']) {
-            if ($afterStart && $group['withdrawal_requested_at'] === null) {
+            if ($afterStart) {
                 $this->db->prepare('DELETE FROM seat_allocations WHERE event_id=? AND allocation_key=? AND expires_at IS NOT NULL')
                     ->execute([$group['event_id'],$hold]);
                 $this->queueRefund($payment, $amount);
@@ -142,20 +141,6 @@ final class PaymentNotifications
             $modes = [];
             foreach ($people as [,$email,$mode]) {
                 $modes[$email] = $mode;
-            }
-            if ($afterStart) {
-                // После фиксации captured_at баланс уже не учитывает свою истёкшую бронь.
-                $balance = $this->db->prepare('SELECT '.SeatInventory::HALL_BALANCE_SQL." FROM events
-                    WHERE id=? AND content->>'format' IN ('onsite','hybrid')");
-                $balance->execute([$group['event_id']]);
-                $remaining = $balance->fetchColumn();
-                $hall = count(array_keys($modes, 'hall', true));
-                if (!$hall || $remaining === false || $remaining === null || $remaining >= $hall) {
-                    $this->db->exec('ROLLBACK TO SAVEPOINT confirmation');
-                    return 'deferred_recovery';
-                }
-                $this->queueRefund($payment, $amount);
-                return 'refund_required_insufficient';
             }
             $result = (new SeatInventory($this->db))->recoverInTransaction($group['event_id'], $hold, $modes, $group['booker_id']);
             if ($result !== 'allocated') {
@@ -206,12 +191,16 @@ final class PaymentNotifications
         if (!$group) {
             throw new \LogicException('Не подтверждены оплата и отказ.');
         }
+        $hold = $group['hold_id'];
         if ($group['same_instant']) {
             $this->db->prepare("UPDATE paid_payment_attempts SET reconcile_outcome='withdrawal_time_conflict',reconcile_after=NULL
                 WHERE hold_id=?")->execute([$hold]);
+            $this->db->prepare('UPDATE payment_refunds SET review_required=true
+                WHERE payment_id=? AND registration_id IS NULL AND refund_id IS NULL')->execute([$group['gateway_payment_id']]);
             return 'withdrawal_time_conflict';
         }
-        if (!$group['paid_after'] && !$group['may_cancel']) {
+        if (!$group['paid_after'] && (!$group['may_cancel']
+            || $group['accepted_paid_outcome'] !== ($group['may_refund'] ? 'cancel_full_refund' : 'cancel_no_refund'))) {
             return 'already_paid';
         }
         $cancel = $this->db->prepare('UPDATE registrations SET cancelled_at=? WHERE group_id=? AND cancelled_at IS NULL');
@@ -248,7 +237,8 @@ final class PaymentNotifications
 
     private function queueRefund(string $payment, array $amount): void
     {
-        $this->db->prepare('INSERT INTO payment_refunds(payment_id,request_body) VALUES (?,?)')
+        // Немедленно доступен, но отправка ещё не разрешалась; старым строкам это свойство не приписываем.
+        $this->db->prepare("INSERT INTO payment_refunds(payment_id,request_body,available_at) VALUES (?,?,'-infinity')")
             ->execute([$payment,json_encode(['payment_id' => $payment,'amount' => $amount], JSON_THROW_ON_ERROR)]);
     }
 }

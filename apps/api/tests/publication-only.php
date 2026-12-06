@@ -51,8 +51,46 @@ try {
     }
     assert($projection->find('other') === null && $projection->find('session')['price'] === '0');
     $marker = ['published' => false,'publicationOnly' => true];
+    $strict = fn ($rows) => EventBatch::parse(json_encode($rows, JSON_THROW_ON_ERROR), fullBitrix: true);
+    $valid = ['organizerId' => null, 'assignmentVersion' => 1, 'price' => '0'] + $card;
+    $bad = ['id' => 'other', 'published' => false] + $valid;
+    foreach ([$bad, ['id' => 'other', 'contentRevision' => $oldRevision] + $marker + ['organizerId' => null, 'assignmentVersion' => 1]] as $shape) {
+        foreach (['organizerId' => [false,''], 'assignmentVersion' => [null,0,-1,'1',2], 'contentRevision' => [null,'bad']] as $key => $values) {
+            $missing = $shape;
+            unset($missing[$key]);
+            foreach ([$missing, ...array_map(fn ($value) => [$key => $value] + $shape, $values)] as $invalid) {
+                try {
+                    $projection->import($strict([$valid, $invalid]), 'now');
+                    throw new RuntimeException("Полный снимок принят с ошибкой в $key.");
+                } catch (UnexpectedValueException) {
+                    assert($projection->find('other') === null && $read() === $card['contentRevision']);
+                }
+            }
+        }
+    }
+    assert($strict([]) === [] && count($strict([$valid])) === 1);
+    $draft = ['published' => false] + $card;
+    unset($draft['contentRevision']);
+    assert(count(EventBatch::parse(json_encode([$draft]))) === 1);
+    assert($projection->import($strict([$valid]), 'now'));
+    assert(!$projection->import($strict([['contentRevision' => $oldRevision, 'published' => false] + $valid]), 'now'));
+    assert($read() === $card['contentRevision'] && is_array($projection->find('session')));
+    assert($projection->import($strict([]), 'now'));
+    assert($db->query('SELECT checked_at IS NULL FROM organizer_source')->fetchColumn());
+    assert(!(int)$db->query('SELECT count(*) FROM organizer_assignments')->fetchColumn());
+    foreach ([$marker, ['contentRevision' => null] + $marker, ['contentRevision' => 'bad'] + $marker] as $invalid) {
+        try {
+            $import([['id' => 'other'] + $card, ['id' => 'session'] + $invalid]);
+            throw new RuntimeException('Принято снятие без достоверной версии.');
+        } catch (UnexpectedValueException) {
+            assert($read() === $card['contentRevision'] && $projection->find('session')['price'] === '0');
+            assert($projection->find('other') === null);
+        }
+    }
+    $marker['contentRevision'] = hash('sha256', 'withdraw');
     $import([['id' => 'draft'] + $marker,['id' => 'session'] + $marker,['id' => 'other'] + $card]);
     assert($projection->find('draft') === null && $projection->find('session') === 'gone' && $projection->find('other')['title'] === 'Встреча');
+    assert($read() === $marker['contentRevision']);
     assert($db->query("SELECT content->>'title' FROM events WHERE id='session'")->fetchColumn() === 'Встреча');
     $saved = $db->prepare('SELECT unit_price=125 FROM paid_hold_requests WHERE hold_id=?');
     $saved->execute([$hold]);

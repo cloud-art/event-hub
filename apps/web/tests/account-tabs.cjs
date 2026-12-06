@@ -8,7 +8,20 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
   try {
     const page = await browser.newPage();
     await page.route("**/api/v1/me/events", (r) =>
-      r.fulfill({ json: { events: [], historyEvents: [] } }),
+      r.fulfill({
+        json: {
+          events: [
+            {
+              id: "keyboard-test",
+              title: "Тестовая встреча",
+              startsAt: "2028-02-29T12:00:00Z",
+              timezone: "Europe/Moscow",
+              city: "Москва",
+            },
+          ],
+          historyEvents: [],
+        },
+      }),
     );
     await page.goto(`${process.env.WEB_URL}/me/events#history`);
     const history = page.getByRole("tab", { name: "История" });
@@ -19,20 +32,28 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     };
     await selected("История мероприятий пока пуста.", history);
     await current.click();
-    await selected("У вас пока нет мероприятий.", current);
+    await selected("Тестовая встреча", current);
     await page.goBack();
     await selected("История мероприятий пока пуста.", history);
     await page.goForward();
-    await selected("У вас пока нет мероприятий.", current);
+    await selected("Тестовая встреча", current);
     await current.press("ArrowRight");
     await selected("История мероприятий пока пуста.", history);
     assert.equal(new URL(page.url()).hash, "#history");
     assert.equal(await page.getByRole("tabpanel").count(), 1);
     await page.keyboard.press("Tab");
-    const panel = page.getByRole("tabpanel");
-    assert.ok(await panel.evaluate((el) => el.matches(":focus-visible")));
-    assert.equal(await panel.evaluate((el) => getComputedStyle(el).outlineStyle), "none");
-    assert.equal(await history.evaluate((el) => getComputedStyle(el).outlineStyle), "solid");
+    const logout = page.getByRole("button", { name: "Выйти" });
+    assert.ok(await logout.evaluate((el) => el.matches(":focus-visible")));
+    await page.keyboard.press("Shift+Tab");
+    assert.ok(await history.evaluate((el) => el.matches(":focus-visible")));
+    await page.keyboard.press("ArrowLeft");
+    assert.ok(await current.evaluate((el) => el.matches(":focus-visible")));
+    await selected("Тестовая встреча", current);
+    await page.keyboard.press("Tab");
+    const eventLink = page.getByRole("link", { name: "Тестовая встреча" });
+    assert.ok(await eventLink.evaluate((el) => el.matches(":focus-visible")));
+    await page.keyboard.press("Shift+Tab");
+    assert.ok(await current.evaluate((el) => el.matches(":focus-visible")));
   } finally {
     await browser.close();
   }

@@ -14,19 +14,33 @@ final class EventBatch
         return $date && abs($date->getOffset()) < 16 * 3600 && $date->format(\DateTimeInterface::ATOM) === $value ? $date : null;
     }
 
-    public static function parse(string $body): array
+    public static function parse(string $body, bool $fullBitrix = false): array
     {
         $batch = json_decode($body, false, flags: JSON_THROW_ON_ERROR);
         if (!is_array($batch)) {
             throw new \UnexpectedValueException('Ожидался список мероприятий.');
         }
         $events = [];
+        $version = null;
         foreach ($batch as $row) {
+            if (!$row instanceof \stdClass) {
+                throw new \UnexpectedValueException('Ожидалась карточка мероприятия.');
+            }
+            if ($fullBitrix) {
+                if (!property_exists($row, 'organizerId') || !is_int($row->assignmentVersion ?? null)
+                    || $row->assignmentVersion < 1 || ($version !== null && $row->assignmentVersion !== $version)) {
+                    throw new \UnexpectedValueException('Недостоверный снимок назначений.');
+                }
+                $version = $row->assignmentVersion;
+                if (($row->published ?? null) === false && !isset($row->contentRevision)) {
+                    throw new \UnexpectedValueException('Снятие без версии карточки.');
+                }
+            }
             if (isset($row->contentRevision) && (!is_string($row->contentRevision) || !preg_match('/^[0-9a-f]{64}$/D', $row->contentRevision))) {
                 throw new \UnexpectedValueException('Некорректная версия карточки.');
             }
             if (isset($row->publicationOnly)) {
-                if ($row->publicationOnly !== true || ($row->published ?? null) !== false
+                if ($row->publicationOnly !== true || ($row->published ?? null) !== false || !isset($row->contentRevision)
                     || !is_string($row->id ?? null) || !preg_match('/^[a-z0-9-]+$/D', $row->id) || isset($events[$row->id])
                     || array_diff(array_keys((array)$row), ['organizerId','assignmentVersion','id','published','publicationOnly','contentRevision'])
                     || (isset($row->organizerId) && (!is_string($row->organizerId) || !preg_match('/^[1-9][0-9]{0,17}$/D', $row->organizerId)))) {

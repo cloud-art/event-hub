@@ -13,8 +13,8 @@ if (getenv('ISOLATED_AUDIT_TEST') !== '1' || (int)ini_get('zend.assertions') !==
     throw new RuntimeException('Нужны отдельная тестовая схема и включённые assertions.');
 }
 if (($argv[1] ?? null) === 'withdraw') {
-    [$script,$command,$event,$id,$at] = $argv;
-    $request = Request::create('/', 'DELETE', server:[
+    [$script,$command,$event,$id,$at,$accepted] = $argv;
+    $request = Request::create('/?acceptedPaidOutcome='.$accepted, 'DELETE', server:[
         'HTTP_AUTHORIZATION' => 'Bearer '.getenv('TEST_OWNER_TOKEN'),'REQUEST_TIME_FLOAT' => (float)$at]);
     echo (new HoldWithdrawalController())->withdraw($request, $event, $id)->getStatusCode();
     exit;
@@ -41,8 +41,9 @@ try {
         assert($holds->beginPayment($event, $id));
         return $id;
     };
-    $withdraw = fn ($event, $id, $time) => (new HoldWithdrawalController())->withdraw(
-        Request::create('/', 'DELETE', server:['HTTP_AUTHORIZATION' => 'Bearer '.$token,'REQUEST_TIME_FLOAT' => $time]),
+    $withdraw = fn ($event, $id, $time, $accepted) => (new HoldWithdrawalController())->withdraw(
+        Request::create($accepted === null ? '/' : '/?acceptedPaidOutcome='.$accepted, 'DELETE', server:[
+            'HTTP_AUTHORIZATION' => 'Bearer '.$token,'REQUEST_TIME_FLOAT' => $time]),
         $event,
         $id
     )->getStatusCode();
@@ -53,6 +54,7 @@ try {
         return $q->fetchColumn();
     };
     foreach ([[-1,86400],[-1,86399],[-1,1800],[-1,1799],[0,1800],[1,1799]] as [$delta,$seconds]) {
+        $accepted = $seconds >= 86400 ? 'cancel_full_refund' : ($seconds >= 1800 ? 'cancel_no_refund' : 'keep_paid_group');
         foreach ([false,true] as $paidFirst) {
             $event = "case-$delta-$seconds-".(int)$paidFirst;
             $id = $reserve($event, $seconds);
@@ -71,7 +73,7 @@ try {
             if ($paidFirst) {
                 $apply(false);
                 $child = proc_open(
-                    [PHP_BINARY,'-d','zend.assertions=1',__FILE__,'withdraw',$event,$id,(string)$at],
+                    [PHP_BINARY,'-d','zend.assertions=1',__FILE__,'withdraw',$event,$id,(string)$at,$accepted],
                     [1 => ['pipe','w']],
                     $pipes,
                     null,
@@ -96,10 +98,10 @@ try {
                 }
                 assert($exit === 0 && $status === (string)$settledStatus);
             } else {
-                assert($withdraw($event, $id, $at) === 202);
+                assert($withdraw($event, $id, $at, $accepted) === 202);
             }
             $apply();
-            assert($withdraw($event, $id, $at + 120) === $settledStatus);
+            assert($withdraw($event, $id, $at + 120, $accepted) === $settledStatus);
             $apply();
             assert((int)$one('SELECT extract(epoch FROM withdrawal_requested_at) FROM paid_hold_requests WHERE hold_id=?', $id) === $at);
             if ($delta === 0) {
@@ -144,9 +146,35 @@ try {
     $db->prepare("UPDATE registrations SET cancelled_at=now(),cancellation_event_start=now()+interval '2 days'
         WHERE group_id=? AND email='person1@example.invalid'")->execute([$id]);
     assert($one('SELECT count(*) FROM payment_refunds WHERE payment_id=?', $payment) === 1);
-    assert($withdraw('partial', $id, $at) === 204 && $withdraw('partial', $id, $at + 60) === 204);
+    assert($withdraw('partial', strtoupper($id), $at, 'cancel_full_refund') === 204);
+    assert($one('SELECT count(*) FROM seat_allocations WHERE allocation_key=?', $id) === 0);
+    assert($withdraw('partial', $id, $at + 60, 'cancel_full_refund') === 204);
     assert($one("SELECT sum((request_body::json->'amount'->>'value')::numeric) FROM payment_refunds WHERE payment_id=?", $payment) === '5.00');
     assert($one('SELECT count(*) FROM payment_refunds WHERE payment_id=?', $payment) === 2);
+    $db->prepare('UPDATE payment_refunds SET review_required=true WHERE payment_id=? AND registration_id IS NOT NULL')->execute([$payment]);
+    $db->prepare('UPDATE payment_refunds SET refund_id=gen_random_uuid() WHERE payment_id=? AND registration_id IS NULL')->execute([$payment]);
+    $status = fn () => \App\Registration\CheckoutState::read($db, 'partial', $id, '1', '')['status'];
+    assert($status() === 'refunding');
+    $detail = (new \App\Account\AccountEventsController())->read(
+        Request::create('/', 'GET', server:['HTTP_AUTHORIZATION' => 'Bearer '.$token]),
+        'partial'
+    );
+    assert(json_decode($detail->getContent(), true, flags:JSON_THROW_ON_ERROR)['payments'][0]['status'] === 'refunding');
+    // Проверяем содержимое перед передачей SMTP, не отправляя письмо во внешний сервис.
+    $mail = new class () {
+        public static string $text;
+        public static function send(string $smtp, string $to, string $subject, string $text, string $key): ?string
+        {
+            self::$text = $text;
+            return null;
+        }
+    };
+    class_alias($mail::class, \App\Registration\RegistrationMail::class);
+    assert((new \App\Registration\PaymentRefunds($db, new Client()))->deliverNext('smtp://unused'));
+    assert($mail::$text === 'Возвращена часть оплаты: 2.50 руб.');
+    $db->prepare('UPDATE payment_refunds SET review_required=false,refund_id=gen_random_uuid()
+        WHERE payment_id=? AND registration_id IS NOT NULL')->execute([$payment]);
+    assert($status() === 'refunded');
     assert($one("SELECT count(*) FROM registration_confirmations c JOIN registrations r ON r.id=c.registration_id
         WHERE group_id=? AND c.sent_at IS NOT NULL AND delivery_key='confirmation'", $id) === 1);
 
@@ -168,7 +196,7 @@ try {
         } elseif ($state === 'legacy') {
             $db->prepare('UPDATE paid_payment_attempts SET send_state=NULL WHERE hold_id=?')->execute([$id]);
         }
-        assert($withdraw($state, $id, $at) === ($state === 'prepared' ? 204 : 202));
+        assert($withdraw($state, $id, $at, $state === 'prepared' ? null : 'cancel_no_refund') === ($state === 'prepared' ? 204 : 202));
         $db->prepare('UPDATE paid_payment_attempts SET reconcile_after=now() WHERE hold_id=?')->execute([$id]);
         assert(!$reconcile->processNext());
         try {
@@ -201,7 +229,7 @@ try {
         assert($post->getHeaderLine('Idempotency-Key') === $id);
         assert((string)$post->getBody() === $one('SELECT request_body FROM paid_payment_attempts WHERE hold_id=?', $id));
     }
-    assert($withdraw('retry', $id, $at) === 202);
+    assert($withdraw('retry', $id, $at, 'cancel_no_refund') === 202);
     $mock->append(new Response(200, [], json_encode($receipt->getArrayCopy() + ['status' => 'pending'])));
     $db->prepare('UPDATE paid_payment_attempts SET reconcile_after=now() WHERE hold_id=?')->execute([$id]);
     assert($reconcile->processNext());

@@ -9,6 +9,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
   try {
     for (const revoked of [true, false]) {
       const page = await browser.newPage();
+      await page.addInitScript(require.resolve("./without-popover-selector.cjs"));
       page.setDefaultTimeout(7500);
       const destination = "/me/events/example?lang=en&from=mail#history";
       const query = new URLSearchParams({ lang: "en", returnTo: destination });
@@ -51,6 +52,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
       const header = page.locator("header");
       const profile = header.getByRole("button", { name: "member@example.test" });
       await profile.waitFor();
+      await profile.press("Enter");
+      await header.page().getByRole("dialog", { name: "Profile" }).waitFor();
+      await page.keyboard.press("Escape");
       assert.equal(reads, 1);
       await page.getByLabel("New password").fill("example-password");
       const reread = page.waitForResponse(`${web}/api/v1/me/navigation`);

@@ -95,15 +95,6 @@
       }
     }
   }
-  :where([data-eventhub-theme]) [data-slot="tabs-list"] ~ [role="tabpanel"]:focus-visible {
-    outline: none;
-  }
-  :where([data-eventhub-theme])
-    [data-slot="tabs-list"]:has(~ [role="tabpanel"]:focus-visible)
-    [aria-selected="true"] {
-    outline: 3px solid var(--ring);
-    outline-offset: 3px;
-  }
   :where([data-eventhub-theme])
     :where(
       [data-slot="button"],

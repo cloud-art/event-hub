@@ -1,5 +1,6 @@
 """Допуск обновления. Рабочая БД используется только для чтения."""
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -9,6 +10,7 @@ import stat
 import subprocess
 import tempfile
 import time
+import uuid
 from contextlib import contextmanager, ExitStack
 from pathlib import Path
 
@@ -55,6 +57,33 @@ def _docker(stage, *args, timeout=30, **io):
 _ID = r"sha256:[0-9a-f]{64}"
 _GIB = 1024**3
 LIVE_PGOPTIONS = "-c lock_timeout=1s -c statement_timeout=5s"
+# SHA-256 вывода sha256sum по файлам 001..033 в порядке имени.
+_BASE_033 = "718bdb74c39cedd6f83635c9c09106f29c62f5debaf65eab9d78d11960bb7d8e"
+# Режимы, совместимые с блокировкой миграции, от слабой к сильной.
+# Неизвестный режим рабочей БД не входит ни в один список допуска.
+_COMPATIBLE = {
+    "ACCESS SHARE": ("AccessShareLock", "RowShareLock", "RowExclusiveLock", "ShareUpdateExclusiveLock",
+                     "ShareLock", "ShareRowExclusiveLock", "ExclusiveLock"),
+    "SHARE ROW EXCLUSIVE": ("AccessShareLock", "RowShareLock"),
+    "ACCESS EXCLUSIVE": (),
+}
+_REVIEWED = {
+    "034_event_change_delivery_order.sql": (
+        "4372392548245343114c046fbf0ebec74cd2828ca6228b08cb616f23336100b5", {"registration_confirmations": "ACCESS EXCLUSIVE"}),
+    "035_group_owner_locks.sql": (
+        "b590df0d52e725fd3581bcdd49fab6173e2f599ce4c7ca25b86e78d9e29150ff", {"registration_groups": "SHARE ROW EXCLUSIVE"}),
+    "039_registration_stream_grants.sql": (
+        "a5e7639fef5dc89ffae6e1303dc15208b8e35739e80ed18afaadd2624b239695", {"registrations": "SHARE ROW EXCLUSIVE"}),
+    "046_payment_send_permission.sql": (
+        "7207dc788fe4f7396f020c8668b04fd76733318a599628a5ba4a21d867b55327",
+        {"paid_payment_attempts": "ACCESS EXCLUSIVE", "paid_hold_requests": "ACCESS SHARE"}),
+    "047_historical_payment_review.sql": (
+        "3742ffd3060bf7276909504415c8323ce2a54d20fa9f24247994623f1fb84ef1", {"payment_refunds": "SHARE ROW EXCLUSIVE"}),
+    "048_confirmation_pending_stream_token.sql": (
+        "0e61ddeac38a05c3f601d2e2d9827a0fd07b71d61811454d5f0a0b0dbc0bc295", {"registration_confirmations": "ACCESS EXCLUSIVE"}),
+    "049_hold_accepted_paid_outcome.sql": (
+        "1282b149c0ae8d1f181d150cd2d22017a35a3fda8ca94e5d7a5eae49aac0083a", {"paid_hold_requests": "ACCESS EXCLUSIVE"}),
+}
 
 
 def _capacity(size, free_backup, free_docker, available_ram):
@@ -67,15 +96,38 @@ def _capacity(size, free_backup, free_docker, available_ram):
 
 
 def _expansion(applied, files):
-    """По умолчанию отказ. Допускается только одно короткое расширение без переписи."""
+    """Вернуть цели проверок блокировки; неизвестные пакеты запрещены."""
     for name, digest in applied.items():
         if name not in files or files[name]["digest"] != digest:
             raise RuntimeError("Изменена или удалена ранее применённая миграция.")
     pending = sorted(files.keys() - applied.keys())
-    if not applied or len(pending) > 1 or (pending and pending[0] <= max(applied)):
+    if not applied or (pending and pending[0] <= max(applied)):
         raise RuntimeError("Неподдерживаемая последовательность миграций.")
     if not pending:
-        return None
+        return {}
+    if any(n not in _REVIEWED and n[:3] in {r[:3] for r in _REVIEWED} for n in pending):
+        raise RuntimeError("Не подтверждено имя проверенной миграции.")
+    if any(n in _REVIEWED for n in pending):
+        chain = list(_REVIEWED)
+        base = sorted(n for n in applied if n < chain[0])
+        manifest = "".join(f"{applied[n]}  {n}\n" for n in base)
+        prior = sorted(applied.keys() - set(base))
+        if (len(base) != 33 or any(not re.fullmatch(r"[0-9a-f]{64}", applied[n]) for n in base)
+                or hashlib.sha256(manifest.encode()).hexdigest() != _BASE_033
+                or prior + pending != chain[:len(prior) + len(pending)]
+                or any(applied[n] != _REVIEWED[n][0] for n in prior)
+                or any(files[n]["digest"] != _REVIEWED[n][0]
+                       or hashlib.sha256(files[n]["sql"].encode()).hexdigest() != _REVIEWED[n][0]
+                       for n in pending)):
+            raise RuntimeError("Не подтверждены предшественник или состав проверенных миграций.")
+        targets = {}
+        for n in pending:
+            for table, mode in _REVIEWED[n][1].items():
+                if table not in targets or len(_COMPATIBLE[mode]) < len(_COMPATIBLE[targets[table]]):
+                    targets[table] = mode
+        return targets
+    if len(pending) != 1:
+        raise RuntimeError("Неподдерживаемая последовательность миграций.")
     sql = files[pending[0]]["sql"]
     # Не разбирать произвольный SQL: узкая грамматика без комментариев, литералов,
     # DEFAULT, ограничений, выражений и дополнительных команд.
@@ -85,7 +137,7 @@ def _expansion(applied, files):
                          sql, re.ASCII | re.IGNORECASE)
     if not match:
         raise RuntimeError("Не доказано безопасное расширение схемы.")
-    return match[1].lower()
+    return {match[1].lower(): "ACCESS EXCLUSIVE"}
 
 
 _FILES = r"""
@@ -112,6 +164,69 @@ $req=Symfony\Component\HttpFoundation\Request::create('/api/v1/'.$path,'POST',se
 if ($kernel->handle($req)->getStatusCode()!==($create?202:204)) exit(2);
 $read->execute([$email]); $row=$read->fetch(PDO::FETCH_ASSOC);
 if (!$row || ($create ? empty($row['pending_token']) : empty($row['verified_at']))) exit(3);
+"""
+
+_PAID_PROBE = r"""
+require 'vendor/autoload.php';
+$db=new PDO(getenv('DB_DSN'),getenv('DB_USER'),getenv('DB_PASSWORD'));
+$event=getenv('PROBE_EVENT');
+$payment=getenv('PROBE_PAYMENT');
+$amount=['value'=>'5.10','currency'=>'RUB'];
+$emails=["a-$event@example.invalid","b-$event@example.invalid"];
+$rows=array_map(fn($email)=>['name'=>'Участник','email'=>$email,'mode'=>'hall'], $emails);
+$read=function($sql,...$params) use ($db) {
+    $q=$db->prepare($sql);
+    $q->execute($params);
+    return $q->fetchAll(PDO::FETCH_COLUMN);
+};
+if (getenv('PROBE_OP')==='reserve') {
+    if ($read('SELECT id FROM events WHERE id=?',$event)) exit(1);
+    (new App\Content\EventProjection($db))->import([['id'=>$event,'published'=>true,'format'=>'onsite',
+        'hallCapacity'=>2,'price'=>'2.55','registrationOpensAt'=>gmdate('c',time()-3600),
+        'startsAt'=>gmdate('c',time()+86400)]]);
+    $service=new App\Registration\PaidHold($db);
+    $hold=$service->reserve($event,$event,'order',$rows);
+    $response=new GuzzleHttp\Psr7\Response(200,[],json_encode([
+        'id'=>$payment,'metadata'=>['order_id'=>$hold],'amount'=>$amount,'status'=>'pending']));
+    $mock=new GuzzleHttp\Handler\MockHandler([$response]);
+    $payments=new App\Registration\GroupPayment($db,new GuzzleHttp\Client(['handler'=>$mock]));
+    if ($payments->create($event,$hold)!==$payment || count($mock)!==0
+        || $mock->getLastRequest()->getHeaderLine('Idempotency-Key')!==$hold
+        || $service->reserve($event,$event,'order',$rows)!==$hold
+        || $payments->create($event,$hold)!==$payment) exit(2);
+    if ($read("SELECT participant FROM seat_allocations WHERE event_id=? AND allocation_key=?
+        AND expires_at>statement_timestamp() ORDER BY participant",$event,$hold)!==$emails
+        || $read('SELECT id FROM registration_groups WHERE event_id=?',$event)) exit(3);
+} else {
+    $q=$db->prepare("SELECT h.hold_id,p.request_body,p.gateway_payment_id FROM paid_hold_requests h
+        JOIN paid_payment_attempts p USING(hold_id) WHERE h.event_id=? AND h.booker_id=?");
+    $q->execute([$event,$event]);
+    $attempts=$q->fetchAll(PDO::FETCH_ASSOC);
+    if (count($attempts)!==1 || $attempts[0]['gateway_payment_id']!==$payment) exit(4);
+    $hold=$attempts[0]['hold_id'];
+    $body=json_decode($attempts[0]['request_body'],true,flags:JSON_THROW_ON_ERROR);
+    if ($body['amount']['value']!==$amount['value'] || $body['amount']['currency']!=='RUB'
+        || $body['metadata']['order_id']!==$hold) exit(5);
+    $result=['id'=>$payment,'metadata'=>['order_id'=>$hold],'amount'=>$amount,'status'=>'succeeded',
+        'paid'=>true,'captured_at'=>(new DateTimeImmutable())->format('Y-m-d\TH:i:s.uP')];
+    $worker=new App\Registration\PaymentNotifications($db);
+    foreach (['confirmed','already_processed'] as $expected) {
+        $db->beginTransaction();
+        if ($worker->applyStatus('payment.succeeded',$result)!==$expected) exit(6);
+        $db->commit();
+        if ($read('SELECT paid_hold_id FROM registration_groups WHERE event_id=?',$event)!==[$hold]
+            || $read('SELECT email FROM registrations WHERE group_id=? AND cancelled_at IS NULL
+                ORDER BY email',$hold)!==$emails
+            || $read("SELECT participant FROM seat_allocations WHERE event_id=? AND allocation_key=?
+                AND expires_at IS NULL AND mode='hall' ORDER BY participant",$event,$hold)!==$emails
+            || $read('SELECT gateway_payment_id FROM paid_payment_attempts WHERE hold_id=?
+                AND captured_at IS NOT NULL AND nonpayment_confirmed_at IS NULL',$hold)!==[$payment]) exit(7);
+        $ids=$read('SELECT id FROM registrations WHERE group_id=? ORDER BY id',$hold);
+        if (count($ids)!==2 || (isset($original) && $ids!==$original)) exit(8);
+        $original=$ids;
+    }
+}
+echo 'ok';
 """
 
 
@@ -152,13 +267,18 @@ def check_update(project, db_container, old_api_image, new_api_image):
             if dump.read(5) != b"PGDMP":
                 raise RuntimeError("Получен не архив PostgreSQL.")
             dump.seek(0)
-            table = _rehearse(info["Image"], dump, old_api_image, new_api_image)
-        if table:
+            tables = _rehearse(info["Image"], dump, old_api_image, new_api_image)
+        if tables:
             # На рабочей БД только SELECT. Гонку после проверки обязан ограничить
             # lock_timeout самой live-миграции; preflight не резервирует блокировки.
-            sql = ("SELECT EXISTS (SELECT FROM pg_locks WHERE database=(SELECT oid FROM pg_database "
-                   "WHERE datname=current_database()) AND relation='public."+table+"'::regclass "
-                   "AND pid IS DISTINCT FROM pg_backend_pid())")
+            conditions = []
+            for table, mode in tables.items():
+                compatible = ", ".join(f"'{m}'" for m in _COMPATIBLE[mode])
+                conflict = f" AND mode NOT IN ({compatible})" if compatible else ""
+                conditions.append(f"(relation='public.{table}'::regclass{conflict})")
+            sql = ("SELECT EXISTS (SELECT FROM pg_locks WHERE locktype='relation' "
+                   "AND database=(SELECT oid FROM pg_database WHERE datname=current_database()) "
+                   "AND pid IS DISTINCT FROM pg_backend_pid() AND (" + " OR ".join(conditions) + "))")
             if _docker("блокировки рабочей таблицы", "exec", live, *query, sql).strip() != b"f":
                 raise RuntimeError("Целевая таблица занята; выпуск не допущен.")
         final = path.with_suffix(".dump")
@@ -206,11 +326,17 @@ def _rehearse(pg_image, dump, old, new):
         if not journal or any(journal.get(n) != v["digest"] for n,v in old_files.items()) or not old_files:
             raise RuntimeError("Действующая версия не совпадает с журналом миграций.")
         files = json.loads(app("миграции кандидата", new, ["-r", _FILES]))
-        table = _expansion(journal, files)
-        if table:
+        tables = _expansion(journal, files)
+        reviewed = bool((files.keys() - old_files.keys()) & _REVIEWED.keys())
+        # После отката приложения журнал может опережать старый образ.
+        if (journal.keys() - old_files.keys()) & _REVIEWED.keys():
+            _expansion({n: v["digest"] for n, v in old_files.items()}, {n: files[n] for n in journal})
+        for table in tables:
             psql = ["psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", "eventhub", "-d", "eventhub", "-c"]
+            mode = {"ACCESS EXCLUSIVE": "ACCESS SHARE", "SHARE ROW EXCLUSIVE": "ROW EXCLUSIVE",
+                    "ACCESS SHARE": "ACCESS EXCLUSIVE"}[tables[table]]
             _docker("удержание блокировки только на копии", "exec", "-d", "-e", "PGAPPNAME=eh-lock-probe",
-                    db, *psql, f"BEGIN; LOCK public.{table} IN ACCESS SHARE MODE; SELECT pg_sleep(40)")
+                    db, *psql, f"BEGIN; LOCK public.{table} IN {mode} MODE; SELECT pg_sleep(40)")
             find = ("SELECT l.pid FROM pg_locks l JOIN pg_stat_activity a USING(pid) "
                     "WHERE a.application_name='eh-lock-probe' AND l.granted "
                     f"AND l.relation='public.{table}'::regclass")
@@ -240,4 +366,11 @@ def _rehearse(pg_image, dump, old, new):
             for image, op in ((writer, "create"), (reader, "confirm")):
                 app("запись/чтение аккаунта: "+op, image, ["-r", _PROBE],
                     ("-e", "PROBE_EMAIL="+email, "-e", "PROBE_OP="+op))
-        return table
+            if reviewed:
+                fixture = ("-e", "PROBE_EVENT=probe-"+secrets.token_hex(16),
+                           "-e", "PROBE_PAYMENT="+str(uuid.uuid4()))
+                for image, op in ((writer, "reserve"), (reader, "confirm")):
+                    if app("платная группа: "+op, image, ["-r", _PAID_PROBE],
+                           (*fixture, "-e", "PROBE_OP="+op)) != b"ok":
+                        raise RuntimeError("Не подтверждена совместимость платной групповой брони: "+op)
+        return tables

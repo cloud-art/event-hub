@@ -63,6 +63,21 @@ type View =
   | { events: Summary[]; historyEvents?: Summary[] }
   | { detail: Details };
 
+const paidConsequences = {
+  cancel_full_refund: {
+    ru: "Если оплата прошла до отказа, все места группы будут отменены с полным возвратом стоимости отменённых мест.",
+    en: "If payment preceded withdrawal, all group seats will be canceled with a full refund for the canceled seats.",
+  },
+  cancel_no_refund: {
+    ru: "Если оплата прошла до отказа, все места группы будут отменены без возврата денег.",
+    en: "If payment preceded withdrawal, all group seats will be canceled without a refund.",
+  },
+  keep_paid_group: {
+    ru: "Если оплата прошла до отказа, оплаченные места сохранятся: срок отмены истёк.",
+    en: "If payment preceded withdrawal, the paid seats will be kept because the cancellation deadline has passed.",
+  },
+};
+
 function PaymentStates({ payments, lang }: Pick<Summary, "payments"> & { lang: PublicLang }) {
   if (!payments?.length) return null;
   return (
@@ -136,6 +151,7 @@ export function AccountEvents({
   const [leaving, setLeaving] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [target, setTarget] = useState<"cancel" | "withdraw">("cancel");
+  const [consequence, setConsequence] = useState<keyof typeof paidConsequences | null>(null);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -242,6 +258,7 @@ export function AccountEvents({
     function resetAction() {
       cancellation.current?.abort();
       cancellation.current = null;
+      setConsequence(null);
       setSelected(null);
       setSending(false);
       setNotice("");
@@ -276,6 +293,7 @@ export function AccountEvents({
     setSending(true);
     setNotice("");
     let needsLogin = false;
+    let awaitingConsent = false;
     try {
       const config = browserConfig(
         origin,
@@ -284,7 +302,7 @@ export function AccountEvents({
       const response =
         target === "withdraw"
           ? await fetch(
-              `${config.baseURL}/me/events/${encodeURIComponent(id)}/holds/${encodeURIComponent(registration)}`,
+              `${config.baseURL}/me/events/${encodeURIComponent(id)}/holds/${encodeURIComponent(registration)}${consequence ? `?acceptedPaidOutcome=${consequence}` : ""}`,
               {
                 method: "DELETE",
                 credentials: config.credentials,
@@ -310,6 +328,24 @@ export function AccountEvents({
         return;
       }
       if (target === "withdraw" && [202, 204, 404, 409].includes(response.status)) {
+        let alreadyPaid = false;
+        if (response.status === 409) {
+          const conflict = await response.json();
+          if (request.signal.aborted) return;
+          alreadyPaid = conflict.error === "already_paid";
+          if (conflict.error === "paid_outcome_confirmation_required") {
+            const outcome = conflict.requiredPaidOutcome;
+            if (
+              outcome !== "cancel_full_refund" &&
+              outcome !== "cancel_no_refund" &&
+              outcome !== "keep_paid_group"
+            )
+              throw new Error();
+            awaitingConsent = true;
+            setConsequence(outcome);
+            return;
+          }
+        }
         setNotice(
           response.status === 202
             ? en
@@ -319,9 +355,13 @@ export function AccountEvents({
               ? en
                 ? "Reservation withdrawn."
                 : "Бронь отменена."
-              : en
-                ? "Reservation cannot be withdrawn."
-                : "Отказ от брони недоступен.",
+              : alreadyPaid
+                ? en
+                  ? "The group was paid. Check the cancellation options for each seat."
+                  : "Группа оплачена. Условия отмены можно проверить для каждого места отдельно."
+                : en
+                  ? "Reservation cannot be withdrawn."
+                  : "Отказ от брони недоступен.",
         );
       } else if (response.status === 409) {
         if ((await response.json()).error !== "cancellation_closed") throw new Error();
@@ -348,10 +388,13 @@ export function AccountEvents({
       );
     } finally {
       if (!request.signal.aborted) {
-        if (!needsLogin && /^#(?:cancel|withdraw)=/.test(location.hash))
+        if (!awaitingConsent && !needsLogin && /^#(?:cancel|withdraw)=/.test(location.hash))
           history.replaceState(history.state, "", location.pathname + location.search);
         cancellation.current = null;
-        setSelected(null);
+        if (!awaitingConsent) {
+          setSelected(null);
+          setConsequence(null);
+        }
         setSending(false);
       }
     }
@@ -390,7 +433,7 @@ export function AccountEvents({
           (row) => row.id === selected && !("canCancel" in row && row.canCancel !== true),
         )
       : null;
-  const canConfirm = Boolean(selectedRow || selectedHold);
+  const canConfirm = Boolean(selectedRow || selectedHold || (target === "withdraw" && consequence && selected && detail));
   return (
     <main
       className={
@@ -498,10 +541,10 @@ export function AccountEvents({
               <Tabs.Tab value="current">{en ? "Current" : "Актуальные"}</Tabs.Tab>
               <Tabs.Tab value="history">{en ? "History" : "История"}</Tabs.Tab>
             </Tabs.List>
-            <Tabs.Panel value="current" keepMounted>
+            <Tabs.Panel value="current" tabIndex={-1} keepMounted>
               {!historyOpen && renderEvents(list.events, false)}
             </Tabs.Panel>
-            <Tabs.Panel value="history" keepMounted>
+            <Tabs.Panel value="history" tabIndex={-1} keepMounted>
               {historyOpen && list.historyEvents && renderEvents(list.historyEvents, true)}
             </Tabs.Panel>
           </Tabs.Root>
@@ -658,6 +701,7 @@ export function AccountEvents({
                               `${location.pathname}${location.search}#withdraw=${h.id}`,
                             );
                             setNotice("");
+                            setConsequence(null);
                             setTarget("withdraw");
                             setSelected(h.id);
                           }}
@@ -730,6 +774,7 @@ export function AccountEvents({
               if (/^#(?:cancel|withdraw)=/.test(location.hash))
                 history.replaceState(history.state, "", location.pathname + location.search);
               setSelected(null);
+              setConsequence(null);
             }}
           >
             <DialogContent>
@@ -742,8 +787,8 @@ export function AccountEvents({
                     ? "Cancel registration?"
                     : "Отменить запись?"}
               </Dialog.Title>
-              <p>
-                {selectedHold
+              <p role={consequence ? "alert" : undefined}>
+                {target === "withdraw" && consequence ? paidConsequences[consequence][lang] : selectedHold
                   ? en
                     ? "A new registration is not guaranteed."
                     : "Новая запись не гарантирована."
@@ -784,7 +829,9 @@ export function AccountEvents({
                   loadingLabel={sending ? (en ? "Canceling" : "Отменяем") : undefined}
                   onClick={() => canConfirm && selected && cancel(selected)}
                 >
-                  {en ? "Confirm cancellation" : "Подтвердить отмену"}
+                  {consequence
+                    ? en ? "Accept this outcome" : "Подтвердить это последствие"
+                    : en ? "Confirm cancellation" : "Подтвердить отмену"}
                 </Button>
               </div>
             </DialogContent>

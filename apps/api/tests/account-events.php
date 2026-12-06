@@ -183,8 +183,8 @@ try {
     assert($ownHold['amount'] === '5.00' && $ownHold['id'] === $unused && $ownHold['canWithdraw']);
     assert(array_column($ownHold['members'], 'email') === array_column($participants, 'email'));
     $read("$list/paid", $stranger, 404);
-    $withdraw = fn ($hold, $auth, $at = null) => $call(
-        "$list/paid/holds/$hold",
+    $withdraw = fn ($hold, $auth, $at = null, $outcome = null) => $call(
+        "$list/paid/holds/$hold".($outcome === null ? '' : '?acceptedPaidOutcome='.$outcome),
         'DELETE',
         $auth + ['REQUEST_TIME_FLOAT' => $at ?? microtime(true)]
     )->getStatusCode();
@@ -194,6 +194,10 @@ try {
     assert($left->fetchColumn() === 2);
     $projection->import([array_replace($paid, ['startsAt' => date(DATE_ATOM, time() + 1200)])]);
     assert($withdraw($unused, $owner) === 204);
+    assert(\App\Registration\CheckoutState::read($db, 'paid', $unused, $ownerId, '') === [
+        'groupId' => $unused, 'status' => 'canceled',
+    ]);
+    $read("$list/paid", $stranger, 404);
     $projection->import([$paid]);
     $left->execute([$unused]);
     assert($left->fetchColumn() === 0 && !$holds->beginPayment('paid', $unused));
@@ -214,8 +218,18 @@ try {
     $start = time() + 1200;
     $projection->import([array_replace($paid, ['startsAt' => date(DATE_ATOM, $start)])]);
     $received = time() + 60;
-    assert($withdraw($hold, $owner, $received) === 202);
+    $challenge = $call("$list/paid/holds/$hold", 'DELETE', $owner + ['REQUEST_TIME_FLOAT' => $received]);
+    assert($challenge->getStatusCode() === 409 && json_decode($challenge->getContent(), true) === [
+        'error' => 'paid_outcome_confirmation_required', 'requiredPaidOutcome' => 'keep_paid_group',
+    ]);
+    assert($withdraw($hold, $owner, $received, 'cancel_full_refund') === 409);
+    $left->execute([$hold]);
+    assert($left->fetchColumn() === 1);
+    assert($db->query("SELECT withdrawal_requested_at IS NULL AND accepted_paid_outcome IS NULL FROM paid_hold_requests WHERE hold_id='$hold'")->fetchColumn());
+    assert($withdraw($hold, $owner, $received, 'keep_paid_group') === 202);
     assert($withdraw($hold, $owner, $received + 60) === 202);
+    assert($db->query("SELECT withdrawal_requested_at=to_timestamp($received) AND accepted_paid_outcome='keep_paid_group'
+        FROM paid_hold_requests WHERE hold_id='$hold'")->fetchColumn());
     $projection->import([$paid]);
     $left->execute([$hold]);
     assert($left->fetchColumn() === 1);
@@ -281,7 +295,8 @@ try {
             assert($details['status'] === 'checking' && $details['canWithdraw']);
             assert($withdraw($id, $stranger, $at) === 404);
         }
-        assert($withdraw($id, $owner, $at) === 202);
+        $accepted = $untilStart >= 86400 ? 'cancel_full_refund' : ($untilStart >= 1800 ? 'cancel_no_refund' : 'keep_paid_group');
+        assert($withdraw($id, $owner, $at, $accepted) === 202);
         assert($withdraw($id, $owner, $at + 120) === 202);
         assert(!array_column($state()['holds'], null, 'id')[$id]['canWithdraw']);
         $left->execute([$id]);
@@ -338,10 +353,13 @@ try {
     // Уведомление уже держит блокировку события, когда API получает отказ от владельца.
     $race = $holds->reserve('paid', $ownerId, 'race', [['name' => 'Тест','email' => 'race@example.invalid','mode' => 'online']]);
     assert($holds->beginPayment('paid', $race));
-    $db->beginTransaction();
+    $holds->authorizeSend('paid', $race);
     $object = ['id' => $db->query('SELECT gen_random_uuid()')->fetchColumn(),'metadata' => ['order_id' => $race],
         'amount' => ['value' => '2.50','currency' => 'RUB'],'status' => 'succeeded','paid' => true,
         'captured_at' => (new DateTimeImmutable())->format('Y-m-d\TH:i:s.uP')];
+    // Деньги уже списаны, но сообщение шлюза ещё не доставлено.
+    assert($withdraw($race, $owner) === 409);
+    $db->beginTransaction();
     assert($worker->applyStatus('payment.succeeded', $object) === 'confirmed');
     $child = proc_open([PHP_BINARY,'-r', <<<'PHP'
         require 'vendor/autoload.php';
@@ -363,9 +381,17 @@ try {
     } finally {
         $db->commit();
     }
-    assert(stream_get_contents($pipes[1]) === '204');
+    assert(stream_get_contents($pipes[1]) === '409');
     fclose($pipes[1]);
     assert(proc_close($child) === 0);
+    assert($db->query("SELECT withdrawal_requested_at IS NULL FROM paid_hold_requests WHERE hold_id='$race'")->fetchColumn());
+    assert($db->query("SELECT count(*) FROM registrations WHERE group_id='$race' AND cancelled_at IS NULL")->fetchColumn() === 1);
+    $acceptedAt = time() + 1;
+    $projection->import([array_replace($paid, ['startsAt' => date(DATE_ATOM, $acceptedAt + 86399)])]);
+    assert($withdraw($race, $owner, $acceptedAt, 'cancel_full_refund') === 409);
+    assert($withdraw($race, $owner, $acceptedAt, 'cancel_no_refund') === 204);
+    assert($db->query("SELECT count(*) FROM registrations WHERE group_id='$race' AND cancelled_at IS NULL")->fetchColumn() === 0);
+    $projection->import([$paid]);
     foreach ([false,true] as $pending) {
         $ended = $holds->reserve('paid', $ownerId, 'expired-'.(int)$pending, [
             ['name' => 'Тест','email' => 'expired'.(int)$pending.'@example.invalid','mode' => 'online']]);
@@ -376,7 +402,7 @@ try {
         $db->prepare("UPDATE paid_hold_requests SET reserved_at=reserved_at-interval '20 minutes',expires_at=expires_at-interval '20 minutes' WHERE hold_id=?")->execute([$ended]);
         $db->prepare("UPDATE seat_allocations SET expires_at=expires_at-interval '20 minutes' WHERE allocation_key=?")->execute([$ended]);
         if ($pending) {
-            assert($withdraw($ended, $owner) === 202);
+            assert($withdraw($ended, $owner, null, 'cancel_full_refund') === 202);
             $db->beginTransaction();
             $object['metadata']['order_id'] = $ended;
             $object['id'] = $db->query('SELECT gen_random_uuid()')->fetchColumn();
@@ -453,11 +479,12 @@ try {
     $basis->execute([$other]);
     assert($basis->fetchColumn() === 1);
     $left->execute([$group]);
-    assert($left->fetchColumn() === 0 && $statuses($read($path, $owner)) === [$group => 'canceled']);
+    assert($left->fetchColumn() === 0 && $statuses($read($path, $owner)) === [$group => 'refunding']);
     $seats = fn () => array_column($read($path, $owner)['payments'][0]['canceledSeats'], 'status', 'email');
     assert($seats() === [$account['email'] => 'no_refund','second@example.invalid' => 'refunding']);
     $db->prepare('UPDATE payment_refunds SET refund_id=gen_random_uuid() WHERE registration_id=?')->execute([$other]);
     assert($seats()['second@example.invalid'] === 'refunded');
+    assert($statuses($read($path, $owner)) === [$group => 'canceled']);
     // Один аккаунт с двумя видами сессий; тестовый домен доступен только внутри этого процесса.
     putenv('CONTENT_SOURCE=bitrix');
     putenv('REGISTRATION_EMPLOYEE_DOMAINS=staff.example.invalid');

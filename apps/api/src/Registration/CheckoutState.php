@@ -21,12 +21,21 @@ final class CheckoutState
             THEN p.creation_response#>>'{confirmation,confirmation_url}' END AS url) link
         SQL;
 
+    public const REFUNDS = <<<'SQL'
+        CROSS JOIN LATERAL (SELECT
+            sum((r.request_body::json#>>'{amount,value}')::numeric) FILTER (WHERE r.refund_id IS NOT NULL) AS returned,
+            bool_or(r.refund_id IS NULL) AS pending,
+            bool_or(r.refund_id IS NULL AND r.registration_id IS NULL AND r.available_at<>'-infinity') AS possibly_sent
+            FROM payment_refunds r WHERE r.payment_id=p.gateway_payment_id) f
+        SQL;
+
     public const PAYMENT = <<<'SQL'
-        CASE WHEN p.reconcile_outcome='withdrawal_time_conflict' THEN 'checking'
-            WHEN f.refund_id IS NOT NULL THEN 'refunded' WHEN f.payment_id IS NOT NULL THEN 'refunding'
-            WHEN g.id IS NOT NULL AND NOT EXISTS
-                (SELECT FROM registrations r WHERE r.group_id=g.id AND r.cancelled_at IS NULL) THEN 'canceled'
-            WHEN g.id IS NOT NULL THEN 'confirmed' WHEN p.nonpayment_confirmed_at IS NOT NULL THEN 'canceled'
+        CASE WHEN f.returned=(p.request_body::json#>>'{amount,value}')::numeric THEN 'refunded'
+            WHEN p.reconcile_outcome='withdrawal_time_conflict' THEN CASE WHEN f.possibly_sent THEN 'refunding' ELSE 'checking' END
+            WHEN g.id IS NOT NULL AND EXISTS
+                (SELECT FROM registrations r WHERE r.group_id=g.id AND r.cancelled_at IS NULL) THEN 'confirmed'
+            WHEN f.pending THEN 'refunding'
+            WHEN g.id IS NOT NULL OR p.nonpayment_confirmed_at IS NOT NULL THEN 'canceled'
             WHEN p.hold_id IS NULL AND h.withdrawal_requested_at IS NOT NULL THEN 'canceled'
             WHEN p.hold_id IS NULL AND h.expires_at<=statement_timestamp() THEN 'expired'
         SQL
@@ -37,8 +46,7 @@ final class CheckoutState
         $query = $db->prepare('SELECT link.first_payment, link.url, '.self::PAYMENT.' AS status
             FROM paid_hold_requests h LEFT JOIN paid_payment_attempts p USING(hold_id)
             LEFT JOIN registration_groups g ON g.paid_hold_id=h.hold_id
-            LEFT JOIN payment_refunds f ON f.payment_id=p.gateway_payment_id AND f.registration_id IS NULL
-            '.self::LINK.' WHERE h.event_id=? AND h.hold_id=? AND h.booker_id=?');
+            '.self::REFUNDS.' '.self::LINK.' WHERE h.event_id=? AND h.hold_id=? AND h.booker_id=?');
         $query->execute([$origin,$event,$hold,$booker]);
         $row = $query->fetch();
         if (!$row) {

@@ -45,7 +45,8 @@ final class PaymentReconciliation
             return true;
         }
         $payment = json_decode((string)$reply->getBody(), true);
-        if (($payment['id'] ?? null) !== $job['gateway_payment_id'] || ($payment['metadata']['order_id'] ?? null) !== $job['hold_id']
+        if (PaymentUuid::canonical($payment['id'] ?? null) !== $job['gateway_payment_id']
+            || PaymentUuid::canonical($payment['metadata']['order_id'] ?? null) !== $job['hold_id']
             || !in_array($payment['status'] ?? null, ['succeeded','canceled'], true)) {
             return true;
         }

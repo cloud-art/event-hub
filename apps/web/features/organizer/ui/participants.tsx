@@ -270,8 +270,12 @@ function ParticipantList({
         )}
         <ParticipantsView
           rows={(consistent && pages.data?.pages.flatMap((page) => page.participants)) || []}
-          total={pages.data?.pages.at(-1)?.total}
-          cancelledTotal={cancelled ? pages.data?.pages.at(-1)?.cancelledTotal : undefined}
+          total={pages.data?.pages.find((page) => page.total !== undefined)?.total}
+          cancelledTotal={
+            cancelled
+              ? pages.data?.pages.find((page) => page.cancelledTotal !== undefined)?.cancelledTotal
+              : undefined
+          }
           hasMore={pages.hasNextPage}
           loading={loading}
           lang={lang}

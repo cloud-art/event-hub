@@ -165,7 +165,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
           firstPayment = false;
           return reply({ groupId, status: "awaiting_payment", confirmationUrl });
         }
-        if (finalCheckout) return reply({ groupId, status: "confirmed" });
+        if (finalCheckout) return reply({ groupId, status: finalCheckout });
         if (checking) return reply({ groupId: "group-checking", status: "checking" }, 202);
         if (paidCommands.length === 1) return reply({ error: "duplicate" }, 409);
         if (paidCommands.length === 2) return route.abort("timedout");
@@ -180,6 +180,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
       }
       if (method === "GET" && path === `/me/events/${id}`) {
         accountReads++;
+        if (finalCheckout === "canceled") return reply({ error: "not_found" }, 404);
         if (readFailure) return reply({}, 503);
         if (holdState === "signed-out") return reply({}, 401);
         return reply({
@@ -215,7 +216,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
           payments: [
             {
               groupId: finalCheckout ? groupId : "group-checking",
-              status: finalCheckout ? "confirmed" : "checking",
+              status: finalCheckout || "checking",
               canceledSeats: [],
             },
           ],
@@ -396,7 +397,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
       assert.equal(paidCommands.length, 7);
     }
     free = false;
-    finalCheckout = true;
+    finalCheckout = "confirmed";
     checking = false;
     holdState = "current";
     await page.goto(card);
@@ -406,16 +407,26 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     await page.waitForURL(account);
     assert.equal(gatewayVisits, 1);
     assert.equal(paidCommands.length, 8);
+    finalCheckout = "canceled";
+    await page.goto(card);
+    await page.getByRole("button", { name: "Записаться" }).click();
+    await fill(1, "Мария", "maria@example.invalid");
+    const readsBeforeCanceled = accountReads;
+    await pay.click();
+    await page.getByText("Бронь отменена.", { exact: true }).waitFor();
+    assert.equal(page.url(), card);
+    assert.equal(accountReads, readsBeforeCanceled);
+    assert.equal(await page.getByRole("link", { name: "Перейти к оплате" }).count(), 0);
     finalCheckout = false;
     firstPayment = true;
     await page.goto(account);
     await page.getByRole("link", { name: "Перейти к оплате" }).click();
     await page.waitForURL(confirmationUrl);
-    assert.deepEqual(paidCommands[8], {
+    assert.deepEqual(paidCommands[9], {
       key: "reserved",
       body: { participants: [{ name: "Анна", email: "anna@example.invalid", mode: "hall" }] },
     });
-    assert.equal(paidCommands.length, 9);
+    assert.equal(paidCommands.length, 10);
     assert.deepEqual(unexpected, []);
     console.log(
       "Проверены платная запись, повтор после сетевой ошибки, ожидание в кабинете и бесплатная запись.",

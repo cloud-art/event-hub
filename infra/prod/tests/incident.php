@@ -84,7 +84,16 @@ foreach (['отозвана','доступна сверке'] as $i=>$name) {
     $hold=$reserve(3+$i);
     try { $group->create($event,$hold); throw new RuntimeException('Ожидался таймаут'); }
     catch (DomainException $e) { assert($e->getMessage()==='payment_result_unknown' && $e->getPrevious()!==null); }
-    if (!$i) assert((new HoldWithdrawalController())->withdraw($request(),$event,$hold)->getStatusCode()===202);
+    if (!$i) {
+        $controller = new HoldWithdrawalController();
+        $challenge = $controller->withdraw($request(), $event, $hold);
+        assert($challenge->getStatusCode() === 409 && json_decode($challenge->getContent(), true) === [
+            'error' => 'paid_outcome_confirmation_required', 'requiredPaidOutcome' => 'cancel_full_refund',
+        ]);
+        $accepted = $request();
+        $accepted->query->set('acceptedPaidOutcome', 'cancel_full_refund');
+        assert($controller->withdraw($accepted, $event, $hold)->getStatusCode() === 202);
+    }
     $facts[$name]=['hold_id'=>aliasId($hold),'utc'=>gmdate('c')];
 }
 $facts['без попытки']=['hold_id'=>aliasId($reserve(5)),'utc'=>gmdate('c')];

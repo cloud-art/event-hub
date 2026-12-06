@@ -49,30 +49,34 @@ final class EventProjection
         }
     }
 
-    public function import(array $events, ?string $checkedAt = null): void
+    public function import(array $events, ?string $checkedAt = null): bool
     {
         $this->db->beginTransaction();
         try {
             $assign = false;
-            if ($checkedAt !== null) {
+            if ($checkedAt !== null && !$events) {
+                $this->db->exec('UPDATE organizer_source SET checked_at=NULL WHERE singleton');
+                $this->db->exec('DELETE FROM organizer_assignments');
+            } elseif ($checkedAt !== null) {
                 $version = null;
                 foreach ($events as $row) {
                     if (!array_key_exists('organizerId', $row) || !is_int($row['assignmentVersion'] ?? null)
                         || ($version !== null && $version !== $row['assignmentVersion'])) {
-                        $version = null;
-                        break;
+                        throw new \UnexpectedValueException('Недостоверный снимок назначений.');
                     }
                     $version = $row['assignmentVersion'];
+                }
+                if ($version < 1) {
+                    throw new \UnexpectedValueException('Нет положительной версии назначений.');
                 }
                 $update = $this->db->prepare('UPDATE organizer_source SET version=?,checked_at=? WHERE singleton AND version<?');
                 $update->execute([$version, $checkedAt, $version]);
                 $assign = $update->rowCount() > 0;
-                if ($assign || $version === null) {
-                    $this->db->exec('DELETE FROM organizer_assignments');
+                if (!$assign) {
+                    $this->db->rollBack();
+                    return false;
                 }
-                if ($version === null) {
-                    $this->db->exec('UPDATE organizer_source SET checked_at=NULL');
-                }
+                $this->db->exec('DELETE FROM organizer_assignments');
             }
             $upsert = $this->db->prepare('INSERT INTO events (id, published, content, stream_url) VALUES (?, ?, ?, ?)
                 ON CONFLICT (id) DO UPDATE SET published = excluded.published, content = excluded.content, stream_url = excluded.stream_url,
@@ -102,6 +106,7 @@ final class EventProjection
                 }
             }
             $this->db->commit();
+            return true;
         } catch (\Throwable $error) {
             $this->db->rollBack();
             throw $error;

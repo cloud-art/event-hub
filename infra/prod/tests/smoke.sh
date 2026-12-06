@@ -22,6 +22,8 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir "$TEST_STATE/tls"
+python3 infra/prod/tests/bitrix_fixture.py "$TEST_STATE/events.json"
+chmod 644 "$TEST_STATE/events.json"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=EventHub test' \
     -addext 'subjectAltName=DNS:api.eventhub.test,DNS:web.eventhub.test' \
     -keyout "$TEST_STATE/tls/key" -out "$TEST_STATE/tls/ca.crt" 2>/dev/null
@@ -34,7 +36,8 @@ snapshot() {
         "select (select count(*) from applied_migrations), (select count(*) from events), (select count(*) from accounts)"
 }
 before=$(snapshot)
-[[ $before =~ ^[1-9][0-9]*\|3\|0$ ]] || { echo "Неожиданное состояние до входа: $before"; exit 1; }
+# Снятие ещё не публиковавшегося черновика не создаёт строку events.
+[[ $before =~ ^[1-9][0-9]*\|2\|0$ ]] || { echo "Неожиданное состояние до входа: $before"; exit 1; }
 # Используем штатную подготовку только в проверке: создаёт аккаунты через API и подтверждает письма.
 "${prod[@]}" run --rm --no-deps -T --user "$(id -u):$(id -g)" -e MAILPIT_URL=http://relay:8025 \
     -v "$TEST_STATE:/state" -v "$PWD/infra/login/prepare.php:/opt/prepare.php:ro" api php /opt/prepare.php

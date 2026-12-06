@@ -6,20 +6,28 @@ fi
 while :; do
     started=$(date +%s)
     result=0
-    if checked_at=$(timeout -k 2 5 php bin/sync.php --clock); then
-        timeout -k 2 25 php bin/sync.php --import "$checked_at" || result=$?
+    generation=$(cat /tmp/bitrix-sync-generation 2>/dev/null || :)
+    checked_at=$(timeout -k 2 5 php bin/sync.php --clock) || result=$?
+    if [ "$result" != 0 ] || [ -z "$checked_at" ]; then
+        case $result in
+            2) status=busy ;;
+            143|137|124) status=clock-timeout ;;
+            *) status=clock-error; [ "$result" != 0 ] || result=1 ;;
+        esac
+        if [ "$result" != 2 ] && [ -n "$generation" ]; then
+            timeout -k 2 5 php bin/sync.php --invalidate "$generation" || status="$status-invalidation-error"
+        fi
     else
-        result=1
+        timeout -k 2 25 php bin/sync.php --import "$checked_at" || result=$?
+        case $result in
+            0) status=ok ;;
+            2) status=busy ;;
+            *)
+                case $result in 143|137|124) status=timeout ;; *) status=error ;; esac
+                timeout -k 2 5 php bin/sync.php --invalidate "${checked_at%|*}" || status="$status-invalidation-error"
+                ;;
+        esac
     fi
-    case $result in
-        0) status=ok ;;
-        2) status=busy ;;
-        143|137|124)
-            status=timeout
-            timeout -k 2 5 php bin/sync.php --invalidate "$checked_at" || status=timeout-invalidation-error
-            ;;
-        *) status=error ;;
-    esac
     printf 'start=%s status=%s seconds=%s last_success=%s\n' "$started" "$status" \
         "$(($(date +%s) - started))" "$(cat /tmp/bitrix-sync-last-success 2>/dev/null || echo -)"
     if [ "${1:-}" = once ]; then exit "$result"; fi

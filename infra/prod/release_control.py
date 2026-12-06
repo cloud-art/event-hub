@@ -10,6 +10,7 @@ import time
 from urllib.parse import quote
 
 import release_preflight
+from release_workers import PendingConfirmation
 
 
 SLOTS = ("blue", "green")
@@ -339,6 +340,7 @@ class Release:
                 self.save(s)
                 raise RuntimeError(f"{stage}: {reason}; маршрут {active} не изменён.") from None
             pending["phase"] = "recover"
+            pending["retry_rollback"] = pending["action"] == "rollback" and isinstance(error, PendingConfirmation)
             self.save(s)
         # Не восстанавливаем архив: обе версии продолжают работать с общей БД.
         self.route(active, pending["new_build"], pending["old_build"])
@@ -346,7 +348,8 @@ class Release:
         if pending.get("workers_started"):
             self.transfer(target[0], old[0])
         s["previous"] = other
-        s["rollback_allowed"] = False
+        # При отказе отката восстанавливаем подтверждённый выпуск. Возврат можно повторить.
+        s["rollback_allowed"] = pending.get("retry_rollback", False)
         s["slots"][other] = target
         s["builds"] = {active:pending["old_build"], other:pending["new_build"]}
         s["retain_until"] = time.time() + int(os.environ.get("EVENTHUB_RELEASE_RETAIN_SECONDS", DEFAULT_RETAIN_SECONDS))

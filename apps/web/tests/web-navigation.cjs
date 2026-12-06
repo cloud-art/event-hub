@@ -8,7 +8,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
   const base = process.env.WEB_URL || "http://web:3000";
   try {
     for (const width of [320, 1280]) {
-      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      const context = await browser.newContext({ viewport: { width, height: 900 } });
+      const page = await context.newPage();
       for (const path of ["/?lang=en", "/events/print-studio?lang=en&from=catalog#program"]) {
         const response = await page.goto(new URL(path, base).href);
         assert.equal(response.status(), 200);
@@ -19,7 +20,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
           return link && new URL(link.href).searchParams.get("returnTo") === target;
         }, path);
         const href = await login.getAttribute("href");
-        const tab = await page.context().newPage();
+        const tab = await context.newPage();
         await tab.goto(new URL(href, base).href);
         assert.equal(
           await tab.getByRole("link", { name: "Back", exact: true }).getAttribute("href"),
@@ -57,7 +58,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
           await page.waitForURL((u) => u.pathname === "/" && u.searchParams.get("lang") === "en");
         }
       }
-      await page.close();
+      await context.close();
       console.log(`Шапка, обе страницы, ${width}px: OK`);
     }
   } finally {

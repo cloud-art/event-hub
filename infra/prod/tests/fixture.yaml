@@ -2,7 +2,8 @@ services:
   upstream:
     image: nginx:alpine
     volumes:
-      - ../../../infra/source/events.json:/usr/share/nginx/html/events.json:ro
+      - ${TEST_STATE:?}/events.json:/usr/share/nginx/html/events.json:ro
+      - ./fixture-http.conf:/etc/nginx/conf.d/default.conf:ro
       - ../../../apps/api/tests/fixtures/staff-flags.json:/usr/share/nginx/html/features.json:ro
   relay:
     image: axllent/mailpit:v1.32.0

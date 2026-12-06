@@ -94,6 +94,33 @@ test("Страницы одного списка согласованы по к�
     assert.equal(consistentPages([first, { ...last, ...change }]), false);
 });
 
+test("Изменение числа отменённых при том же общем числе требует перечитать страницы", () => {
+  const first = {
+    participants: Array.from({ length: 100 }, (_, id) => ({ id, status: "Подтверждена" })),
+    total: 101,
+    cancelledTotal: 0,
+    hasMore: true,
+  };
+  const last = {
+    participants: [{ id: 100, status: "Подтверждена" }],
+    total: 101,
+    cancelledTotal: 1,
+    hasMore: false,
+  };
+  assert.equal(consistentPages([first, last]), false);
+  assert.equal(consistentPages([{ ...first, cancelledTotal: 1 }, last]), false);
+  first.participants[0].status = "Отменена";
+  assert.equal(consistentPages([{ ...first, cancelledTotal: 1 }, last]), true);
+});
+
+test("Необязательный счётчик можно пропустить, но неполная промежуточная страница теряет строки", () => {
+  const first = { participants: Array.from({ length: 100 }, (_, id) => ({ id })), hasMore: true };
+  const last = { participants: [{ id: 100 }], hasMore: false };
+  assert.ok(consistentPages([first, { ...last, cancelledTotal: 0 }]));
+  assert.ok(consistentPages([{ ...first, cancelledTotal: 0 }, last]));
+  assert.equal(consistentPages([{ ...first, participants: first.participants.slice(1) }]), false);
+});
+
 test("Список и CSV передают один буквальный запрос, смещение есть только у списка", async (t) => {
   const search = "Орг+%_@пример.рф";
   const urls = [];

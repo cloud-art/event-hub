@@ -55,6 +55,7 @@ try {
     proc_terminate($interrupted, 9);
     proc_close($interrupted);
     fclose($connection);
+    assert($db->query('SELECT count(*) FROM registration_stream_grants')->fetchColumn() === 1);
     assert($db->query('SELECT count(*) FROM registration_confirmations WHERE attempts=1 AND sent_at IS NULL AND available_at > now()')->fetchColumn() === 1);
     // В тестовой схеме перемещаем срок захвата в прошлое вместо ожидания минуты.
     $db->exec("UPDATE registration_confirmations SET available_at=now()-interval '1 second' WHERE attempts=1");
@@ -105,7 +106,11 @@ try {
                     );
                     assert($kernel->handle($cancel)->getStatusCode() === 204);
                 }
-                fwrite($client, $attempt === 0 ? "451 unavailable\r\n" : "250 accepted\r\n");
+                if ($attempt === 0) {
+                    // Данные приняты, соединение оборвалось до ответа SMTP.
+                    break;
+                }
+                fwrite($client, "250 accepted\r\n");
             } elseif (trim($line) === 'QUIT') {
                 fwrite($client, "221 bye\r\n");
                 break;
@@ -130,6 +135,9 @@ try {
         assert(in_array($recipient, array_column($people, 'email'), true));
         assert(!str_contains($body, $url) && str_contains($body, $batch[$id]['title']));
         assert(preg_match('~https://api\.example\.invalid(/api/v1/registration-stream)#([a-f0-9]{64})$~D', $body, $link) === 1);
+        if (isset($links[$recipient])) {
+            assert($links[$recipient] === $link);
+        }
         $links[$recipient] = $link;
         foreach ($people as $person) {
             if ($person['email'] !== $recipient) {
@@ -145,6 +153,8 @@ try {
         }
     }
     assert(count(array_unique($messages)) === 2);
+    assert($db->query('SELECT count(*) FROM registration_stream_grants')->fetchColumn() === 2);
+    assert($db->query('SELECT count(pending_stream_token) FROM registration_confirmations')->fetchColumn() === 0);
     assert(is_string($cancelled));
     assert(count(array_unique([...array_values($messages), ...array_values($cancelMessages)])) === 4);
     assert($db->query('SELECT count(*) FROM registration_confirmations WHERE sent_at IS NOT NULL AND last_error IS NULL')->fetchColumn() === 3);

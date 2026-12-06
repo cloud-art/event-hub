@@ -92,9 +92,13 @@ export function CatalogDates({
             .closest("form")
             ?.parentElement?.closest<HTMLElement>("[data-eventhub-theme]");
           if (theme && !theme.contains(document.body)) setContainer(theme);
-          setStart(node.querySelector<HTMLInputElement>("[name=from]")!.value);
-          setEnd(node.querySelector<HTMLInputElement>("[name=to]")!.value);
-          setOpen(!!node.querySelector(":popover-open"));
+          const startValue = node.querySelector<HTMLInputElement>("[name=from]")!.value;
+          const endValue = node.querySelector<HTMLInputElement>("[name=to]")!.value;
+          setStart(startValue);
+          setEnd(endValue);
+          const month = parseDay(startValue) ?? parseDay(endValue);
+          if (month) setView(month);
+          setOpen(CSS.supports("selector(:popover-open)") && !!node.querySelector(":popover-open"));
         }}
       >
         <button type="button" popoverTarget="catalog-dates-panel" className={triggerClass}>

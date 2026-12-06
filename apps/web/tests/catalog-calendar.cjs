@@ -6,30 +6,41 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
   });
   try {
-    const early = await browser.newPage();
-    let resume;
-    const scripts = new Promise((resolve) => (resume = resolve));
-    await early.route("**/_next/**/*.js*", async (route) => {
-      await scripts;
-      await route.continue();
-    });
-    try {
-      await early.goto(process.env.WEB_URL || "http://localhost:3000", { waitUntil: "commit" });
-      await early.locator("#catalog-dates button[popovertarget]").press("Enter");
-      await early.locator('#catalog-dates input[name="from"]').fill("2028-02-01");
-      await early.locator('#catalog-dates input[name="to"]').fill("2028-02-29");
-    } finally {
-      resume();
-    }
-    const hydrated = early.getByRole("dialog");
-    await hydrated.waitFor();
-    assert.deepEqual(
-      await hydrated
-        .locator('input[type="date"]')
-        .evaluateAll((fields) => fields.map((field) => field.value)),
+    for (const [from, to] of [
       ["2028-02-01", "2028-02-29"],
-    );
-    await early.close();
+      ["", "2031-09-17"],
+    ]) {
+      const early = await browser.newPage();
+      let resume;
+      const scripts = new Promise((resolve) => (resume = resolve));
+      await early.route("**/_next/**/*.js*", async (route) => {
+        await scripts;
+        await route.continue();
+      });
+      try {
+        await early.goto(process.env.WEB_URL || "http://localhost:3000", { waitUntil: "commit" });
+        await early.locator("#catalog-dates button[popovertarget]").press("Enter");
+        if (from) await early.locator('#catalog-dates input[name="from"]').fill(from);
+        await early.locator('#catalog-dates input[name="to"]').fill(to);
+      } finally {
+        resume();
+      }
+      const hydrated = early.getByRole("dialog");
+      await hydrated.locator(`[data-day="${to}"] button`).waitFor();
+      assert.deepEqual(
+        await hydrated
+          .locator('input[type="date"]')
+          .evaluateAll((fields) => fields.map((field) => field.value)),
+        [from, to],
+      );
+      await early.close();
+    }
+    const legacy = await browser.newPage();
+    await legacy.addInitScript(require.resolve("./without-popover-selector.cjs"));
+    await legacy.goto(process.env.WEB_URL || "http://localhost:3000");
+    await legacy.locator("#catalog-dates button:not([popovertarget])").press("Enter");
+    await legacy.getByRole("dialog").getByRole("grid").waitFor();
+    await legacy.close();
     for (const lang of ["ru", "en"]) {
       const en = lang === "en";
       for (const javaScriptEnabled of [true, false]) {

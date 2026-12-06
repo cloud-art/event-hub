@@ -30,6 +30,11 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=pay.eventhub.test' 
     -addext 'subjectAltName=DNS:api.eventhub.test,DNS:pay.eventhub.test' -keyout "$TEST_STATE/key" -out "$TEST_STATE/cert" 2>/dev/null
 EVENTHUB_BLUE_API=${TEST_API_IMAGE:-$(docker build -q --build-arg PHP_RUNTIME=fpm apps/api)}
 export EVENTHUB_BLUE_API
+docker run --rm -i --network none --entrypoint php "$EVENTHUB_BLUE_API" -r '
+    require "/app/vendor/autoload.php";
+    try { \App\Content\EventBatch::parse(stream_get_contents(STDIN), fullBitrix: true); }
+    catch (Throwable $e) { fwrite(STDERR, "Нужен актуальный полный HTTP-экспорт Битрикса: ".$e->getMessage()."\n"); exit(1); }
+' < "$TEST_STATE/export/events"
 "${compose[@]}" build gateway
 "${compose[@]}" up -d --wait --wait-timeout 120 export flags gateway pay-page relay http sync flag-sync \
     payment-notifications payment-reconciliation payment-refunds confirmations

@@ -9,10 +9,10 @@ final class HistoricalPaymentReview
 {
     private const CASES = <<<'SQL'
         SELECT 'notification' AS kind,n.event_id AS id,h.hold_id,NULL::uuid AS registration,
-            n.payload#>>'{object,id}' AS reported_payment,n.payload#>>'{object,captured_at}' AS reported_capture,
+            lower(n.payload#>>'{object,id}') AS reported_payment,n.payload#>>'{object,captured_at}' AS reported_capture,
             n.payload#>'{object,amount}' AS reported_amount
         FROM gateway_notifications n LEFT JOIN paid_hold_requests h
-            ON h.hold_id::text=n.payload#>>'{object,metadata,order_id}'
+            ON h.hold_id::text=lower(n.payload#>>'{object,metadata,order_id}')
         WHERE n.outcome='deferred_recovery'
         UNION ALL
         SELECT 'attempt',hold_id,hold_id,NULL,NULL,NULL,NULL FROM paid_payment_attempts WHERE reconcile_outcome='deferred_recovery'
@@ -36,16 +36,16 @@ final class HistoricalPaymentReview
     private function facts(string $kind, string $id): array
     {
         $q = $this->db->prepare('WITH c AS ('.self::CASES.") SELECT c.*,h.event_id,h.unit_price,
-            h.reserved_at,h.expires_at,h.withdrawal_requested_at,h.rescheduled_start,
+            h.reserved_at,h.expires_at,h.withdrawal_requested_at,h.withdrawal_event_start,h.rescheduled_start,
             e.content->>'startsAt' AS event_start,p.gateway_payment_id,p.captured_at,p.nonpayment_confirmed_at,p.reconcile_outcome,
             p.request_body::json#>>'{amount,value}' AS total,p.request_body::json#>>'{amount,currency}' AS currency,
             jsonb_array_length(h.participants) AS seats,g.id AS confirmed_group,r.cancelled_at,
             coalesce(r.cancellation_event_start,CASE WHEN r.cancelled_at=h.withdrawal_requested_at
                 THEN h.withdrawal_event_start END) AS cancellation_start,
             (SELECT count(*) FROM registrations WHERE group_id=g.id) AS registrations,
-            EXISTS (SELECT FROM gateway_notifications n WHERE n.payload#>>'{object,metadata,order_id}'=c.hold_id::text
+            EXISTS (SELECT FROM gateway_notifications n WHERE lower(n.payload#>>'{object,metadata,order_id}')=c.hold_id::text
                 AND (n.outcome IN ('payment_conflict','withdrawal_time_conflict') OR
-                    (n.payload#>>'{object,id}') IS DISTINCT FROM coalesce(p.gateway_payment_id::text,c.reported_payment))) AS conflict
+                    lower(n.payload#>>'{object,id}') IS DISTINCT FROM coalesce(p.gateway_payment_id::text,c.reported_payment))) AS conflict
             FROM c LEFT JOIN paid_hold_requests h ON h.hold_id=c.hold_id LEFT JOIN events e ON e.id=h.event_id
             LEFT JOIN paid_payment_attempts p ON p.hold_id=h.hold_id LEFT JOIN registration_groups g ON g.paid_hold_id=h.hold_id
             LEFT JOIN registrations r ON r.id=c.registration WHERE c.kind=? AND c.id=?");
@@ -56,6 +56,7 @@ final class HistoricalPaymentReview
     /** GET выполняется до блокировок. После него перечитываем все локальные факты. */
     public function inspect(string $kind, string $id, ?string $approval = null): array
     {
+        $id = strtolower($id);
         $initial = $this->facts($kind, $id);
         $payment = $initial['gateway_payment_id'] ?? $initial['reported_payment'] ?? null;
         $external = [];
@@ -69,7 +70,8 @@ final class HistoricalPaymentReview
                     $external = is_array($body) ? array_intersect_key($body, array_flip([
                         'id','status','paid','captured_at','amount','refunded_amount',
                     ])) : [];
-                    $external['metadata'] = ['order_id' => $body['metadata']['order_id'] ?? null];
+                    $external['id'] = PaymentUuid::canonical($body['id'] ?? null);
+                    $external['metadata'] = ['order_id' => PaymentUuid::canonical($body['metadata']['order_id'] ?? null)];
                 }
             } catch (TransferException) {
                 // Неизвестный ответ не разрешает исправление.
@@ -97,7 +99,7 @@ final class HistoricalPaymentReview
             $facts = $this->facts($kind, $id);
             $q = $this->db->prepare('SELECT operation_key,registration_id,refund_id,review_required,
                 request_body::json#>>\'{amount,value}\' AS amount,request_body::json#>>\'{amount,currency}\' AS currency,
-                request_body::json->>\'payment_id\' AS target FROM payment_refunds
+                lower(request_body::json->>\'payment_id\') AS target FROM payment_refunds
                 WHERE payment_id::text=? ORDER BY operation_key'.($approval === null ? '' : ' FOR UPDATE'));
             $q->execute([$payment]);
             $refunds = $q->fetchAll(\PDO::FETCH_ASSOC);
@@ -229,7 +231,10 @@ final class HistoricalPaymentReview
             }
             return $unit <= $total - $completed ? 'eligible' : 'insufficient_balance';
         }
-        if ($f['confirmed_group'] || $f['captured_at'] || $f['withdrawal_requested_at'] || $refunds) {
+        if ($f['confirmed_group'] || $f['captured_at'] || $refunds
+            || ($f['withdrawal_requested_at'] && ($captured >= new \DateTimeImmutable($f['withdrawal_requested_at'])
+                || !$f['withdrawal_event_start'] || !$f['event_start']
+                || new \DateTimeImmutable($f['withdrawal_event_start']) != new \DateTimeImmutable($f['event_start'])))) {
             return 'group_withdrawal_or_payment_history';
         }
         if (!$f['event_start'] || $captured < new \DateTimeImmutable($f['event_start'])

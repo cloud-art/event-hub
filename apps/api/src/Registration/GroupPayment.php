@@ -70,10 +70,9 @@ final class GroupPayment
         }
         $raw = (string) $reply->getBody();
         $payment = json_decode($raw, true);
-        $id = $payment['id'] ?? null;
-        if ($reply->getStatusCode() !== 200 || !is_string($id)
-            || !preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD', $id)
-            || ($payment['metadata']['order_id'] ?? null) !== $attempt['hold_id']
+        $id = PaymentUuid::canonical($payment['id'] ?? null);
+        if ($reply->getStatusCode() !== 200 || $id === null
+            || PaymentUuid::canonical($payment['metadata']['order_id'] ?? null) !== $attempt['hold_id']
             || ($payment['amount']['value'] ?? null) !== $expected['amount']['value']
             || ($payment['amount']['currency'] ?? null) !== 'RUB') {
             throw new \DomainException('payment_result_unknown');

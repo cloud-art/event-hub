@@ -21,6 +21,7 @@ try {
         [-1, null, 'confirmed'],
         [0, null, 'confirmed'],
         [1, null, 'refund_after_start'],
+        [1, 2, 'refund_after_start'],
         [0, 1, 'confirmed'],
         [0, -1, 'refund_after_withdrawal'],
         [0, 0, 'withdrawal_time_conflict'],
@@ -36,7 +37,8 @@ try {
         $event['startsAt'] = $start->format(DATE_ATOM);
         $projection->import([$event]);
         if ($withdrawalOffset !== null) {
-            $db->prepare('UPDATE paid_hold_requests SET withdrawal_requested_at=?,withdrawal_event_start=? WHERE hold_id=?')
+            $db->prepare("UPDATE paid_hold_requests SET withdrawal_requested_at=?,withdrawal_event_start=?,
+                accepted_paid_outcome='keep_paid_group' WHERE hold_id=?")
                 ->execute([$start->modify("$withdrawalOffset seconds")->format(DATE_ATOM), $event['startsAt'], $hold]);
         }
         $payment = $db->query('SELECT gen_random_uuid()')->fetchColumn();
@@ -60,6 +62,22 @@ try {
         $refunds = $db->prepare('SELECT count(*) FROM payment_refunds WHERE payment_id=?');
         $refunds->execute([$payment]);
         assert($refunds->fetchColumn() === (in_array($expected, ['refund_after_start', 'refund_after_withdrawal'], true) ? 1 : 0));
+        if ($expected === 'refund_after_start') {
+            if ($withdrawalOffset === null) {
+                $db->beginTransaction();
+                $db->prepare("UPDATE paid_hold_requests SET withdrawal_requested_at=?,withdrawal_event_start=?,
+                    accepted_paid_outcome='keep_paid_group' WHERE hold_id=?")
+                    ->execute([$start->modify('+2 seconds')->format(DATE_ATOM),$event['startsAt'],$hold]);
+                assert($worker->applyCapturedWithdrawal($hold) === 'already_paid');
+                $db->commit();
+            }
+            $sum = $db->prepare("SELECT sum((request_body::json#>>'{amount,value}')::numeric) FROM payment_refunds WHERE payment_id=?");
+            $sum->execute([$payment]);
+            assert($sum->fetchColumn() === '2.00');
+            $seats = $db->prepare('SELECT count(*) FROM seat_allocations WHERE allocation_key=?');
+            $seats->execute([$hold]);
+            assert($seats->fetchColumn() === 0);
+        }
     }
     echo "Границы перенесённой брони и повтор уведомления проверены.\n";
 } finally {

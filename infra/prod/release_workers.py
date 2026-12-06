@@ -18,6 +18,9 @@ _COMMANDS["sync"] = ["sh", "bin/sync.sh"]
 _HELPER = ["php", "bin/worker-boundary.php"]
 _GEN = r"[0-9a-f]{32}"
 
+class PendingConfirmation(RuntimeError):
+    pass
+
 
 def _run(*cmd, env=None, timeout=15):
     try:
@@ -94,6 +97,33 @@ def _drain(project, service, info):
     _finished(info, generation)
 
 
+def _supports_pending(image):
+    expr = ('require "vendor/autoload.php"; '
+            '$k="App\\\\Registration\\\\ConfirmationDelivery::RETRIES_PENDING_STREAM_TOKEN"; '
+            'echo defined($k) && constant($k) === true ? "yes" : "no";')
+    return _run("docker", "run", "--rm", "--network", "none", "--pull=never", "--read-only",
+                "--entrypoint", "php", image, "-r", expr) == b"yes"
+
+
+def _allow_confirmations(compose, env, target, info):
+    if _supports_pending(target):
+        return
+    try:
+        # Старые схемы не имеют колонки 048. Ошибка чтения не равна пустой очереди.
+        query = ("SELECT NOT EXISTS (SELECT FROM registration_confirmations c WHERE sent_at IS NULL "
+                 "AND to_jsonb(c)->>'pending_stream_token' IS NOT NULL)")
+        clear = _run(*compose, "exec", "-T", "db", "psql", "-XAt", "-v", "ON_ERROR_STOP=1",
+                     "-U", "postgres", "-d", "eventhub", "-c", query, env=env)
+        if clear.strip() != b"t":
+            raise PendingConfirmation("Очередь повторной доставки не подтверждена пустой; откат запрещён.")
+    except RuntimeError:
+        # В том числе при recover после неудачного выпуска: дать прежнему владельцу завершить письмо.
+        if info and info["State"]["Status"] != "created" and _supports_pending(info["Image"]):
+            _run("docker", "start", info["Id"])
+            _run("docker", "update", "--restart=unless-stopped", info["Id"])
+        raise
+
+
 def handoff(project, compose, old_api_image, new_api_image):
     """Также для возврата: передать обратную пару ID, очередь и её сроки не трогать."""
     lock = release_preflight._held.get(project)
@@ -156,9 +186,12 @@ def handoff(project, compose, old_api_image, new_api_image):
                     tmp = record.with_suffix(".tmp")
                     tmp.write_text(json.dumps({"service":service, "id":info["Id"], "image":info["Image"]}))
                     tmp.replace(record)
-                _run("docker", "rm", info["Id"])  # Без -f: работающий контейнер удалить невозможно.
             elif saved.get("service") != service:
                 raise RuntimeError("Прежний владелец пропал без квитанции.")
+            if service == "confirmations":
+                _allow_confirmations(compose, env, new_api_image, info)
+            if info:
+                _run("docker", "rm", info["Id"])  # Без -f: работающий контейнер удалить невозможно.
             _run(*compose, "up", "-d", "--no-deps", "--no-recreate", "--no-build", "--pull", "never",
                  service, env=env, timeout=45)
             until = time.monotonic()+30
@@ -177,4 +210,4 @@ def handoff(project, compose, old_api_image, new_api_image):
                 time.sleep(.5)
             record.unlink()
         except RuntimeError as err:
-            raise RuntimeError(f"Передача {service}: {err}") from None
+            raise type(err)(f"Передача {service}: {err}") from None

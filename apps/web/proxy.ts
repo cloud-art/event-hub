@@ -1,11 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { catalogFilters, readCatalogFilters } from "./features/catalog-filters/query";
-import { cardReturnPath } from "./features/login/model/return-path";
 
 export function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
-  if (/^\/(?:en|ru)\/events\/[a-z0-9-]+\/?$/.test(url.pathname))
-    return NextResponse.redirect(new URL(cardReturnPath(url.pathname + url.search), url.origin));
+  const legacy = /^\/(en|ru)(\/events\/[a-z0-9-]+)\/?$/.exec(url.pathname);
+  if (legacy) {
+    url.pathname = legacy[2];
+    url.searchParams.set("lang", legacy[1]);
+    return NextResponse.redirect(url);
+  }
   if (url.pathname === "/") {
     const filters = readCatalogFilters(url.searchParams);
     let canonical = !url.searchParams.has("sort");

@@ -41,7 +41,6 @@ final class AccountEventsController
             $sql .= ' FROM active WHERE booker OR participant GROUP BY event_id), payments AS (
                 SELECT h.event_id, json_agg(json_build_object(\'groupId\',h.hold_id,\'status\','.CheckoutState::PAYMENT.', \'canceledSeats\', COALESCE((
                         SELECT json_agg(json_build_object(\'email\',r.email,\'status\',CASE
-                            WHEN p.reconcile_outcome=\'withdrawal_time_conflict\' THEN \'canceled\'
                             WHEN s.refund_id IS NOT NULL THEN \'refunded\' WHEN s.operation_key IS NOT NULL THEN \'refunding\'
                             WHEN r.cancellation_event_start < r.cancelled_at + interval \'24 hours\' THEN \'no_refund\'
                             ELSE \'canceled\' END) ORDER BY r.email COLLATE "C")
@@ -49,7 +48,7 @@ final class AccountEventsController
                         WHERE r.group_id=g.id AND r.cancellation_event_start IS NOT NULL AND r.cancelled_at IS NOT NULL
                     ), \'[]\'::json)) ORDER BY h.reserved_at,h.hold_id) AS items
                 FROM paid_hold_requests h JOIN paid_payment_attempts p USING(hold_id)
-                LEFT JOIN payment_refunds f ON f.payment_id=p.gateway_payment_id AND f.registration_id IS NULL
+                '.CheckoutState::REFUNDS.'
                 LEFT JOIN registration_groups g ON g.paid_hold_id=h.hold_id WHERE h.booker_id=?
                     AND NOT '.CheckoutState::EXPIRED_UNSENT;
             $args[] = (string)$account['id'];

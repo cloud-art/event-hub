@@ -17,6 +17,7 @@ import tempfile
 import time
 from html.parser import HTMLParser
 from urllib.request import HTTPSHandler, ProxyHandler, build_opener
+from bitrix_fixture import write_export
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -204,7 +205,8 @@ def scenario(args, mode, work):
         published[0]["title"] = edited
     data = work / project
     data.mkdir(mode=0o755)
-    (data/"events.json").write_text(json.dumps(source, ensure_ascii=False))
+    if mode == "external":
+        write_export(data/"events.json", source)
     shutil.copy(ROOT/"apps/api/tests/fixtures/staff-flags.json", data/"features.json")
     for file in data.iterdir():
         file.chmod(0o644)

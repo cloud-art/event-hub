@@ -44,7 +44,7 @@ try {
     $payments = new MockHandler();
     $stack = HandlerStack::create($payments);
     $stack->push(Middleware::mapRequest(static function (RequestInterface $request) use (&$paid, $payments): RequestInterface {
-        assert($request->getMethod() === 'GET' && $request->getUri()->getPath() === '/v1/payments/'.$paid['id']);
+        assert($request->getMethod() === 'GET' && $request->getUri()->getPath() === '/v1/payments/'.strtolower($paid['id']));
         $payments->append(new Response(200, [], json_encode($paid, JSON_THROW_ON_ERROR)));
         return $request;
     }));
@@ -74,7 +74,7 @@ try {
         assert($request->getMethod() === 'POST');
         assert($review->inspect('cancellation', $old, $prior['proof'])['result'] === 'pending_refund');
         return new Response(200, [], json_encode([
-            'id' => $normal->query('SELECT gen_random_uuid()')->fetchColumn(),'payment_id' => $paid['id'],
+            'id' => $normal->query('SELECT gen_random_uuid()')->fetchColumn(),'payment_id' => strtoupper($paid['id']),
             'status' => 'succeeded','amount' => $paid['refunded_amount'],
         ], JSON_THROW_ON_ERROR));
     };
@@ -108,8 +108,8 @@ try {
     assert($holds->beginPayment('late', $late));
     $start = (new DateTimeImmutable('+5 minutes'))->format(DATE_ATOM);
     $projection->import([['id' => 'late','startsAt' => $start] + $event]);
-    $paid['metadata']['order_id'] = $late;
-    $paid['id'] = $db->query('SELECT gen_random_uuid()')->fetchColumn();
+    $paid['metadata']['order_id'] = strtoupper($late);
+    $paid['id'] = strtoupper($db->query('SELECT gen_random_uuid()')->fetchColumn());
     $paid['amount']['value'] = '2.50';
     $paid['refunded_amount']['value'] = '0.00';
     $paid['captured_at'] = (new DateTimeImmutable($start))->modify('+1 second')->format(DATE_ATOM);
@@ -119,6 +119,20 @@ try {
     $id = $notification->fetchColumn();
     $db->prepare("UPDATE paid_payment_attempts SET reconcile_outcome='deferred_recovery' WHERE hold_id=?")->execute([$late]);
     assert($review->inspect('attempt', $late)['result'] === 'missing_payment_identity');
+    $candidate = $review->inspect('notification', $id);
+    assert($candidate['result'] === 'eligible');
+    $paid['metadata']['order_id'] = $late;
+    $paid['id'] = strtolower($paid['id']);
+    assert($review->inspect('notification', strtoupper($id)) === $candidate);
+    $notification->execute([json_encode(['object' => ['id' => $payment,'metadata' => ['order_id' => strtoupper($late)]]])]);
+    $conflict = $notification->fetchColumn();
+    assert($review->inspect('notification', $id, $candidate['proof'])['result'] === 'conflicting_payment');
+    $db->prepare('DELETE FROM gateway_notifications WHERE event_id=?')->execute([$conflict]);
+    $withdrawn = $db->prepare('UPDATE paid_hold_requests SET withdrawal_requested_at=?,withdrawal_event_start=? WHERE hold_id=?');
+    $withdrawn->execute([$paid['captured_at'],$start,$late]);
+    assert($review->inspect('notification', $id)['result'] !== 'eligible');
+    $withdrawn->execute([(new DateTimeImmutable($paid['captured_at']))->modify('+1 second')->format(DATE_ATOM),$start,$late]);
+    assert($review->inspect('notification', $id, $candidate['proof'])['result'] === 'facts_changed');
     $candidate = $review->inspect('notification', $id);
     assert($candidate['result'] === 'eligible');
     assert($review->inspect('notification', $id, $candidate['proof'])['result'] === 'reserved');

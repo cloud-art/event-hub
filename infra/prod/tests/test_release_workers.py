@@ -25,6 +25,18 @@ def info(image=OLD, status="running", policy="unless-stopped"):
 
 
 class Workers(unittest.TestCase):
+    def test_pending_confirmation_gate(self):
+        stopped = info(NEW, status="exited", policy="no")
+        for answer in (b"f\n", b"", RuntimeError("БД недоступна")):
+            with self.subTest(answer=answer), patch.object(w, "_supports_pending", side_effect=[False,True]), \
+                 patch.object(w, "_run", side_effect=[answer,b"",b""]) as run, self.assertRaises(RuntimeError):
+                w._allow_confirmations(["compose"], {}, OLD, stopped)
+            self.assertEqual([c.args[:2] for c in run.call_args_list],
+                             [("compose","exec"), ("docker","start"), ("docker","update")])
+        with patch.object(w, "_supports_pending", return_value=False), patch.object(w, "_run", return_value=b"t\n") as run:
+            w._allow_confirmations(["compose"], {}, OLD, stopped)
+            self.assertEqual(run.call_count, 1)
+
     def test_previous_ready_during_owner_start(self):
         php = os.getenv("TEST_PHP") or shutil.which("php")
         if not php:

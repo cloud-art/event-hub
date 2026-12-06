@@ -53,9 +53,14 @@ test("Общая 404 в обоих роутерах сохраняет язык,
 });
 
 test("Редиректы каталога, старой карточки и исключения proxy", async () => {
+  const tracking = "a".repeat(2050);
   for (const [path, destination] of [
     ["/?sort=old&lang=en", "/?lang=en"],
     ["/en/events/print-studio?sort=keep", "/events/print-studio?sort=keep&lang=en"],
+    [
+      `/ru/events/print-studio?utm_content=${tracking}&lang=en`,
+      `/events/print-studio?utm_content=${tracking}&lang=ru`,
+    ],
   ]) {
     const r = await get(path);
     assert.equal(r.status, 307);

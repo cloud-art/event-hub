@@ -11,13 +11,20 @@ final class HoldWithdrawalController
     public function withdraw(Request $request, string $id, string $hold): JsonResponse
     {
         $received = sprintf('%.6F', $request->server->get('REQUEST_TIME_FLOAT') ?? microtime(true));
-        return VerifiedSession::handle($request, 'DELETE', 'Authorization', static function ($db, $account) use ($id, $hold, $received) {
+        $accepted = $request->query->all()['acceptedPaidOutcome'] ?? null;
+        return VerifiedSession::handle($request, 'DELETE', 'Authorization', static function ($db, $account) use ($id, $hold, $received, $accepted) {
             $db->beginTransaction();
             try {
                 // Та же блокировка, что при выделении мест и начале платежа.
-                $db->prepare('SELECT id FROM events WHERE id=? FOR UPDATE')->execute([$id]);
+                $lock = $db->prepare("SELECT CASE
+                    WHEN (content->>'startsAt')::timestamptz >= to_timestamp(?) + interval '24 hours' THEN 'cancel_full_refund'
+                    WHEN (content->>'startsAt')::timestamptz >= to_timestamp(?) + interval '30 minutes' THEN 'cancel_no_refund'
+                    ELSE 'keep_paid_group' END FROM events WHERE id=? FOR UPDATE");
+                $lock->execute([$received,$received,$id]);
+                $required = $lock->fetchColumn();
                 $query = $db->prepare('SELECT p.hold_id AS attempt, p.captured_at, p.nonpayment_confirmed_at,p.send_state,p.gateway_payment_id,
-                    h.withdrawal_requested_at, h.expires_at > to_timestamp(?) AS current
+                    h.withdrawal_requested_at,h.accepted_paid_outcome,p.captured_at < h.withdrawal_requested_at AS paid_before,
+                    h.expires_at > to_timestamp(?) AS current
                     FROM paid_hold_requests h LEFT JOIN paid_payment_attempts p USING (hold_id)
                     WHERE h.event_id=? AND h.hold_id=? AND h.booker_id=? FOR UPDATE OF h');
                 $query->execute([$received,$id, $hold, $account['id']]);
@@ -31,9 +38,22 @@ final class HoldWithdrawalController
                     $db->rollBack();
                     return new JsonResponse(['error' => 'hold_expired'], 409);
                 }
+                // Отсутствие уведомления не доказывает, что деньги ещё не списаны.
+                $unsent = $row['attempt'] === null || ($row['send_state'] === 'prepared'
+                    && $row['gateway_payment_id'] === null && $row['captured_at'] === null);
+                if ($row['withdrawal_requested_at'] === null && !$unsent && $accepted !== $required) {
+                    $db->rollBack();
+                    return new JsonResponse(['error' => 'paid_outcome_confirmation_required',
+                        'requiredPaidOutcome' => $required], 409);
+                }
+                if ($row['paid_before'] && $row['accepted_paid_outcome'] === null) {
+                    $db->rollBack();
+                    return new JsonResponse(['error' => 'already_paid'], 409);
+                }
                 $db->prepare("UPDATE paid_hold_requests h SET withdrawal_requested_at=to_timestamp(?),
-                    withdrawal_event_start=(e.content->>'startsAt')::timestamptz FROM events e
-                    WHERE h.event_id=e.id AND h.hold_id=? AND h.withdrawal_requested_at IS NULL")->execute([$received,$hold]);
+                    withdrawal_event_start=(e.content->>'startsAt')::timestamptz, accepted_paid_outcome=? FROM events e
+                    WHERE h.event_id=e.id AND h.hold_id=? AND h.withdrawal_requested_at IS NULL")
+                    ->execute([$received,$accepted === $required ? $accepted : null,$hold]);
                 if ($row['captured_at'] !== null) {
                     $outcome = (new PaymentNotifications($db))->applyCapturedWithdrawal($hold);
                     $db->commit();

@@ -6,6 +6,8 @@ use App\Account\AccountOrigin;
 
 final class ConfirmationDelivery
 {
+    public const RETRIES_PENDING_STREAM_TOKEN = true;
+
     public function __construct(private \PDO $db, private string $smtp)
     {
     }
@@ -64,9 +66,19 @@ final class ConfirmationDelivery
                 if (!AccountOrigin::allowed($origin)) {
                     throw new \RuntimeException('Для ссылки на трансляцию нужен публичный адрес API.');
                 }
-                $token = bin2hex(random_bytes(32));
-                $this->db->prepare('INSERT INTO registration_stream_grants(token_hash,registration_id) VALUES (?,?)')
-                    ->execute([hash('sha256', $token), $job['id']]);
+                $grant = $this->db->prepare("WITH pending AS (
+                    UPDATE registration_confirmations SET pending_stream_token=coalesce(pending_stream_token, ?)
+                    WHERE registration_id=? AND delivery_key='confirmation' AND attempts=? AND sent_at IS NULL
+                    RETURNING registration_id,pending_stream_token
+                ), issued AS (
+                    INSERT INTO registration_stream_grants(token_hash,registration_id)
+                    SELECT encode(sha256(convert_to(pending_stream_token,'UTF8')),'hex'),registration_id FROM pending
+                    ON CONFLICT (token_hash) DO NOTHING
+                ) SELECT pending_stream_token FROM pending");
+                $grant->execute([bin2hex(random_bytes(32)), $job['id'], $job['attempts']]);
+                if (($token = $grant->fetchColumn()) === false) {
+                    return true;
+                }
                 $text .= "\nСсылка на трансляцию: ".$origin.'/api/v1/registration-stream#'.$token;
             }
         }
@@ -81,7 +93,7 @@ final class ConfirmationDelivery
         }
         $error = RegistrationMail::send($this->smtp, $recipient, $subject, $text, $messageId);
         $ok = $error === null;
-        $sql = $ok ? 'sent_at = statement_timestamp(), last_error = NULL'
+        $sql = $ok ? 'sent_at = statement_timestamp(), last_error = NULL, pending_stream_token = NULL'
             : "available_at = statement_timestamp() + interval '15 seconds', last_error = ?";
         $args = $ok ? [] : [$error];
         $this->db->prepare("UPDATE registration_confirmations SET $sql WHERE registration_id = ? AND delivery_key = ? AND attempts = ? AND sent_at IS NULL")

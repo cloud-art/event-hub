@@ -7,6 +7,7 @@ import socket
 import subprocess
 import tempfile
 import urllib.request
+from bitrix_fixture import write_export
 
 
 root = Path(__file__).resolve().parents[3]
@@ -53,6 +54,8 @@ def routes():
 
 with tempfile.TemporaryDirectory() as work:
     env["TEST_STATE"] = work
+    write_export(Path(work)/"events.json", json.loads((root/"infra/source/events.json").read_text()))
+    (Path(work)/"events.json").chmod(0o644)
     for kind in ("volume", "network"):
         assert not run("docker", kind, "ls", "-q", "--filter", "name=" + project)
     assert not run("docker", "ps", "-aq", "--filter", owner)

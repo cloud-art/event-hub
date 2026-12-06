@@ -108,6 +108,15 @@ class ControlTests(unittest.TestCase):
         self.assertNotIn("run", self.m.calls)
         self.preflight.assert_called_once()
 
+    def test_retry_rejected_rollback(self):
+        self.m.go(request=B)
+        with patch.object(self.m, "transfer", side_effect=[release_workers.PendingConfirmation("ожидает письмо"),None]), \
+             self.assertRaisesRegex(RuntimeError, "прежний маршрут"):
+            self.m.go("rollback")
+        self.assertEqual(self.m.live, "green")
+        self.m.go("rollback")
+        self.assertEqual(self.m.state["active"], "blue")
+
     def test_missing_worker_during_handoff(self):
         self.m.interrupt = "handoff:c"
         with self.assertRaises(KeyboardInterrupt):

@@ -48,6 +48,7 @@ export function Registration({
   const [pending, setPending] = useState(false);
   const [unresolved, setUnresolved] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [canceled, setCanceled] = useState(false);
   const [paymentGroup, setPaymentGroup] = useState("");
   const [hasRecord, setHasRecord] = useState(initial?.hasRecord ?? false);
   const [error, setError] = useState("");
@@ -55,8 +56,8 @@ export function Registration({
   const ownDraft = useRef<Row | undefined>(undefined);
   const result = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (confirmed || paymentGroup) result.current?.focus();
-  }, [confirmed, paymentGroup]);
+    if (confirmed || canceled || paymentGroup) result.current?.focus();
+  }, [confirmed, canceled, paymentGroup]);
   const command = useRef<{ body: CreatePaidCheckoutMutationRequest; key: string } | null>(null);
   useEffect(() => {
     if (initial && !attempt) return;
@@ -132,11 +133,21 @@ export function Registration({
       const data = await response.json();
       if (
         paid &&
+        response.status === 200 &&
+        "groupId" in data &&
+        data.groupId &&
+        data.status === "canceled"
+      ) {
+        setCanceled(true);
+        return;
+      }
+      if (
+        paid &&
         "groupId" in data &&
         data.groupId &&
         ((response.status === 202 && data.status === "checking") ||
           (response.status === 200 &&
-            ["confirmed", "canceled", "expired", "refunding", "refunded"].includes(data.status)))
+            ["confirmed", "expired", "refunding", "refunded"].includes(data.status)))
       ) {
         window.location.assign(accountPath);
         return;
@@ -235,6 +246,12 @@ export function Registration({
       <Link className={buttonVariants()} href={{ pathname: "/login", query: { lang, returnTo } }}>
         {text.signIn}
       </Link>
+    );
+  if (canceled)
+    return (
+      <p role="status" ref={result} tabIndex={-1}>
+        {lang === "en" ? "Reservation canceled." : "Бронь отменена."}
+      </p>
     );
   if (confirmed || paymentGroup)
     return (

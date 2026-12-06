@@ -1,4 +1,4 @@
-"""Выделенный слот: python3 release-preflight-docker.py API_IMAGE_ID PG_IMAGE_ID."""
+"""Выделенный слот: python3 release-preflight-docker.py OLD_API_ID PG_ID [NEW_API_ID]."""
 import json
 import re
 import secrets
@@ -11,9 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import release_preflight as gate
 
 
-def main(old, pg):
-    if not all(re.fullmatch(gate._ID, image) for image in (old, pg)):
-        raise ValueError("Нужны два полных локальных ID образов.")
+def main(old, pg, image=None):
+    if not all(re.fullmatch(gate._ID, value) for value in (old, pg, *([image] if image is not None else []))):
+        raise ValueError("Нужны полные локальные ID образов.")
     project = "eventhub-prod-probe-" + secrets.token_hex(12)
     print("Одноразовый проект:", project, flush=True)
     with tempfile.TemporaryDirectory() as work, ExitStack() as cleanup:
@@ -35,16 +35,18 @@ def main(old, pg):
         marker = secrets.token_hex(16)+"@example.invalid"
         gate._docker("исходная контрольная запись", *q,
                      f"INSERT INTO accounts(email,password_hash) VALUES ('{marker}','unused')")
-        tag = project + ":candidate"
-        # Создаём слой с единственной миграцией поверх точного локального образа.
-        candidate = gate._docker("контейнер кандидата", "create", "--network", "none", "--pull=never",
-                                 old).decode().strip()
-        cleanup.callback(gate._docker, "очистка заготовки", "rm", "-v", candidate)
-        migration = Path(work)/"999_release_probe.sql"
-        migration.write_text("ALTER TABLE accounts ADD COLUMN release_probe text;\n")
-        gate._docker("миграция кандидата", "cp", str(migration), candidate+":/app/migrations/"+migration.name)
-        image = gate._docker("образ кандидата", "commit", candidate, tag).decode().strip()
-        cleanup.callback(gate._docker, "очистка образа проверки", "image", "rm", tag)
+        journal_query = "SELECT json_object_agg(name,digest ORDER BY name) FROM applied_migrations"
+        before = gate._docker("исходный журнал", *q, journal_query)
+        if image is None:
+            tag = project + ":candidate"
+            candidate = gate._docker("контейнер кандидата", "create", "--network", "none", "--pull=never",
+                                     old).decode().strip()
+            cleanup.callback(gate._docker, "очистка заготовки", "rm", "-v", candidate)
+            migration = Path(work)/"999_release_probe.sql"
+            migration.write_text("ALTER TABLE accounts ADD COLUMN release_probe text;\n")
+            gate._docker("миграция кандидата", "cp", str(migration), candidate+":/app/migrations/"+migration.name)
+            image = gate._docker("образ кандидата", "commit", candidate, tag).decode().strip()
+            cleanup.callback(gate._docker, "очистка образа проверки", "image", "rm", tag)
         # Каталог доказательств и lock этой уникальной проверки удалятся с work.
         gate._LOCK_ROOT = Path(work)
         with gate.guard(project):
@@ -62,7 +64,7 @@ def main(old, pg):
                               "(SELECT count(*) FROM applied_migrations WHERE name='999_release_probe.sql'), "
                               "(SELECT count(*) FROM information_schema.columns WHERE table_name='accounts' "
                               "AND column_name='release_probe'))")
-        if json.loads(counts) != [1, 1, 0, 0]:
+        if json.loads(counts) != [1, 1, 0, 0] or gate._docker("исходный журнал после проверки", *q, journal_query) != before:
             raise RuntimeError("Проверка изменила исходную БД.")
         print("Архив восстановлен, миграция и обе версии проверены на копии. Источник не изменён.")
 

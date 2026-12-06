@@ -62,7 +62,7 @@ export function SiteHeader({
     if (!node) return;
     const theme = node.closest<HTMLElement>("[data-eventhub-theme]");
     setProfile({
-      open: node.matches(":popover-open"),
+      open: CSS.supports("selector(:popover-open)") && node.matches(":popover-open"),
       container: theme && !theme.contains(document.body) ? theme : undefined,
     });
   }, []);

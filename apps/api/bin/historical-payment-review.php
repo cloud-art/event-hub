@@ -19,7 +19,7 @@ try {
         foreach ($items as $item) {
             if (!is_array($item) || count($item) !== 3
                 || !in_array($item['kind'] ?? null, ['attempt','notification','cancellation'], true)
-                || !is_string($item['id'] ?? null) || !preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D', $item['id'])
+                || \App\Registration\PaymentUuid::canonical($item['id'] ?? null) === null
                 || !is_string($item['proof'] ?? null) || !preg_match('/^[0-9a-f]{64}$/D', $item['proof'])) {
                 throw new InvalidArgumentException('Каждая операция должна содержать kind, id и proof из отчёта.');
             }

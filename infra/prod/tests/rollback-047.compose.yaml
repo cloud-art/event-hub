@@ -1,0 +1,57 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+  gateway:
+    image: node:22-alpine
+    command: [node, /src/gateway.js]
+    volumes: ["../../../product-test/doubles/src:/src:ro"]
+    environment:
+      STATE_FILE: /tmp/ledger.json
+      GATEWAY_SECRET: "${SLOT_SECRET:?}"
+      GATEWAY_WEBHOOK_URL: http://api:8080/webhooks/gateway
+      GATEWAY_PUBLIC_URL: http://gateway:8080
+      GATEWAY_WEBHOOK_DUPLICATE_RATE: "1"
+      GATEWAY_WEBHOOK_LATE_RATE: "1"
+      GATEWAY_WEBHOOK_LATE_MAX_SECONDS: "30"
+      GATEWAY_TIMEOUT_RATE: "0"
+      GATEWAY_ERROR_RATE: "0"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+  mail:
+    image: axllent/mailpit:v1.32.0
+  api:
+    image: "${SLOT_API:?}"
+    working_dir: /app
+    command: [php, -S, "0.0.0.0:8080", -t, public, public/index.php]
+    environment:
+      APP_ENV: prod
+      CONTENT_SOURCE: bitrix
+      DB_DSN: "pgsql:host=db;dbname=eventhub"
+      DB_USER: eventhub
+      DB_PASSWORD: unused
+      ACCOUNT_WEB_ORIGIN: https://web.example.invalid
+      ACCOUNT_API_ORIGIN: https://api.example.invalid
+      REGISTRATION_EMPLOYEE_DOMAINS: staff.invalid
+      GATEWAY_URL: http://gateway:8080
+      GATEWAY_PUBLIC_ORIGIN: http://gateway:8080
+      GATEWAY_SECRET: "${SLOT_SECRET:?}"
+      PGOPTIONS: "-c lock_timeout=1s -c statement_timeout=5s"
+    volumes:
+      - ./rollback-047.php:/probe.php:ro
+      - ../../../infra/source/events.json:/events.json:ro
+      - ../../../apps/api/tests/fixtures/staff-flags.json:/staff-flags.json:ro
+      - evidence:/evidence
+networks:
+  default: {internal: true}
+volumes:
+  evidence: {}
