@@ -6,7 +6,9 @@ use App\Registration\PaidHold;
 use App\Seats\SeatInventory;
 
 require dirname(__DIR__).'/vendor/autoload.php';
-if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нужен -d zend.assertions=1');
+if ((int) ini_get('zend.assertions') !== 1) {
+    throw new RuntimeException('Нужен -d zend.assertions=1');
+}
 $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
 $schema = 'paid_hold_'.bin2hex(random_bytes(6));
 $db->exec("CREATE SCHEMA $schema");
@@ -16,16 +18,18 @@ try {
     $projection->migrate();
     $batch = EventBatch::parse(file_get_contents('http://export:8090/events'));
     $id = 'print-studio';
-    $batch[$id] = array_replace($batch[$id], ['format'=>'onsite', 'hallCapacity'=>1, 'price'=>'250.50',
-        'registrationOpensAt'=>'2000-01-01T12:00:00+03:00', 'startsAt'=>'2100-01-01T12:00:00+03:00']);
+    $batch[$id] = array_replace($batch[$id], ['format' => 'onsite', 'hallCapacity' => 1, 'price' => '250.50',
+        'registrationOpensAt' => '2000-01-01T12:00:00+03:00', 'startsAt' => '2100-01-01T12:00:00+03:00']);
     $projection->import($batch);
     $service = new PaidHold($db);
-    $rows = array_map(fn ($n) => ['name'=>"Участник $n", 'email'=>"U$n@example.invalid", 'mode'=>'hall'], [1,2]);
+    $rows = array_map(fn ($n) => ['name' => "Участник $n", 'email' => "U$n@example.invalid", 'mode' => 'hall'], [1,2]);
     $reject = function ($key, $rows, $reason) use ($service, $id) {
         try {
             $service->reserve($id, 'owner', $key, $rows);
             throw new RuntimeException('Ожидался отказ.');
-        } catch (DomainException $error) { assert($error->getMessage() === $reason); }
+        } catch (DomainException $error) {
+            assert($error->getMessage() === $reason);
+        }
     };
     $reject('short', $rows, 'insufficient');
     assert($db->query('SELECT count(*) FROM seat_allocations')->fetchColumn() === 0);
@@ -60,7 +64,7 @@ try {
     assert($db->query('SELECT count(*) FROM registrations')->fetchColumn() === 0);
     assert($db->query('SELECT count(*) FROM registration_confirmations')->fetchColumn() === 0);
     $open = $db->prepare("SELECT paid_hold_open(true, '{\"price\":\"1\",\"startsAt\":\"2100-01-01T19:00:00Z\",\"registrationOpensAt\":\"2000-01-01T00:00:00Z\"}', ?)");
-    foreach (['2100-01-01T18:44:59.999999Z'=>true, '2100-01-01T18:45:00Z'=>false] as $at=>$allowed) {
+    foreach (['2100-01-01T18:44:59.999999Z' => true, '2100-01-01T18:45:00Z' => false] as $at => $allowed) {
         $open->execute([$at]);
         assert($open->fetchColumn() === $allowed);
     }
@@ -99,19 +103,19 @@ try {
     assert(!$service->beginPayment($id, $pending));
     $service->reserve($id, 'another', 'after-reconciliation', [$rows[0]]);
     assert($inventory->availability($id)['remaining'] === 0);
-    $moved = array_replace($batch[$id], ['id'=>'rescheduled']);
+    $moved = array_replace($batch[$id], ['id' => 'rescheduled']);
     $projection->import([$moved]);
-    $ordinary = $service->reserve('rescheduled','owner','ordinary',[$rows[0]]);
-    $pending = $service->reserve('rescheduled','owner','pending',[$rows[1]]);
-    assert($service->beginPayment('rescheduled',$pending));
-    $moved['startsAt'] = date(DATE_ATOM,time()-1);
+    $ordinary = $service->reserve('rescheduled', 'owner', 'ordinary', [$rows[0]]);
+    $pending = $service->reserve('rescheduled', 'owner', 'pending', [$rows[1]]);
+    assert($service->beginPayment('rescheduled', $pending));
+    $moved['startsAt'] = date(DATE_ATOM, time() - 1);
     $projection->import([$moved]);
     $projection->migrate();
     assert($inventory->availability('rescheduled')['remaining'] === 1);
     $moved['startsAt'] = $batch[$id]['startsAt'];
     $projection->import([$moved]);
-    assert(!$service->beginPayment('rescheduled',$ordinary) && $inventory->availability('rescheduled')['remaining'] === 1);
-    $service->recordDefinitiveNonPayment('rescheduled',$pending);
+    assert(!$service->beginPayment('rescheduled', $ordinary) && $inventory->availability('rescheduled')['remaining'] === 1);
+    $service->recordDefinitiveNonPayment('rescheduled', $pending);
     assert($inventory->availability('rescheduled')['remaining'] === 2);
     echo "Проверены срок брони, перенос начала и защита места при неизвестном результате оплаты.\n";
 } finally {

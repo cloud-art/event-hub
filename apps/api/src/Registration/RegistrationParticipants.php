@@ -20,7 +20,9 @@ final class RegistrationParticipants
                 throw new \InvalidArgumentException('Некорректные данные участника.');
             }
             $emailKey = strtolower($email);
-            if (isset($modes[$emailKey])) throw new \DomainException('duplicate');
+            if (isset($modes[$emailKey])) {
+                throw new \DomainException('duplicate');
+            }
             $modes[$emailKey] = $mode;
             $participants[] = [trim($name), $email, $mode];
         }

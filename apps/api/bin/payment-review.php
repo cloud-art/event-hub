@@ -2,29 +2,39 @@
 
 use App\Registration\RegistrationMail;
 
-if ($argc !== 2 || !in_array($argv[1], ['list', 'notify'], true)) {
+if (!isset($argv) || count($argv) !== 2 || !in_array($argv[1], ['list', 'notify'], true)) {
     fwrite(STDERR, "Использование: php bin/payment-review.php list|notify\n");
     exit(2);
 }
 
 $recipient = trim((string)getenv('PAYMENT_REVIEW_EMAIL'));
-if ($argv[1] === 'notify' && $recipient === '') exit(0);
+if ($argv[1] === 'notify' && $recipient === '') {
+    exit(0);
+}
 
 try {
+    $dir = rtrim(getenv('PAYMENT_REVIEW_STATE_DIR') ?: '/var/lib/eventhub/payment-review', '/');
+    $pending = $dir.'/.pending';
     if ($argv[1] === 'notify') {
         umask(0077);
-        $dir = getenv('PAYMENT_REVIEW_STATE_DIR') ?: '/var/lib/eventhub/payment-review';
-        $dir = rtrim($dir, '/');
-        if ($dir === '' || $dir[0] !== '/') throw new RuntimeException();
+        if ($dir === '' || $dir[0] !== '/') {
+            throw new RuntimeException();
+        }
         if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
             throw new RuntimeException();
         }
-        if (realpath($dir) !== $dir) throw new RuntimeException();
+        if (realpath($dir) !== $dir) {
+            throw new RuntimeException();
+        }
         // На общем томе Linux блокируем сам каталог, не удаляем и не заменяем объект блокировки.
         $lock = @fopen($dir, 'rb');
-        if (!$lock) throw new RuntimeException();
+        if (!$lock) {
+            throw new RuntimeException();
+        }
         if (!flock($lock, LOCK_EX | LOCK_NB, $busy)) {
-            if ($busy) exit(0);
+            if ($busy) {
+                exit(0);
+            }
             throw new RuntimeException();
         }
         // Новый именованный том может быть открыт на чтение. Не меняем права постороннего непустого каталога.
@@ -32,10 +42,13 @@ try {
             throw new RuntimeException();
         }
         // Проверяем создание файла до SMTP, в том числе на томе только для чтения.
-        $pending = $dir.'/.pending';
-        if (file_exists($pending) && !@unlink($pending)) throw new RuntimeException();
+        if (file_exists($pending) && !@unlink($pending)) {
+            throw new RuntimeException();
+        }
         $probe = @fopen($pending, 'xb');
-        if (!$probe || !fclose($probe) || !@unlink($pending)) throw new RuntimeException();
+        if (!$probe || !fclose($probe) || !@unlink($pending)) {
+            throw new RuntimeException();
+        }
     }
     require dirname(__DIR__).'/vendor/autoload.php';
     $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
@@ -73,19 +86,34 @@ try {
 
     foreach ($cases as ['kind' => $kind, 'operation' => $operation, 'reason' => $reason]) {
         $receipt = "$dir/$kind-$operation";
-        if (is_link($receipt)) throw new RuntimeException();
-        if (is_file($receipt)) continue;
-        if (file_exists($receipt)) throw new RuntimeException();
+        if (is_link($receipt)) {
+            throw new RuntimeException();
+        }
+        if (is_file($receipt)) {
+            continue;
+        }
+        if (file_exists($receipt)) {
+            throw new RuntimeException();
+        }
         $file = @fopen($pending, 'xb');
-        if (!$file || !fclose($file)) throw new RuntimeException();
-        $error = RegistrationMail::send($smtp, $recipient, 'Требуется ручная сверка',
-            "kind: $kind\noperation: $operation\nreason: $reason", "review-$kind-$operation");
+        if (!$file || !fclose($file)) {
+            throw new RuntimeException();
+        }
+        $error = RegistrationMail::send(
+            $smtp,
+            $recipient,
+            'Требуется ручная сверка',
+            "kind: $kind\noperation: $operation\nreason: $reason",
+            "review-$kind-$operation"
+        );
         if ($error !== null) {
             @unlink($pending);
             fwrite(STDERR, "Не удалось отправить уведомление сопровождению: $error\n");
             exit(1);
         }
-        if (!@rename($pending, $receipt)) throw new RuntimeException();
+        if (!@rename($pending, $receipt)) {
+            throw new RuntimeException();
+        }
     }
 } catch (Throwable) {
     fwrite(STDERR, "Не удалось выполнить команду ручной сверки.\n");

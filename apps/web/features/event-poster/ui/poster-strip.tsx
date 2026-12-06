@@ -9,11 +9,16 @@ export function PosterStrip({ slides, label }: { slides: ReactNode[]; label: str
     if (!el || slides.length < 2) return;
     const items = Array.from(el.children) as HTMLElement[];
     const center = (i: number) => items[i].offsetLeft - (el.clientWidth - items[i].offsetWidth) / 2;
-    const nearest = () => items.reduce((best, _, i) =>
-      Math.abs(center(i) - el.scrollLeft) < Math.abs(center(best) - el.scrollLeft) ? i : best, 1);
+    const nearest = () =>
+      items.reduce(
+        (best, _, i) =>
+          Math.abs(center(i) - el.scrollLeft) < Math.abs(center(best) - el.scrollLeft) ? i : best,
+        1,
+      );
     const snap = () => {
       const i = nearest();
-      if (i === 0 || i === items.length - 1) el.scrollTo({ left: center(i ? 1 : slides.length), behavior: "instant" });
+      if (i === 0 || i === items.length - 1)
+        el.scrollTo({ left: center(i ? 1 : slides.length), behavior: "instant" });
     };
     const reset = () => el.scrollTo({ left: center(1), behavior: "instant" });
     reset();
@@ -26,7 +31,7 @@ export function PosterStrip({ slides, label }: { slides: ReactNode[]; label: str
       if (e.pointerType === "mouse" && !e.button) start = { x: e.clientX, left: el.scrollLeft };
     };
     const move = (e: PointerEvent) => {
-      if (!start || !e.buttons || Math.abs(e.clientX - start.x) < 6 && !dragged) return;
+      if (!start || !e.buttons || (Math.abs(e.clientX - start.x) < 6 && !dragged)) return;
       dragged = true;
       el.setPointerCapture(e.pointerId);
       el.style.scrollSnapType = "none";
@@ -41,11 +46,22 @@ export function PosterStrip({ slides, label }: { slides: ReactNode[]; label: str
         snap();
       }
     };
-    const click = (e: MouseEvent) => { if (dragged && e.detail) e.preventDefault(); dragged = false; };
+    const click = (e: MouseEvent) => {
+      if (dragged && e.detail) e.preventDefault();
+      dragged = false;
+    };
     const preventDrag = (e: DragEvent) => e.preventDefault();
     const interval = window.setInterval(() => {
-      if (!document.hidden && !start && !el.matches(":hover,:focus-within") && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-        el.scrollTo({ left: center(Math.min(nearest() + 1, items.length - 1)), behavior: "smooth" });
+      if (
+        !document.hidden &&
+        !start &&
+        !el.matches(":hover,:focus-within") &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+      )
+        el.scrollTo({
+          left: center(Math.min(nearest() + 1, items.length - 1)),
+          behavior: "smooth",
+        });
     }, 6500);
     el.addEventListener("scrollend", snap);
     el.addEventListener("pointerdown", down);
@@ -66,9 +82,25 @@ export function PosterStrip({ slides, label }: { slides: ReactNode[]; label: str
       el.removeEventListener("dragstart", preventDrag);
     };
   }, [slides]);
-  return <section aria-label={label} ref={strip} className="poster-strip relative flex snap-x snap-mandatory gap-1.5 overflow-x-auto select-none min-[681px]:gap-3 [&>div]:flex [&>div]:min-w-0 [&>div]:basis-full [&>div]:shrink-0 [&>div]:snap-center">
-    {slides.length > 1 && <div inert aria-hidden="true" className="hidden! [@media(scripting:enabled)]:flex!">{slides.at(-1)}</div>}
-    {slides.map((slide, i) => <div key={i}>{slide}</div>)}
-    {slides.length > 1 && <div inert aria-hidden="true" className="hidden! [@media(scripting:enabled)]:flex!">{slides[0]}</div>}
-  </section>;
+  return (
+    <section
+      aria-label={label}
+      ref={strip}
+      className="poster-strip relative flex snap-x snap-mandatory gap-1.5 overflow-x-auto select-none min-[681px]:gap-3 [&>div]:flex [&>div]:min-w-0 [&>div]:basis-full [&>div]:shrink-0 [&>div]:snap-center"
+    >
+      {slides.length > 1 && (
+        <div inert aria-hidden="true" className="hidden! [@media(scripting:enabled)]:flex!">
+          {slides.at(-1)}
+        </div>
+      )}
+      {slides.map((slide, i) => (
+        <div key={i}>{slide}</div>
+      ))}
+      {slides.length > 1 && (
+        <div inert aria-hidden="true" className="hidden! [@media(scripting:enabled)]:flex!">
+          {slides[0]}
+        </div>
+      )}
+    </section>
+  );
 }

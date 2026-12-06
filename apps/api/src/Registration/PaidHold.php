@@ -6,7 +6,9 @@ use App\Seats\SeatInventory;
 
 final class PaidHold
 {
-    public function __construct(private \PDO $db) {}
+    public function __construct(private \PDO $db)
+    {
+    }
 
     /** Зафиксировать попытку ДО вызова шлюза. Повтор не означает разрешение создать новый платёж. */
     public function beginPayment(string $event, string $hold, ?string $returnUrl = null): bool
@@ -58,13 +60,17 @@ final class PaidHold
     {
         $lock = $this->db->prepare('SELECT id FROM events WHERE id=? FOR UPDATE');
         $lock->execute([$event]);
-        if ($lock->fetchColumn() === false) throw new \DomainException('not_found');
+        if ($lock->fetchColumn() === false) {
+            throw new \DomainException('not_found');
+        }
     }
 
     /** Внутренняя операция до обращения к шлюзу; заказчик определяется проверенной сессией. */
     public function reserve(string $event, string $booker, string $key, array $rows): string
     {
-        if ($booker === '' || $key === '') throw new \InvalidArgumentException('Не указан заказчик или ключ команды.');
+        if ($booker === '' || $key === '') {
+            throw new \InvalidArgumentException('Не указан заказчик или ключ команды.');
+        }
         [$people, $modes] = RegistrationParticipants::parse($rows);
         $payload = json_encode($people, JSON_THROW_ON_ERROR);
         $identity = [$event, $booker, $key];
@@ -76,8 +82,12 @@ final class PaidHold
                 WHERE event_id=? AND booker_id=? AND command_key=?');
             $prior->execute($identity);
             if ($row = $prior->fetch()) {
-                if ($row['request_hash'] !== $hash) throw new \DomainException('key_conflict');
-                if ($row['reason'] !== null) throw new \DomainException($row['reason']);
+                if ($row['request_hash'] !== $hash) {
+                    throw new \DomainException('key_conflict');
+                }
+                if ($row['reason'] !== null) {
+                    throw new \DomainException($row['reason']);
+                }
                 $this->db->commit();
                 return $row['hold_id'];
             }
@@ -91,7 +101,12 @@ final class PaidHold
             $terms = $terms->fetch();
             $this->db->exec('SAVEPOINT allocation');
             $result = $terms['open'] ? (new SeatInventory($this->db))->allocateInTransaction(
-                $event, $terms['id'], $modes, true, $booker, $terms['expires_at']
+                $event,
+                $terms['id'],
+                $modes,
+                true,
+                $booker,
+                $terms['expires_at']
             ) : 'registration_closed';
             if ($result !== 'allocated') {
                 $this->db->exec('ROLLBACK TO SAVEPOINT allocation');
@@ -106,7 +121,9 @@ final class PaidHold
             $this->db->commit();
             return $terms['id'];
         } catch (\Throwable $error) {
-            if ($this->db->inTransaction()) $this->db->rollBack();
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
             throw $error;
         }
     }

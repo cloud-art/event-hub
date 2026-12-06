@@ -51,56 +51,82 @@ final class AccountController
         return new Response('', $update->rowCount() === 1 ? 204 : 400);
     }
 
-    public function recovery(Request $request,string $operation): Response
+    public function recovery(Request $request, string $operation): Response
     {
-        $origin=AccountOrigin::browserOrigin($request->headers->all('origin'));
-        $headers=['Cache-Control'=>'private, no-store','Vary'=>'Origin'];
-        if ($request->headers->has('origin') && $origin===null) return new Response('',403,$headers);
-        if ($origin!==null) $headers+=['Access-Control-Allow-Origin'=>$origin,'Access-Control-Allow-Credentials'=>'true'];
-        if ($request->isMethod('OPTIONS')) return new Response('',204,$headers+['Access-Control-Allow-Methods'=>'POST','Access-Control-Allow-Headers'=>'Content-Type']);
-        if ($request->getContentTypeFormat()!=='json') return new Response('',415,$headers);
-        $input=json_decode($request->getContent());
-        $db=$this->db();
-        if ($operation==='request') {
-            if (!AccountOrigin::allowed((string)getenv('ACCOUNT_RECOVERY_WEB_ORIGIN'))) return new Response('',503,$headers);
-            $email=$input->email ?? null;
-            if (!is_string($email) || !filter_var($email,FILTER_VALIDATE_EMAIL)) return new Response('',400,$headers);
-            $at=strrpos($email,'@');
-            $email=substr($email,0,$at).strtolower(substr($email,$at));
-            $path=self::returnPath($input->returnTo ?? '/');
-            $token=bin2hex(random_bytes(32));
+        $origin = AccountOrigin::browserOrigin($request->headers->all('origin'));
+        $headers = ['Cache-Control' => 'private, no-store','Vary' => 'Origin'];
+        if ($request->headers->has('origin') && $origin === null) {
+            return new Response('', 403, $headers);
+        }
+        if ($origin !== null) {
+            $headers += ['Access-Control-Allow-Origin' => $origin,'Access-Control-Allow-Credentials' => 'true'];
+        }
+        if ($request->isMethod('OPTIONS')) {
+            return new Response('', 204, $headers + ['Access-Control-Allow-Methods' => 'POST','Access-Control-Allow-Headers' => 'Content-Type']);
+        }
+        if ($request->getContentTypeFormat() !== 'json') {
+            return new Response('', 415, $headers);
+        }
+        $input = json_decode($request->getContent());
+        $db = $this->db();
+        if ($operation === 'request') {
+            if (!AccountOrigin::allowed((string)getenv('ACCOUNT_RECOVERY_WEB_ORIGIN'))) {
+                return new Response('', 503, $headers);
+            }
+            $email = $input->email ?? null;
+            if (!is_string($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                return new Response('', 400, $headers);
+            }
+            $at = strrpos($email, '@');
+            $email = substr($email, 0, $at).strtolower(substr($email, $at));
+            $path = self::returnPath($input->returnTo ?? '/');
+            $token = bin2hex(random_bytes(32));
             $db->prepare("INSERT INTO account_recovery(account_id,token_hash,pending_token,expires_at,available_at,lang,return_path)
                 SELECT id,?,?,now()+interval '60 minutes',now(),?,? FROM accounts WHERE email=? AND verified_at IS NOT NULL
                 ON CONFLICT(account_id) DO UPDATE SET token_hash=excluded.token_hash,pending_token=excluded.pending_token,
                 expires_at=excluded.expires_at,available_at=excluded.available_at,lang=excluded.lang,return_path=excluded.return_path
-                WHERE account_recovery.expires_at<=now()")->execute([hash('sha256',$token),$token,($input->lang ?? '')==='en'?'en':'ru',$path,$email]);
-            return new Response('',202,$headers);
+                WHERE account_recovery.expires_at<=now()")->execute([hash('sha256', $token),$token,($input->lang ?? '') === 'en' ? 'en' : 'ru',$path,$email]);
+            return new Response('', 202, $headers);
         }
-        $token=$input->token ?? null;
-        $password=$input->password ?? null;
-        if (!is_string($token) || !preg_match('/^[a-f0-9]{64}$/D',$token) || !is_string($password) || $password==='') return new Response('',400,$headers);
+        $token = $input->token ?? null;
+        $password = $input->password ?? null;
+        if (!is_string($token) || !preg_match('/^[a-f0-9]{64}$/D', $token) || !is_string($password) || $password === '') {
+            return new Response('', 400, $headers);
+        }
         $db->beginTransaction();
         try {
-            $take=$db->prepare('DELETE FROM account_recovery WHERE token_hash=? AND expires_at>clock_timestamp() RETURNING account_id');
-            $take->execute([hash('sha256',$token)]);
-            $account=$take->fetchColumn();
-            if ($account===false) { $db->rollBack(); return new Response('',400,$headers); }
+            $take = $db->prepare('DELETE FROM account_recovery WHERE token_hash=? AND expires_at>clock_timestamp() RETURNING account_id');
+            $take->execute([hash('sha256', $token)]);
+            $account = $take->fetchColumn();
+            if ($account === false) {
+                $db->rollBack();
+                return new Response('', 400, $headers);
+            }
             $db->prepare('UPDATE accounts SET password_hash=? WHERE id=? AND verified_at IS NOT NULL')
-                ->execute([password_hash($password,PASSWORD_ARGON2ID),$account]);
+                ->execute([password_hash($password, PASSWORD_ARGON2ID),$account]);
             $db->prepare('DELETE FROM account_sessions WHERE account_id=?')->execute([$account]);
             $db->commit();
-            return new Response('',204,$headers);
-        } catch (\Throwable $error) { $db->rollBack(); throw $error; }
+            return new Response('', 204, $headers);
+        } catch (\Throwable $error) {
+            $db->rollBack();
+            throw $error;
+        }
     }
 
     private static function returnPath(mixed $path): string
     {
-        if (!is_string($path) || strlen($path)>2048) return '/';
-        [$route,$fragment]=array_pad(explode('#',$path,2),2,null);
-        if (!preg_match('~^/(?:(?:(?:(?:ru|en)/)?events/[a-z0-9-]+|me/events(?:/[a-z0-9-]+)?|organizer/events)/?)?(?:\?[^\\\\\x00-\x20\x7f]*)?$~D',$route)) return '/';
-        if ($fragment===null || preg_match('~^[a-zA-Z0-9_-]+$~D',$fragment)) return $path;
-        return preg_match('~^/me/events/[a-z0-9-]+/?(?:\?|$)~',$route)
-            && preg_match('~^(?:cancel|withdraw)=[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$~D',$fragment) ? $path : '/';
+        if (!is_string($path) || strlen($path) > 2048) {
+            return '/';
+        }
+        [$route,$fragment] = array_pad(explode('#', $path, 2), 2, null);
+        if (!preg_match('~^/(?:(?:(?:(?:ru|en)/)?events/[a-z0-9-]+|me/events(?:/[a-z0-9-]+)?|organizer/events)/?)?(?:\?[^\\\\\x00-\x20\x7f]*)?$~D', $route)) {
+            return '/';
+        }
+        if ($fragment === null || preg_match('~^[a-zA-Z0-9_-]+$~D', $fragment)) {
+            return $path;
+        }
+        return preg_match('~^/me/events/[a-z0-9-]+/?(?:\?|$)~', $route)
+            && preg_match('~^(?:cancel|withdraw)=[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$~D', $fragment) ? $path : '/';
     }
 
     public function page(): Response

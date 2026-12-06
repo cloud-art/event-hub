@@ -10,5 +10,5 @@ return (new Config())
         __DIR__ . '/public',
         __DIR__ . '/bin',
         __DIR__ . '/tests',
-    ]))
+    ])->append([__FILE__]))
     ->setUsingCache(false);

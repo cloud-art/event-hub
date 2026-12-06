@@ -1,6 +1,6 @@
 <?php
 
-if (count($argv) !== 4 || !in_array($argv[1], ['link', 'unlink'], true)
+if (!isset($argv) || count($argv) !== 4 || !in_array($argv[1], ['link', 'unlink'], true)
     || !preg_match('/^[1-9][0-9]{0,17}$/D', $argv[2]) || !preg_match('/^[1-9][0-9]{0,17}$/D', $argv[3])) {
     fwrite(STDERR, "bitrix-staff-link.php link|unlink BITRIX_USER_ID EVENTHUB_ACCOUNT_ID\n");
     exit(2);

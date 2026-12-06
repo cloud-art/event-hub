@@ -11,12 +11,12 @@ try {
     $db->exec("SET search_path TO $schema");
     $projection = new EventProjection($db);
     $projection->migrate();
-    $projection->import([['id'=>'lesson','published'=>true,'price'=>'2.50','format'=>'online',
-        'startsAt'=>'2100-01-01T12:00:00Z','registrationOpensAt'=>'2000-01-01T12:00:00Z']]);
+    $projection->import([['id' => 'lesson','published' => true,'price' => '2.50','format' => 'online',
+        'startsAt' => '2100-01-01T12:00:00Z','registrationOpensAt' => '2000-01-01T12:00:00Z']]);
     $holds = new PaidHold($db);
     foreach (['one','two'] as $owner) {
-        $id = $holds->reserve('lesson',$owner,'order',[['name'=>'Коллега','email'=>"$owner@example.invalid",'mode'=>'online']]);
-        $holds->beginPayment('lesson',$id);
+        $id = $holds->reserve('lesson', $owner, 'order', [['name' => 'Коллега','email' => "$owner@example.invalid",'mode' => 'online']]);
+        $holds->beginPayment('lesson', $id);
     }
     $db->exec("UPDATE paid_payment_attempts SET gateway_payment_id=gen_random_uuid(), captured_at=now()");
     $db->exec("INSERT INTO registration_groups(event_id,booker_id,paid_hold_id,request_hash)
@@ -38,21 +38,23 @@ try {
         }
     };
     foreach ([
-        'команда брони'=>"INSERT INTO paid_hold_requests(event_id,booker_id,command_key,request_hash,reason)
+        'команда брони' => "INSERT INTO paid_hold_requests(event_id,booker_id,command_key,request_hash,reason)
             VALUES('lesson','one','order','hash','insufficient')",
-        'ID брони'=>"INSERT INTO paid_hold_requests SELECT event_id,booker_id,'other',request_hash,hold_id,reason,participants,
+        'ID брони' => "INSERT INTO paid_hold_requests SELECT event_id,booker_id,'other',request_hash,hold_id,reason,participants,
             unit_price,reserved_at,expires_at FROM paid_hold_requests WHERE booker_id='one'",
-        'попытка по брони'=>'INSERT INTO paid_payment_attempts(hold_id) SELECT hold_id FROM paid_payment_attempts LIMIT 1',
-        'ID платежа шлюза'=>'UPDATE paid_payment_attempts SET gateway_payment_id=(SELECT gateway_payment_id FROM paid_payment_attempts LIMIT 1)',
-        'ID уведомления'=>'INSERT INTO gateway_notifications(event_id,payload) SELECT event_id,payload FROM gateway_notifications',
-        'группа по брони'=>'INSERT INTO registration_groups(event_id,booker_id,paid_hold_id,request_hash)
+        'попытка по брони' => 'INSERT INTO paid_payment_attempts(hold_id) SELECT hold_id FROM paid_payment_attempts LIMIT 1',
+        'ID платежа шлюза' => 'UPDATE paid_payment_attempts SET gateway_payment_id=(SELECT gateway_payment_id FROM paid_payment_attempts LIMIT 1)',
+        'ID уведомления' => 'INSERT INTO gateway_notifications(event_id,payload) SELECT event_id,payload FROM gateway_notifications',
+        'группа по брони' => 'INSERT INTO registration_groups(event_id,booker_id,paid_hold_id,request_hash)
             SELECT event_id,booker_id,paid_hold_id,request_hash FROM registration_groups',
-        'полный возврат по платежу'=>'INSERT INTO payment_refunds(payment_id,request_body) SELECT payment_id,request_body FROM payment_refunds LIMIT 1',
-        'ключ операции возврата'=>'UPDATE payment_refunds SET operation_key=(SELECT operation_key FROM payment_refunds LIMIT 1)',
-        'ID возврата шлюза'=>'UPDATE payment_refunds SET refund_id=(SELECT refund_id FROM payment_refunds LIMIT 1)',
-    ] as $name=>$sql) {
+        'полный возврат по платежу' => 'INSERT INTO payment_refunds(payment_id,request_body) SELECT payment_id,request_body FROM payment_refunds LIMIT 1',
+        'ключ операции возврата' => 'UPDATE payment_refunds SET operation_key=(SELECT operation_key FROM payment_refunds LIMIT 1)',
+        'ID возврата шлюза' => 'UPDATE payment_refunds SET refund_id=(SELECT refund_id FROM payment_refunds LIMIT 1)',
+    ] as $name => $sql) {
         $code = $probe($sql);
-        if ($code !== '23505') throw new RuntimeException("$name: ожидалось нарушение уникальности, получено ".($code ?? 'успех'));
+        if ($code !== '23505') {
+            throw new RuntimeException("$name: ожидалось нарушение уникальности, получено ".($code ?? 'успех'));
+        }
         echo "$name: $code\n";
     }
     if ($probe("UPDATE paid_hold_requests SET expires_at=reserved_at+interval '16 minutes'") !== '23514') {
@@ -65,7 +67,9 @@ try {
             'refund_id IS NULL AND mail_sent_at IS NOT NULL'],
     ];
     foreach ($invalid as [$table,$name,$update,$condition]) {
-        if ($probe("UPDATE $table $update") !== '23514') throw new RuntimeException("Нет защиты: $name");
+        if ($probe("UPDATE $table $update") !== '23514') {
+            throw new RuntimeException("Нет защиты: $name");
+        }
         // Имитируем базу до миграции. Даже неудачный тест не оставляет изменения схемы или данных.
         $db->beginTransaction();
         try {
@@ -76,7 +80,9 @@ try {
                 $projection->migrate();
                 throw new RuntimeException("Миграция пропустила противоречие: $name");
             } catch (PDOException $error) {
-                if ($error->getCode() !== '23514' || !str_contains($error->getMessage(), $name)) throw $error;
+                if ($error->getCode() !== '23514' || !str_contains($error->getMessage(), $name)) {
+                    throw $error;
+                }
                 $db->exec('ROLLBACK TO SAVEPOINT before_migration');
             }
             if ($db->query("SELECT count(*) FROM $table WHERE $condition")->fetchColumn() !== 2) {
@@ -93,7 +99,9 @@ try {
         'UPDATE payment_refunds SET mail_sent_at=now()',
         'UPDATE payment_refunds SET refund_id=NULL,mail_sent_at=NULL',
     ] as $sql) {
-        if ($probe($sql) !== null) throw new RuntimeException("Отклонено допустимое состояние: $sql");
+        if ($probe($sql) !== null) {
+            throw new RuntimeException("Отклонено допустимое состояние: $sql");
+        }
     }
     $projection->migrate();
 } finally {

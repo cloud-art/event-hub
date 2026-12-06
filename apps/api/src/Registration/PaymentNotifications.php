@@ -6,7 +6,9 @@ use App\Seats\SeatInventory;
 
 final class PaymentNotifications
 {
-    public function __construct(private \PDO $db) {}
+    public function __construct(private \PDO $db)
+    {
+    }
 
     public function processNext(): bool
     {
@@ -30,28 +32,44 @@ final class PaymentNotifications
     /** Для подписанного уведомления или проверенного ответа GET; переход атомарен с записью результата. */
     public function applyStatus(string $event, array $object): string
     {
-        if (!$this->db->inTransaction()) throw new \LogicException('Для обработки платежа нужна транзакция.');
-        if (!in_array($event,['payment.succeeded','payment.canceled'],true)) return 'deferred_event';
+        if (!$this->db->inTransaction()) {
+            throw new \LogicException('Для обработки платежа нужна транзакция.');
+        }
+        if (!in_array($event, ['payment.succeeded','payment.canceled'], true)) {
+            return 'deferred_event';
+        }
         $canceled = $event === 'payment.canceled';
         $hold = $object['metadata']['order_id'] ?? null;
         $payment = $object['id'] ?? null;
         $time = $object['captured_at'] ?? null;
         if (!is_string($hold) || !is_string($payment) || !preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD', $payment)
-        ) return 'invalid_payment';
+        ) {
+            return 'invalid_payment';
+        }
         if ($canceled) {
-            if (($object['paid'] ?? null) !== false || ($object['status'] ?? null) !== 'canceled' || $time !== null) return 'invalid_payment';
+            if (($object['paid'] ?? null) !== false || ($object['status'] ?? null) !== 'canceled' || $time !== null) {
+                return 'invalid_payment';
+            }
         } else {
             if (!is_string($time) || !preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/D', $time)
-            || ($object['paid'] ?? null) !== true || ($object['status'] ?? null) !== 'succeeded') return 'invalid_payment';
+            || ($object['paid'] ?? null) !== true || ($object['status'] ?? null) !== 'succeeded') {
+                return 'invalid_payment';
+            }
             try {
                 new \DateTimeImmutable($time);
-                if (\DateTimeImmutable::getLastErrors()) return 'invalid_payment';
-            } catch (\Exception) { return 'invalid_payment'; }
+                if (\DateTimeImmutable::getLastErrors()) {
+                    return 'invalid_payment';
+                }
+            } catch (\Exception) {
+                return 'invalid_payment';
+            }
         }
         $lock = $this->db->prepare('SELECT e.id FROM events e JOIN paid_hold_requests h ON h.event_id=e.id
             WHERE h.hold_id::text=? FOR UPDATE OF e');
         $lock->execute([$hold]);
-        if ($lock->fetchColumn() === false) return 'unknown_hold';
+        if ($lock->fetchColumn() === false) {
+            return 'unknown_hold';
+        }
         $query = $this->db->prepare("SELECT h.*, p.gateway_payment_id, p.request_body, p.captured_at, p.nonpayment_confirmed_at,
             ?::timestamptz BETWEEN h.reserved_at AND h.expires_at AS timely,
             ?::timestamptz > h.expires_at AS late,
@@ -65,18 +83,30 @@ final class PaymentNotifications
             WHERE h.hold_id=? FOR UPDATE OF p");
         $query->execute([$time,$time,$time,$time,$time,$hold]);
         $group = $query->fetch();
-        if (!$group || $group['request_body'] === null) return 'unknown_attempt';
+        if (!$group || $group['request_body'] === null) {
+            return 'unknown_attempt';
+        }
         $amount = json_decode($group['request_body'], true, flags: JSON_THROW_ON_ERROR)['amount'];
         if (($object['amount']['value'] ?? null) !== $amount['value'] || ($object['amount']['currency'] ?? null) !== $amount['currency']
             || ($group['gateway_payment_id'] !== null && $group['gateway_payment_id'] !== $payment)
             || (!$canceled && $group['nonpayment_confirmed_at'] !== null)
-            || ($canceled && $group['captured_at'] !== null)) return 'payment_conflict';
-        if ($canceled && $group['nonpayment_confirmed_at'] !== null) return 'already_processed';
-        if ($group['captured_at'] !== null) return 'already_processed';
-        if (!$canceled && $group['same_instant']) return 'withdrawal_time_conflict';
+            || ($canceled && $group['captured_at'] !== null)) {
+            return 'payment_conflict';
+        }
+        if ($canceled && $group['nonpayment_confirmed_at'] !== null) {
+            return 'already_processed';
+        }
+        if ($group['captured_at'] !== null) {
+            return 'already_processed';
+        }
+        if (!$canceled && $group['same_instant']) {
+            return 'withdrawal_time_conflict';
+        }
         $timelyRescheduled = $group['timely'] && $group['shortened_to_start'] && $group['withdrawal_requested_at'] === null;
         $afterStart = !$group['before_start'] && !$group['paid_after'] && !$timelyRescheduled;
-        if (!$canceled && ((!$group['timely'] && !$group['late']) || ($afterStart && !$group['late']))) return 'deferred_recovery';
+        if (!$canceled && ((!$group['timely'] && !$group['late']) || ($afterStart && !$group['late']))) {
+            return 'deferred_recovery';
+        }
         $people = json_decode($group['participants'], true, flags: JSON_THROW_ON_ERROR);
         $this->db->exec('SAVEPOINT confirmation');
         try {
@@ -89,25 +119,29 @@ final class PaymentNotifications
             }
             $this->db->prepare('UPDATE paid_payment_attempts SET gateway_payment_id=?,captured_at=? WHERE hold_id=?')->execute([$payment,$time,$hold]);
         } catch (\PDOException $error) {
-            if ($error->getCode() !== '23505') throw $error;
+            if ($error->getCode() !== '23505') {
+                throw $error;
+            }
             $this->db->exec('ROLLBACK TO SAVEPOINT confirmation');
             return 'payment_conflict';
         }
         if ($group['paid_after']) {
             $this->db->prepare('DELETE FROM seat_allocations WHERE event_id=? AND allocation_key=? AND expires_at IS NOT NULL')
                 ->execute([$group['event_id'],$hold]);
-            $this->queueRefund($payment,$amount);
+            $this->queueRefund($payment, $amount);
             return 'refund_after_withdrawal';
         }
         if ($group['late']) {
             if ($afterStart && $group['withdrawal_requested_at'] === null) {
                 $this->db->prepare('DELETE FROM seat_allocations WHERE event_id=? AND allocation_key=? AND expires_at IS NOT NULL')
                     ->execute([$group['event_id'],$hold]);
-                $this->queueRefund($payment,$amount);
+                $this->queueRefund($payment, $amount);
                 return 'refund_after_start';
             }
             $modes = [];
-            foreach ($people as [,$email,$mode]) $modes[$email] = $mode;
+            foreach ($people as [,$email,$mode]) {
+                $modes[$email] = $mode;
+            }
             if ($afterStart) {
                 // После фиксации captured_at баланс уже не учитывает свою истёкшую бронь.
                 $balance = $this->db->prepare('SELECT '.SeatInventory::HALL_BALANCE_SQL." FROM events
@@ -119,12 +153,12 @@ final class PaymentNotifications
                     $this->db->exec('ROLLBACK TO SAVEPOINT confirmation');
                     return 'deferred_recovery';
                 }
-                $this->queueRefund($payment,$amount);
+                $this->queueRefund($payment, $amount);
                 return 'refund_required_insufficient';
             }
             $result = (new SeatInventory($this->db))->recoverInTransaction($group['event_id'], $hold, $modes, $group['booker_id']);
             if ($result !== 'allocated') {
-                $this->queueRefund($payment,$amount);
+                $this->queueRefund($payment, $amount);
                 return 'refund_required_'.$result;
             }
         } else {
@@ -142,7 +176,9 @@ final class PaymentNotifications
             ->execute([$hold,$hold,$group['event_id'],$group['booker_id'],$group['request_hash']]);
         $insert = $this->db->prepare('WITH participant AS (INSERT INTO registrations(group_id,name,email,mode)
             VALUES (?,?,?,?) RETURNING id) INSERT INTO registration_confirmations(registration_id) SELECT id FROM participant');
-        foreach ($people as $person) $insert->execute([$hold,...$person]);
+        foreach ($people as $person) {
+            $insert->execute([$hold,...$person]);
+        }
         if ($group['may_cancel']) {
             $this->db->prepare('UPDATE registrations SET cancelled_at=? WHERE group_id=?')->execute([$group['withdrawal_requested_at'],$hold]);
             $this->db->prepare('DELETE FROM seat_allocations WHERE event_id=? AND allocation_key=?')->execute([$group['event_id'],$hold]);
@@ -156,7 +192,9 @@ final class PaymentNotifications
             ) INSERT INTO registration_confirmations(registration_id,delivery_key,booker_group_notice)
                 SELECT DISTINCT ON (lower(email COLLATE "C")) id,email,booker FROM recipients
                 ORDER BY lower(email COLLATE "C"),booker DESC,id')->execute([$hold,$hold,$group['booker_id']]);
-            if ($group['may_refund']) $this->queueRefund($payment,$amount);
+            if ($group['may_refund']) {
+                $this->queueRefund($payment, $amount);
+            }
             return 'paid_group_withdrawn';
         }
         return $group['late'] ? 'recovered' : 'confirmed';
@@ -165,6 +203,6 @@ final class PaymentNotifications
     private function queueRefund(string $payment, array $amount): void
     {
         $this->db->prepare('INSERT INTO payment_refunds(payment_id,request_body) VALUES (?,?)')
-            ->execute([$payment,json_encode(['payment_id'=>$payment,'amount'=>$amount], JSON_THROW_ON_ERROR)]);
+            ->execute([$payment,json_encode(['payment_id' => $payment,'amount' => $amount], JSON_THROW_ON_ERROR)]);
     }
 }

@@ -4,7 +4,9 @@ use App\Kernel;
 use Symfony\Component\HttpFoundation\Request;
 
 require dirname(__DIR__).'/vendor/autoload.php';
-if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нужен -d zend.assertions=1');
+if ((int) ini_get('zend.assertions') !== 1) {
+    throw new RuntimeException('Нужен -d zend.assertions=1');
+}
 $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
 $schema = 'sessions_test_'.bin2hex(random_bytes(6));
 $db->exec("CREATE SCHEMA $schema");
@@ -14,10 +16,17 @@ try {
     putenv('ACCOUNT_WEB_ORIGIN=https://web.example.invalid');
     $kernel = new Kernel('test', false);
     $call = static function ($path, $method = 'POST', $body = [], $cookies = [], $headers = []) use ($kernel) {
-        return $kernel->handle(Request::create('/api/v1/'.$path, $method, cookies: $cookies,
-            server: $headers + ['CONTENT_TYPE' => 'application/json', 'HTTPS' => 'on'], content: json_encode($body)));
+        return $kernel->handle(Request::create(
+            '/api/v1/'.$path,
+            $method,
+            cookies: $cookies,
+            server: $headers + ['CONTENT_TYPE' => 'application/json', 'HTTPS' => 'on'],
+            content: json_encode($body)
+        ));
     };
-    foreach (['007_accounts','008_sessions','028_verification_context'] as $migration) $db->exec(file_get_contents(__DIR__."/../migrations/$migration.sql"));
+    foreach (['007_accounts','008_sessions','028_verification_context'] as $migration) {
+        $db->exec(file_get_contents(__DIR__."/../migrations/$migration.sql"));
+    }
     $credentials = ['email' => ' User@EXAMPLE.INVALID ', 'password' => 'тестовый пароль'];
     assert($call('accounts', body: $credentials)->getStatusCode() === 202);
     assert($call('sessions/token', body: $credentials)->getStatusCode() === 401);
@@ -39,10 +48,10 @@ try {
         && $cookie->getSameSite() === 'lax' && $cookie->getDomain() === null && $cookie->getPath() === '/');
     $jar = [$cookie->getName() => $cookie->getValue()];
     // Оба срока выданы одним INSERT: отсчитываем сутки от момента выдачи, а не от часов PHP.
-    $issued = $db->prepare("SELECT expires_at = access_until - interval '15 minutes' + interval '24 hours'
+    $issued = $db->prepare("SELECT (expires_at = access_until - interval '15 minutes' + interval '24 hours')::int
         FROM account_sessions WHERE refresh_hash=?");
     $issued->execute([hash('sha256', $cookie->getValue())]);
-    assert($issued->fetchColumn() === true);
+    assert($issued->fetchColumn() === 1);
     assert($call("$browser/refresh", cookies: $jar)->getStatusCode() === 403);
     assert($call($browser, 'DELETE', cookies: $jar)->getStatusCode() === 403);
     $renewed = $call("$browser/refresh", cookies: $jar, headers: $origin)->headers->getCookies()[0];
@@ -57,13 +66,13 @@ try {
         WHERE client='browser' AND refresh_hash=? RETURNING extract(epoch FROM expires_at)::bigint");
     $deadline->execute(['30 seconds', hash('sha256', $cookie->getValue())]);
     $absoluteExpiry = (int)$deadline->fetchColumn();
-    $response = $call("$browser/refresh", cookies: [$cookie->getName()=>$cookie->getValue()], headers: $origin);
+    $response = $call("$browser/refresh", cookies: [$cookie->getName() => $cookie->getValue()], headers: $origin);
     assert($response->getStatusCode() === 204);
     $cookie = $response->headers->getCookies()[0];
     assert($cookie->getExpiresTime() === $absoluteExpiry);
     $deadline->execute(['0 seconds', hash('sha256', $cookie->getValue())]);
     assert($deadline->fetchColumn() !== false);
-    assert($call("$browser/refresh", cookies: [$cookie->getName()=>$cookie->getValue()], headers: $origin)->getStatusCode() === 401);
+    assert($call("$browser/refresh", cookies: [$cookie->getName() => $cookie->getValue()], headers: $origin)->getStatusCode() === 401);
 
     $path = 'sessions/token';
     $login = fn () => json_decode($call($path, body: $credentials)->getContent(), true);
@@ -72,7 +81,7 @@ try {
     $first = $login();
     assert($first['expires_in'] === 900);
     $issued->execute([hash('sha256', $first['refresh_token'])]);
-    assert($issued->fetchColumn() === true);
+    assert($issued->fetchColumn() === 1);
     $db->exec("UPDATE account_sessions SET access_until=now()");
     assert($exit($first)->getStatusCode() === 401);
     $second = json_decode($refresh($first)->getContent(), true);
@@ -111,8 +120,8 @@ try {
     foreach ([['local','0',403],['local','1',204],['prod','1',403]] as [$mode,$aliases,$status]) {
         putenv("APP_ENV=$mode");
         putenv("EVENTHUB_DEV_ALIASES=$aliases");
-        assert($call($browser, 'OPTIONS', headers: ['HTTP_ORIGIN'=>'http://127.0.0.1:3181'])->getStatusCode() === $status);
-        assert($call($browser, 'OPTIONS', headers: ['HTTP_ORIGIN'=>'http://127.0.0.1:3182'])->getStatusCode() === 403);
+        assert($call($browser, 'OPTIONS', headers: ['HTTP_ORIGIN' => 'http://127.0.0.1:3181'])->getStatusCode() === $status);
+        assert($call($browser, 'OPTIONS', headers: ['HTTP_ORIGIN' => 'http://127.0.0.1:3182'])->getStatusCode() === 403);
     }
     echo "Оба клиента: вход, срок, обновление, отзыв и защита Origin проверены.\n";
 } finally {

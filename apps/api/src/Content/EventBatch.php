@@ -12,14 +12,14 @@ final class EventBatch
         }
         $events = [];
         foreach ($batch as $row) {
-            if (isset($row->contentRevision) && (!is_string($row->contentRevision) || !preg_match('/^[0-9a-f]{64}$/D',$row->contentRevision))) {
+            if (isset($row->contentRevision) && (!is_string($row->contentRevision) || !preg_match('/^[0-9a-f]{64}$/D', $row->contentRevision))) {
                 throw new \UnexpectedValueException('Некорректная версия карточки.');
             }
             if (isset($row->publicationOnly)) {
                 if ($row->publicationOnly !== true || ($row->published ?? null) !== false
-                    || !is_string($row->id ?? null) || !preg_match('/^[a-z0-9-]+$/D',$row->id) || isset($events[$row->id])
-                    || array_diff(array_keys((array)$row),['organizerId','assignmentVersion','id','published','publicationOnly','contentRevision'])
-                    || (isset($row->organizerId) && (!is_string($row->organizerId) || !preg_match('/^[1-9][0-9]{0,17}$/D',$row->organizerId)))) {
+                    || !is_string($row->id ?? null) || !preg_match('/^[a-z0-9-]+$/D', $row->id) || isset($events[$row->id])
+                    || array_diff(array_keys((array)$row), ['organizerId','assignmentVersion','id','published','publicationOnly','contentRevision'])
+                    || (isset($row->organizerId) && (!is_string($row->organizerId) || !preg_match('/^[1-9][0-9]{0,17}$/D', $row->organizerId)))) {
                     throw new \UnexpectedValueException('Некорректное снятие публикации.');
                 }
                 $events[$row->id] = (array)$row;
@@ -46,7 +46,7 @@ final class EventBatch
             if (isset($row->theme) && (!is_string($row->theme) || trim($row->theme) === '')) {
                 throw new \UnexpectedValueException('Некорректная тема мероприятия.');
             }
-            if (isset($row->catalogPoster) && !in_array($row->catalogPoster,['press','plan'],true)) {
+            if (isset($row->catalogPoster) && !in_array($row->catalogPoster, ['press','plan'], true)) {
                 throw new \UnexpectedValueException('Неизвестное назначение афиши.');
             }
             if (isset($row->hallCapacity) && (!is_int($row->hallCapacity) || $row->hallCapacity < 0)) {
@@ -82,7 +82,7 @@ final class EventBatch
                     throw new \UnexpectedValueException('Ожидался объект translations.en.');
                 }
                 $en = [];
-                foreach ($row->translations->en as $key => $value) {
+                foreach (get_object_vars($row->translations->en) as $key => $value) {
                     if (in_array($key, ['program', 'speakers'], true)) {
                         if (!is_array($value) || count($value) > count($row->$key)
                             || array_filter($value, fn ($v) => $v !== null && (!is_string($v) || trim($v) === ''))) {
@@ -98,7 +98,9 @@ final class EventBatch
                         throw new \UnexpectedValueException("Некорректное поле перевода: $key");
                     }
                 }
-                if ($en) $events[$row->id]['translations'] = ['en' => $en];
+                if ($en) {
+                    $events[$row->id]['translations'] = ['en' => $en];
+                }
             }
         }
         return $events;

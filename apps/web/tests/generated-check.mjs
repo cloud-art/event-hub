@@ -12,11 +12,20 @@ test("Проверка различает изменённый, новый и л
     const changed = join(copy, "clients/getAvailability.ts");
     await writeFile(changed, "// тест\n");
     await rename(join(copy, "clients/getExport.ts"), join(copy, "clients/oldExport.ts"));
-    const result = spawnSync(process.execPath, ["scripts/check-generated.mjs", copy], { encoding: "utf8", timeout: 60000 });
+    const result = spawnSync(process.execPath, ["scripts/check-generated.mjs", copy], {
+      encoding: "utf8",
+      timeout: 60000,
+    });
     assert.equal(result.status, 1);
-    for (const message of ["Изменён: clients/getAvailability.ts", "Отсутствует: clients/getExport.ts", "Лишний: clients/oldExport.ts"]) {
+    for (const message of [
+      "Изменён: clients/getAvailability.ts",
+      "Отсутствует: clients/getExport.ts",
+      "Лишний: clients/oldExport.ts",
+    ]) {
       assert.ok(result.stderr.includes(message), `${message}\n${result.stdout}\n${result.stderr}`);
     }
     assert.equal(await readFile(changed, "utf8"), "// тест\n");
-  } finally { await rm(copy, { recursive: true, force: true }); }
+  } finally {
+    await rm(copy, { recursive: true, force: true });
+  }
 });

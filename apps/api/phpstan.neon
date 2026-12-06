@@ -1,6 +1,11 @@
 parameters:
     level: 5
+    # Повторный вызов может прочитать новое состояние БД, очереди или HTTP-сервиса.
+    rememberPossiblyImpureFunctionValues: false
+    bootstrapFiles:
+        - phar://%currentWorkingDirectory%/vendor/php-cs-fixer/shim/php-cs-fixer.phar/vendor/autoload.php
     paths:
+        - .php-cs-fixer.dist.php
         - src
         - public
         - bin

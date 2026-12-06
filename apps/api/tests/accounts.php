@@ -5,16 +5,24 @@ use App\Kernel;
 use Symfony\Component\HttpFoundation\Request;
 
 require dirname(__DIR__).'/vendor/autoload.php';
-if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нужен -d zend.assertions=1');
+if ((int) ini_get('zend.assertions') !== 1) {
+    throw new RuntimeException('Нужен -d zend.assertions=1');
+}
 $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
 $kernel = new Kernel('test', false);
-$post = fn ($path, $data) => $kernel->handle(Request::create('/api/v1/accounts'.$path, 'POST',
-    server: ['CONTENT_TYPE' => 'application/json'], content: json_encode($data, JSON_THROW_ON_ERROR)));
+$post = fn ($path, $data) => $kernel->handle(Request::create(
+    '/api/v1/accounts'.$path,
+    'POST',
+    server: ['CONTENT_TYPE' => 'application/json'],
+    content: json_encode($data, JSON_THROW_ON_ERROR)
+));
 $child = fn (...$args) => proc_open([PHP_BINARY, '-d', 'zend.assertions=1', __FILE__, ...$args], [], $pipes);
 if (($argv[1] ?? '') === 'confirm') {
     $response = $post('/confirm-email', ['token' => $argv[2]]);
     assert(!$response->headers->has('Set-Cookie'));
-    exit(match ($response->getStatusCode()) {204 => 0, 400 => 1, default => 2});
+    exit(match ($response->getStatusCode()) {
+        204 => 0, 400 => 1, default => 2
+    });
 }
 if (($argv[1] ?? '') === 'send') {
     assert((new VerificationDelivery($db, 'smtp://'.$argv[2], 'https://web.example.invalid'))->deliverNext());
@@ -41,7 +49,7 @@ try {
     $old = $row[0]['pending_token'];
     $db->exec("UPDATE accounts SET expires_at=now()");
     assert($post('/confirm-email', ['token' => $old])->getStatusCode() === 400);
-    $body+=['lang'=>'en','returnTo'=>'/events/print-studio#program'];
+    $body += ['lang' => 'en','returnTo' => '/events/print-studio#program'];
     assert($post('', $body)->getStatusCode() === 202);
     $server = stream_socket_server('tcp://127.0.0.1:0');
     $worker = $child('send', stream_socket_get_name($server, false));
@@ -51,13 +59,19 @@ try {
     fwrite($client, "220 test ready\r\n");
     $message = '';
     while (($line = fgets($client)) !== false) {
-        if (str_starts_with($line, 'RCPT TO:')) assert(str_contains($line, '<User+alias@example.invalid>'));
+        if (str_starts_with($line, 'RCPT TO:')) {
+            assert(str_contains($line, '<User+alias@example.invalid>'));
+        }
         if (trim($line) === 'DATA') {
             fwrite($client, "354 send data\r\n");
-            while (($line = fgets($client)) !== false && $line !== ".\r\n") $message .= $line;
+            while (($line = fgets($client)) !== false && $line !== ".\r\n") {
+                $message .= $line;
+            }
         }
         fwrite($client, "250 OK\r\n");
-        if ($message !== '') break;
+        if ($message !== '') {
+            break;
+        }
     }
     fclose($client);
     fclose($server);
@@ -76,7 +90,9 @@ try {
     do {
         $db->query('SELECT pg_stat_clear_snapshot()');
         $waiting = $db->query("SELECT count(*) FROM pg_stat_activity WHERE application_name='$schema' AND wait_event_type='Lock'")->fetchColumn();
-        if ($waiting == 2) break;
+        if ($waiting == 2) {
+            break;
+        }
         usleep(20000);
     } while (microtime(true) < $until);
     $db->commit();
@@ -86,29 +102,33 @@ try {
     assert($post('/confirm-email', ['token' => $match[1]])->getStatusCode() === 400);
     assert($db->query('SELECT count(*) FROM accounts WHERE verified_at IS NOT NULL AND token_hash IS NULL')->fetchColumn() == 1);
     putenv('ACCOUNT_RECOVERY_WEB_ORIGIN=https://web.example.invalid');
-    $uuid='726f4ea3-2422-4578-812c-cb5ea29ddd59';
+    $uuid = '726f4ea3-2422-4578-812c-cb5ea29ddd59';
     foreach (["/me/events/lesson?lang=en&from=mail#withdraw=$uuid", "/me/events/lesson#cancel=$uuid",
-        '/events/lesson#program', '/me/events/lesson#cancel=bad', "//other.invalid", "/events/lesson#withdraw=$uuid"] as $i=>$target) {
-        $email="case$i@example.invalid";
-        assert($post('',['email'=>$email,'password'=>'тест','returnTo'=>$target])->getStatusCode()===202);
-        $saved=$db->prepare('SELECT verification_return_path FROM accounts WHERE email=?');
+        '/events/lesson#program', '/me/events/lesson#cancel=bad', "//other.invalid", "/events/lesson#withdraw=$uuid"] as $i => $target) {
+        $email = "case$i@example.invalid";
+        assert($post('', ['email' => $email,'password' => 'тест','returnTo' => $target])->getStatusCode() === 202);
+        $saved = $db->prepare('SELECT verification_return_path FROM accounts WHERE email=?');
         $saved->execute([$email]);
-        assert($saved->fetchColumn()===($i<3?$target:'/'));
+        assert($saved->fetchColumn() === ($i < 3 ? $target : '/'));
     }
     $db->exec("DELETE FROM accounts WHERE email LIKE 'case%@example.invalid'");
     foreach (['nobody@example.invalid','User+alias@EXAMPLE.INVALID'] as $email) {
-        assert($post('/recovery/request',['email'=>$email,'lang'=>'en','returnTo'=>'//other.invalid'])->getStatusCode()===202);
+        assert($post('/recovery/request', ['email' => $email,'lang' => 'en','returnTo' => '//other.invalid'])->getStatusCode() === 202);
     }
-    $jobs=$db->query('SELECT pending_token,return_path FROM account_recovery')->fetchAll(PDO::FETCH_ASSOC);
-    assert(count($jobs)===1 && $jobs[0]['return_path']==='/');
-    $reset=['token'=>$jobs[0]['pending_token'],'password'=>'новый пароль'];
-    assert($post('/confirm-email',$reset)->getStatusCode()===400);
-    assert($post('/recovery/reset',$reset)->getStatusCode()===204);
-    assert($post('/recovery/reset',$reset)->getStatusCode()===400);
-    foreach (['первый пароль'=>401,'новый пароль'=>200] as $password=>$status) {
-        $login=$kernel->handle(Request::create('/api/v1/sessions/token','POST',server:['CONTENT_TYPE'=>'application/json'],
-            content:json_encode(['email'=>'User+alias@example.invalid','password'=>$password])));
-        assert($login->getStatusCode()===$status);
+    $jobs = $db->query('SELECT pending_token,return_path FROM account_recovery')->fetchAll(PDO::FETCH_ASSOC);
+    assert(count($jobs) === 1 && $jobs[0]['return_path'] === '/');
+    $reset = ['token' => $jobs[0]['pending_token'],'password' => 'новый пароль'];
+    assert($post('/confirm-email', $reset)->getStatusCode() === 400);
+    assert($post('/recovery/reset', $reset)->getStatusCode() === 204);
+    assert($post('/recovery/reset', $reset)->getStatusCode() === 400);
+    foreach (['первый пароль' => 401,'новый пароль' => 200] as $password => $status) {
+        $login = $kernel->handle(Request::create(
+            '/api/v1/sessions/token',
+            'POST',
+            server:['CONTENT_TYPE' => 'application/json'],
+            content:json_encode(['email' => 'User+alias@example.invalid','password' => $password])
+        ));
+        assert($login->getStatusCode() === $status);
     }
     if (($argv[1] ?? '') === 'doubles') {
         $recipient = "$schema@example.invalid";
@@ -134,6 +154,8 @@ try {
     }
     echo "Аккаунт, SMTP-письмо, срок ссылки, повтор и два параллельных запроса проверены.\n";
 } finally {
-    if ($db->inTransaction()) $db->rollBack();
+    if ($db->inTransaction()) {
+        $db->rollBack();
+    }
     $db->exec("DROP SCHEMA $schema CASCADE");
 }

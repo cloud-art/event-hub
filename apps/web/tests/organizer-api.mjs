@@ -3,12 +3,15 @@ import test from "node:test";
 import { organizerApi, OrganizerRequestError } from "../features/organizer/api/organizer-events.ts";
 import { QueryClient } from "@tanstack/react-query";
 
-test("Выгрузка с фильтром: очередь, готовность и повторная проверка при скачивании", async t => {
+test("Выгрузка с фильтром: очередь, готовность и повторная проверка при скачивании", async (t) => {
   const calls = [];
   const replies = [
-    Response.json({ events: [] }), Response.json({ participants: [], hasMore: false }),
-    Response.json({ id: "job", state: "queued" }), Response.json({ id: "job", state: "ready" }),
-    new Response("данные"), new Response(null, { status: 403 }),
+    Response.json({ events: [] }),
+    Response.json({ participants: [], hasMore: false }),
+    Response.json({ id: "job", state: "queued" }),
+    Response.json({ id: "job", state: "ready" }),
+    new Response("данные"),
+    new Response(null, { status: 403 }),
   ];
   t.mock.method(globalThis, "fetch", async (url, init) => {
     assert.equal(init.credentials, "include");
@@ -25,46 +28,71 @@ test("Выгрузка с фильтром: очередь, готовность
   await assert.rejects(api.file("event", "job"), { status: 403 });
   const base = "/api/v1/organizer/events";
   assert.deepEqual(calls, [
-    [base, "GET"], [`${base}/event/participants?offset=100&includeCancelled=1`, "GET"],
-    [`${base}/event/exports?includeCancelled=1`, "POST"], [`${base}/event/exports/job`, "GET"],
-    [`${base}/event/exports/job/file`, "GET"], [`${base}/event/exports/job/file`, "GET"],
+    [base, "GET"],
+    [`${base}/event/participants?offset=100&includeCancelled=1`, "GET"],
+    [`${base}/event/exports?includeCancelled=1`, "POST"],
+    [`${base}/event/exports/job`, "GET"],
+    [`${base}/event/exports/job/file`, "GET"],
+    [`${base}/event/exports/job/file`, "GET"],
   ]);
 });
 
-test("Отказ задания обрабатывается так же, как отказ HTTP", async t => {
+test("Отказ задания обрабатывается так же, как отказ HTTP", async (t) => {
   t.mock.method(globalThis, "fetch", async () => Response.json({ id: "job", state: "denied" }));
   const api = organizerApi("https://api.test", new AbortController().signal);
   for (const request of [() => api.start("event", false), () => api.status("event", "job")]) {
-    await assert.rejects(request, error => error instanceof OrganizerRequestError && error.status === 403);
+    await assert.rejects(
+      request,
+      (error) => error instanceof OrganizerRequestError && error.status === 403,
+    );
   }
 });
 
-test("Некорректная страница не попадает в кеш, историческая запись без даты допустима", async t => {
-  const participant = { id: "00000000-0000-4000-8000-000000000001", email: "one@example.org",
-    name: "Анна", status: "Подтверждена", date: null };
+test("Некорректная страница не попадает в кеш, историческая запись без даты допустима", async (t) => {
+  const participant = {
+    id: "00000000-0000-4000-8000-000000000001",
+    email: "one@example.org",
+    name: "Анна",
+    status: "Подтверждена",
+    date: null,
+  };
   const replies = [[{ ...participant, status: "?" }], [participant]];
-  t.mock.method(globalThis, "fetch", async () => Response.json({ participants: replies.shift(), hasMore: false }));
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ participants: replies.shift(), hasMore: false }),
+  );
   const api = organizerApi("https://api.test", new AbortController().signal);
   const client = new QueryClient();
-  const query = { queryKey: ["participants"], queryFn: () => api.participants("event", 0, false), retry: false };
+  const query = {
+    queryKey: ["participants"],
+    queryFn: () => api.participants("event", 0, false),
+    retry: false,
+  };
   try {
     await assert.rejects(client.fetchQuery(query), { name: "ZodError" });
     assert.equal(client.getQueryData(query.queryKey), undefined);
     assert.deepEqual((await client.fetchQuery(query)).participants, [participant]);
-  } finally { client.clear(); }
+  } finally {
+    client.clear();
+  }
 });
 
-test("Список и CSV передают один буквальный запрос, смещение есть только у списка", async t => {
+test("Список и CSV передают один буквальный запрос, смещение есть только у списка", async (t) => {
   const search = "Орг+%_@пример.рф";
   const urls = [];
   t.mock.method(globalThis, "fetch", async (url, init) => {
     urls.push(new URL(url));
-    return Response.json(init.method === "GET" ? { participants: [], hasMore: false } : { id: "job", state: "queued" });
+    return Response.json(
+      init.method === "GET" ? { participants: [], hasMore: false } : { id: "job", state: "queued" },
+    );
   });
   const api = organizerApi("https://api.test", new AbortController().signal);
   await api.participants("event", 100, true, search);
   await api.start("event", true, search);
-  assert.deepEqual(urls.map(url => Object.fromEntries(url.searchParams)), [
-    { offset: "100", includeCancelled: "1", q: search }, { includeCancelled: "1", q: search },
-  ]);
+  assert.deepEqual(
+    urls.map((url) => Object.fromEntries(url.searchParams)),
+    [
+      { offset: "100", includeCancelled: "1", q: search },
+      { includeCancelled: "1", q: search },
+    ],
+  );
 });

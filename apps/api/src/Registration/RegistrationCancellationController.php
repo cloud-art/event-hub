@@ -55,7 +55,9 @@ final class RegistrationCancellationController
                     $release = $db->prepare('DELETE FROM seat_allocations WHERE event_id=? AND allocation_key=?
                         AND lower(participant COLLATE "C")=lower(? COLLATE "C") AND expires_at IS NULL');
                     $release->execute([$id, $row['group_id'], $row['email']]);
-                    if ($release->rowCount() !== 1) throw new \LogicException('Место подтверждённой записи не найдено.');
+                    if ($release->rowCount() !== 1) {
+                        throw new \LogicException('Место подтверждённой записи не найдено.');
+                    }
                     $db->prepare('UPDATE registrations SET cancelled_at=to_timestamp(?), cancellation_event_start=? WHERE id=?')
                         ->execute([$received, $event['starts_at'], $registration]);
                     $db->prepare("DELETE FROM registration_confirmations WHERE registration_id=? AND delivery_key='confirmation' AND sent_at IS NULL")->execute([$registration]);
@@ -68,7 +70,9 @@ final class RegistrationCancellationController
                 $db->commit();
                 return new JsonResponse(null, 204);
             } catch (\Throwable $error) {
-                if ($db->inTransaction()) $db->rollBack();
+                if ($db->inTransaction()) {
+                    $db->rollBack();
+                }
                 throw $error;
             }
         });

@@ -5,7 +5,9 @@ use App\Content\EventProjection;
 use App\Registration\FreeRegistration;
 
 require dirname(__DIR__).'/vendor/autoload.php';
-if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нужен -d zend.assertions=1');
+if ((int) ini_get('zend.assertions') !== 1) {
+    throw new RuntimeException('Нужен -d zend.assertions=1');
+}
 $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
 $schema = 'registration_test_'.bin2hex(random_bytes(6));
 $db->exec("CREATE SCHEMA $schema");
@@ -84,6 +86,8 @@ try {
     }
     echo "Группа, места и задания на письма сохраняются и откатываются вместе.\n";
 } finally {
-    if ($db->inTransaction()) $db->rollBack();
+    if ($db->inTransaction()) {
+        $db->rollBack();
+    }
     $db->exec("DROP SCHEMA $schema CASCADE");
 }

@@ -18,15 +18,26 @@ function connection(): PDO
     return new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
 }
 
-function callApi(string $event, string $action, ?string $cookie, string $key = '', array $rows = [],
-    string $origin = 'https://web.invalid', array $extra = [], string $type = 'application/json', ?string $raw = null): array
-{
+function callApi(
+    string $event,
+    string $action,
+    ?string $cookie,
+    string $key = '',
+    array $rows = [],
+    string $origin = 'https://web.invalid',
+    array $extra = [],
+    string $type = 'application/json',
+    ?string $raw = null
+): array {
     static $kernel;
     $kernel ??= new Kernel('paid_checkout_test', false);
-    $request = Request::create("/api/v1/events/$event/$action", $action === 'registration-access' ? 'GET' : 'POST',
+    $request = Request::create(
+        "/api/v1/events/$event/$action",
+        $action === 'registration-access' ? 'GET' : 'POST',
         cookies: $cookie === null ? [] : ['__Host-eventhub' => $cookie],
-        server: ['HTTP_ORIGIN' => $origin, 'HTTPS' => 'on', 'CONTENT_TYPE' => $type, 'HTTP_IDEMPOTENCY_KEY' => $key,'HTTP_ACCEPT_LANGUAGE'=>'en'],
-        content: $raw ?? json_encode(['participants' => $rows] + $extra, JSON_THROW_ON_ERROR));
+        server: ['HTTP_ORIGIN' => $origin, 'HTTPS' => 'on', 'CONTENT_TYPE' => $type, 'HTTP_IDEMPOTENCY_KEY' => $key,'HTTP_ACCEPT_LANGUAGE' => 'en'],
+        content: $raw ?? json_encode(['participants' => $rows] + $extra, JSON_THROW_ON_ERROR)
+    );
     $response = $kernel->handle($request);
     return [$response->getStatusCode(), json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR),
         (int) $response->headers->get('Retry-After')];
@@ -52,7 +63,9 @@ $db->exec("CREATE SCHEMA $schema");
 $workers = [];
 $server = null;
 try {
-    if (!mkdir($dir, 0700)) throw new RuntimeException('Нет закрытого временного каталога.');
+    if (!mkdir($dir, 0700)) {
+        throw new RuntimeException('Нет закрытого временного каталога.');
+    }
     $ownsDir = true;
     putenv("PGOPTIONS=-c search_path=$schema -c statement_timeout=12000");
     putenv("PGAPPNAME=$schema");
@@ -62,12 +75,17 @@ try {
     putenv('ACCOUNT_WEB_ORIGIN=https://web.invalid');
     putenv('GATEWAY_PUBLIC_ORIGIN=https://pay.invalid');
     putenv('GATEWAY_SECRET=checkout-fixture');
-    foreach (['HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy','PHP_CLI_SERVER_WORKERS'] as $name) putenv($name);
+    foreach (['HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy','PHP_CLI_SERVER_WORKERS'] as $name) {
+        putenv($name);
+    }
     putenv("PAID_CHECKOUT_TMP=$dir");
     file_put_contents("$dir/mode", 'ok');
     file_put_contents("$dir/posts", '');
-    $server = proc_open([PHP_BINARY, '-S', '127.0.0.1:0', __DIR__.'/paid-checkout-gateway.php'],
-        [2 => ['pipe', 'w']], $pipes);
+    $server = proc_open(
+        [PHP_BINARY, '-S', '127.0.0.1:0', __DIR__.'/paid-checkout-gateway.php'],
+        [2 => ['pipe', 'w']],
+        $pipes
+    );
     stream_set_timeout($pipes[2], 5);
     $startup = fgets($pipes[2]);
     if (!$startup || !preg_match('~http://127\.0\.0\.1:(\d+)~', $startup, $port)) {
@@ -79,7 +97,9 @@ try {
     $events = [];
     foreach (['free','race','short','closed','soon','resume','timeout','expired','wrong','quota'] as $event) {
         $events[] = ['id' => $event, 'published' => true, 'format' => 'onsite', 'title' => 'Занятие',
-            'price' => $event === 'free' ? '0' : '12.34', 'hallCapacity' => match ($event) { 'quota' => 12, 'race' => 3, default => 2 },
+            'price' => $event === 'free' ? '0' : '12.34', 'hallCapacity' => match ($event) {
+                'quota' => 12, 'race' => 3, default => 2
+            },
             'registrationOpensAt' => $event === 'closed' ? '2099-01-01T00:00:00Z' : '2000-01-01T00:00:00Z',
             'startsAt' => $event === 'soon' ? gmdate(DATE_ATOM, time() + 900) : '2100-01-01T00:00:00Z'];
     }
@@ -114,21 +134,23 @@ try {
     assert(array_slice($access('race'), 0, 2) === [403, ['available' => false]]);
     assert($post('race', 'disabled', $rows)[0] === 403);
     assert($state() === $initial);
-    assert($access('free')[1] === ['available' => true, 'format' => 'onsite','bookerEmail'=>'owner@example.invalid']);
+    assert($access('free')[1] === ['available' => true, 'format' => 'onsite','bookerEmail' => 'owner@example.invalid']);
     [$code, $free] = callApi('free', 'registrations', $cookie, 'free', people(1));
     assert($code === 200 && $free === ['groupId' => $free['groupId'], 'status' => 'confirmed'] && $posts() === []);
 
     $flags(true);
     [$code, $terms] = $access('race');
-    assert($access('closed')[1]['reason']==='not_open_yet' && $access('soon')[1]['reason']==='closed');
-    assert($code === 200 && $terms == ['available' => true, 'format' => 'onsite', 'kind' => 'paid', 'price' => '12.34','bookerEmail'=>'owner@example.invalid']
+    assert($access('closed')[1]['reason'] === 'not_open_yet' && $access('soon')[1]['reason'] === 'closed');
+    assert($code === 200 && $terms == ['available' => true, 'format' => 'onsite', 'kind' => 'paid', 'price' => '12.34','bookerEmail' => 'owner@example.invalid']
         && $terms['available'] === true && $terms['price'] === '12.34');
     $clearWindow();
     $before = $state();
     assert($post('race', '', $rows)[0] === 400);
     assert($post('race', 'bad', [['name' => 'Имя', 'email' => 'bad', 'mode' => 'hall']])[0] === 422);
     assert(callApi('race', 'paid-checkout', $cookie, 'spoof', $rows, extra: ['price' => '0'])[0] === 422);
-    foreach (['closed','soon'] as $event) assert(array_slice($post($event, 'closed', $rows), 0, 2) === [409, ['error' => 'registration_closed']]);
+    foreach (['closed','soon'] as $event) {
+        assert(array_slice($post($event, 'closed', $rows), 0, 2) === [409, ['error' => 'registration_closed']]);
+    }
     [$code, $error, $wait] = $post('race', 'limited', $rows);
     assert($code === 429 && $error['error'] === 'rate_limited' && $wait >= 1 && $wait <= 60);
     assert($state() === $before);
@@ -153,7 +175,9 @@ try {
     do {
         $db->query('SELECT pg_stat_clear_snapshot()');
         $waiting = $db->query("SELECT count(*) FROM pg_stat_activity WHERE application_name='$schema' AND wait_event_type='Lock'")->fetchColumn();
-        if ($waiting === 2) break;
+        if ($waiting === 2) {
+            break;
+        }
         usleep(10000);
     } while (microtime(true) < $deadline);
     $db->commit();
@@ -179,20 +203,26 @@ try {
     $id = $attempt[0]['gateway_payment_id'];
     assert($reply['confirmationUrl'] === "https://pay.invalid/pay/$id");
     assert(count(glob("$dir/receipt-*")) === 1 && count($posts()) === 1);
-    foreach ($posts() as $line) assert(json_decode($line, true) === [$hold, $attempt[0]['request_body']]);
+    foreach ($posts() as $line) {
+        assert(json_decode($line, true) === [$hold, $attempt[0]['request_body']]);
+    }
     $body = json_decode($attempt[0]['request_body'], true);
     assert($body['amount']['value'] === '24.68' && $body['amount']['currency'] === 'RUB'
         && $body['return_url'] === 'https://web.invalid/me/events/race?lang=en');
-    $snapshot=$state();
-    $kernel=new Kernel('paid_checkout_test',false);
-    for ($i=0;$i<2;$i++) {
-        $read=$kernel->handle(Request::create('/api/v1/me/events/race','GET',cookies:['__Host-eventhub'=>$cookie],
-            server:['HTTP_ORIGIN'=>'https://web.invalid']));
-        $personal=json_decode($read->getContent(),true,flags:JSON_THROW_ON_ERROR)['holds'];
-        assert(count($personal)===1 && $personal[0]['id']===$hold && $personal[0]['amount']==='24.68');
-        assert($personal[0]['status']==='awaiting_payment' && $personal[0]['paymentUrl']===$reply['confirmationUrl']);
+    $snapshot = $state();
+    $kernel = new Kernel('paid_checkout_test', false);
+    for ($i = 0;$i < 2;$i++) {
+        $read = $kernel->handle(Request::create(
+            '/api/v1/me/events/race',
+            'GET',
+            cookies:['__Host-eventhub' => $cookie],
+            server:['HTTP_ORIGIN' => 'https://web.invalid']
+        ));
+        $personal = json_decode($read->getContent(), true, flags:JSON_THROW_ON_ERROR)['holds'];
+        assert(count($personal) === 1 && $personal[0]['id'] === $hold && $personal[0]['amount'] === '24.68');
+        assert($personal[0]['status'] === 'awaiting_payment' && $personal[0]['paymentUrl'] === $reply['confirmationUrl']);
     }
-    assert($state()===$snapshot);
+    assert($state() === $snapshot);
     assert($db->query("SELECT count(*) FROM seat_allocations a JOIN paid_hold_requests h
         ON a.allocation_key=h.hold_id::text AND a.expires_at=h.expires_at WHERE h.event_id='race'")->fetchColumn() === 2);
     assert($state()[0] === [1, 3, 1, 1, 1]); // Две брони мест плюс одна бесплатная запись.
@@ -245,15 +275,27 @@ try {
     assert($code === 202 && $r['status'] === 'checking' && !array_key_exists('confirmationUrl', $r));
     echo "Проверены допуск, контракт, конкуренция, возобновление и истечение платной команды.\n";
 } finally {
-    if ($db->inTransaction()) $db->rollBack();
-    foreach ($workers as [$p, $pipe]) {
-        if (is_resource($p)) { proc_terminate($p); proc_close($p); }
-        if (is_resource($pipe)) fclose($pipe);
+    if ($db->inTransaction()) {
+        $db->rollBack();
     }
-    if (is_resource($server)) { proc_terminate($server); proc_close($server); }
+    foreach ($workers as [$p, $pipe]) {
+        if (is_resource($p)) {
+            proc_terminate($p);
+            proc_close($p);
+        }
+        if (is_resource($pipe)) {
+            fclose($pipe);
+        }
+    }
+    if (is_resource($server)) {
+        proc_terminate($server);
+        proc_close($server);
+    }
     $db->exec("DROP SCHEMA $schema CASCADE");
     if (isset($ownsDir)) {
-        foreach (glob("$dir/*") as $file) unlink($file);
+        foreach (glob("$dir/*") as $file) {
+            unlink($file);
+        }
         rmdir($dir);
     }
 }

@@ -8,7 +8,9 @@ use GuzzleHttp\Exception\TransferException;
 final class GroupPayment
 {
     /** Клиент настроен на доверенный адрес шлюза и Basic-аутентификацию магазина. */
-    public function __construct(private \PDO $db, private ClientInterface $gateway) {}
+    public function __construct(private \PDO $db, private ClientInterface $gateway)
+    {
+    }
 
     /** Повтор из браузера только читает попытку; неизвестный результат проверяет обработчик сверки. */
     public function checkout(string $event, string $hold, string $returnUrl, string $publicOrigin): ?string
@@ -17,7 +19,9 @@ final class GroupPayment
             try {
                 $this->send($event, $hold);
             } catch (\DomainException $error) {
-                if ($error->getMessage() !== 'payment_result_unknown') throw $error;
+                if ($error->getMessage() !== 'payment_result_unknown') {
+                    throw $error;
+                }
             }
         }
         $query = $this->db->prepare("SELECT CASE WHEN p.creation_response->>'status' = 'pending'
@@ -29,9 +33,13 @@ final class GroupPayment
             WHERE h.event_id=? AND h.hold_id=?");
         $query->execute([$event, $hold]);
         $attempt = $query->fetch();
-        if (!$attempt) throw new \DomainException('payment_unavailable');
+        if (!$attempt) {
+            throw new \DomainException('payment_unavailable');
+        }
         if (!$attempt['active'] || $attempt['captured_at'] !== null || $attempt['nonpayment_confirmed_at'] !== null
-            || !$attempt['gateway_payment_id']) return null;
+            || !$attempt['gateway_payment_id']) {
+            return null;
+        }
         // У двойника единственная страница оплаты; не отдаём в браузер произвольный URL.
         $expected = $publicOrigin.'/pay/'.$attempt['gateway_payment_id'];
         return $attempt['url'] === $expected ? $expected : null;
@@ -51,16 +59,22 @@ final class GroupPayment
             WHERE h.event_id=? AND h.hold_id=? AND h.withdrawal_requested_at IS NULL');
         $query->execute([$event, $hold]);
         $attempt = $query->fetch();
-        if (!$attempt || $attempt['nonpayment_confirmed_at'] !== null) throw new \DomainException('payment_unavailable');
-        if ($attempt['gateway_payment_id'] !== null) return $attempt['gateway_payment_id'];
+        if (!$attempt || $attempt['nonpayment_confirmed_at'] !== null) {
+            throw new \DomainException('payment_unavailable');
+        }
+        if ($attempt['gateway_payment_id'] !== null) {
+            return $attempt['gateway_payment_id'];
+        }
         // Просроченный повтор POST мог бы впервые создать платёж. Здесь нужна сверка, а не новый POST.
-        if (!$attempt['active'] || $attempt['request_body'] === null) throw new \DomainException('payment_result_unknown');
+        if (!$attempt['active'] || $attempt['request_body'] === null) {
+            throw new \DomainException('payment_result_unknown');
+        }
         $expected = json_decode($attempt['request_body'], true, flags: JSON_THROW_ON_ERROR);
         try {
             $reply = $this->gateway->request('POST', '/v1/payments', [
-                'headers'=>['Idempotency-Key'=>$attempt['hold_id'], 'Content-Type'=>'application/json'],
-                'body'=>$attempt['request_body'], 'timeout'=>3, 'connect_timeout'=>2,
-                'allow_redirects'=>false, 'http_errors'=>false,
+                'headers' => ['Idempotency-Key' => $attempt['hold_id'], 'Content-Type' => 'application/json'],
+                'body' => $attempt['request_body'], 'timeout' => 3, 'connect_timeout' => 2,
+                'allow_redirects' => false, 'http_errors' => false,
             ]);
         } catch (TransferException $error) {
             throw new \DomainException('payment_result_unknown', previous: $error);
@@ -78,7 +92,9 @@ final class GroupPayment
         $save = $this->db->prepare('UPDATE paid_payment_attempts SET gateway_payment_id=?, creation_response=?::jsonb
             WHERE hold_id=? AND nonpayment_confirmed_at IS NULL AND (gateway_payment_id IS NULL OR gateway_payment_id=?)');
         $save->execute([$id, $raw, $attempt['hold_id'], $id]);
-        if ($save->rowCount() !== 1) throw new \DomainException('payment_result_unknown');
+        if ($save->rowCount() !== 1) {
+            throw new \DomainException('payment_result_unknown');
+        }
         return $id;
     }
 }

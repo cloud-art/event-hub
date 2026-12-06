@@ -7,11 +7,17 @@ final class AccountOrigin
     public static function browserOrigin(array $headers): ?string
     {
         $site = getenv('ACCOUNT_WEB_ORIGIN');
-        if (!$site || !self::allowed($site) || count($headers) !== 1) return null;
-        if ($headers === [$site]) return $site;
+        if (!$site || !self::allowed($site) || count($headers) !== 1) {
+            return null;
+        }
+        if ($headers === [$site]) {
+            return $site;
+        }
         if (getenv('EVENTHUB_DEV_ALIASES') === '1' && str_starts_with($site, 'http://localhost:')) {
             $alias = str_replace('localhost', '127.0.0.1', $site);
-            if ($headers === [$alias]) return $alias;
+            if ($headers === [$alias]) {
+                return $alias;
+            }
         }
         return null;
     }

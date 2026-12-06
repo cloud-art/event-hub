@@ -30,7 +30,9 @@ if ($saved !== $raw) {
     http_response_code(409);
     return;
 }
-if ($mode === 'timeout') sleep(5); // Платёж сохранён до таймаута клиента (3 секунды).
+if ($mode === 'timeout') {
+    sleep(5);
+} // Платёж сохранён до таймаута клиента (3 секунды).
 $origin = $mode === 'wrong-origin' ? 'https://other.invalid' : getenv('GATEWAY_PUBLIC_ORIGIN');
 header('Content-Type: application/json');
 echo json_encode(['id' => $id, 'status' => 'pending', 'amount' => $body['amount'],

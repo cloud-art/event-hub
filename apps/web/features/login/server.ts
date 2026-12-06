@@ -11,17 +11,30 @@ export async function loginProps({ query, req, res, resolvedUrl }: GetServerSide
   if (lang === "en" && !target.searchParams.has("lang")) target.searchParams.set("lang", lang);
   const id = /^\/events\/([a-z0-9-]+)\/?$/.exec(target.pathname)?.[1];
   const event = id ? await detail(id, lang).catch(() => null) : null;
-  return { props: {
-    event: event && typeof event === "object" ? {
-      title: event.title, city: event.city, venue: event.venue,
-      time: eventStamp(event.startsAt, event.format === "online" ? "Europe/Moscow" : event.timezone, lang),
-      theme: event.filterValues?.theme ?? event.theme ?? "", fallbackFields: event.fallbackFields ?? [],
-    } : null,
-    apiOrigin: accountApiOrigin(req.headers.host),
-    recoveryEnabled: !!recoveryPaths(),
-    returnPath: target.pathname + target.search + target.hash,
-    lang, resolvedUrl,
-  } };
+  return {
+    props: {
+      event:
+        event && typeof event === "object"
+          ? {
+              title: event.title,
+              city: event.city,
+              venue: event.venue,
+              time: eventStamp(
+                event.startsAt,
+                event.format === "online" ? "Europe/Moscow" : event.timezone,
+                lang,
+              ),
+              theme: event.filterValues?.theme ?? event.theme ?? "",
+              fallbackFields: event.fallbackFields ?? [],
+            }
+          : null,
+      apiOrigin: accountApiOrigin(req.headers.host),
+      recoveryEnabled: !!recoveryPaths(),
+      returnPath: target.pathname + target.search + target.hash,
+      lang,
+      resolvedUrl,
+    },
+  };
 }
 
 // Пути включает окружение только после публикации обеих операций Symfony.
@@ -29,5 +42,7 @@ export function recoveryPaths() {
   const request = process.env.ACCOUNT_RECOVERY_REQUEST_PATH;
   const reset = process.env.ACCOUNT_RECOVERY_RESET_PATH;
   const path = /^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/;
-  return request && reset && request !== reset && path.test(request) && path.test(reset) ? { request, reset } : null;
+  return request && reset && request !== reset && path.test(request) && path.test(reset)
+    ? { request, reset }
+    : null;
 }

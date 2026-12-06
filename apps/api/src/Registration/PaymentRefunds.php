@@ -7,7 +7,9 @@ use GuzzleHttp\Exception\TransferException;
 
 final class PaymentRefunds
 {
-    public function __construct(private \PDO $db, private ClientInterface $gateway) {}
+    public function __construct(private \PDO $db, private ClientInterface $gateway)
+    {
+    }
 
     public function processNext(): bool
     {
@@ -16,22 +18,26 @@ final class PaymentRefunds
             ORDER BY available_at,operation_key LIMIT 1 FOR UPDATE SKIP LOCKED)
             UPDATE payment_refunds r SET available_at=now()+interval '1 minute' FROM next
             WHERE r.operation_key=next.operation_key RETURNING r.*")->fetch();
-        if (!$job) return false;
+        if (!$job) {
+            return false;
+        }
         try {
-            $reply = $this->gateway->request('POST','/v1/refunds', [
-                'headers'=>['Idempotency-Key'=>$job['operation_key'],'Content-Type'=>'application/json'],
-                'body'=>$job['request_body'],'timeout'=>3,'connect_timeout'=>2,'allow_redirects'=>false,'http_errors'=>false,
+            $reply = $this->gateway->request('POST', '/v1/refunds', [
+                'headers' => ['Idempotency-Key' => $job['operation_key'],'Content-Type' => 'application/json'],
+                'body' => $job['request_body'],'timeout' => 3,'connect_timeout' => 2,'allow_redirects' => false,'http_errors' => false,
             ]);
         } catch (TransferException) {
             return true; // Результат неизвестен: повторим те же байты с тем же ключом.
         }
         $status = $reply->getStatusCode();
-        if ($status >= 500 || in_array($status,[408,429],true)) return true;
-        $body = json_decode((string)$reply->getBody(),true);
-        $expected = json_decode($job['request_body'],true,flags:JSON_THROW_ON_ERROR)['amount'];
+        if ($status >= 500 || in_array($status, [408,429], true)) {
+            return true;
+        }
+        $body = json_decode((string)$reply->getBody(), true);
+        $expected = json_decode($job['request_body'], true, flags:JSON_THROW_ON_ERROR)['amount'];
         if ($status === 200 && ($body['status'] ?? null) === 'succeeded' && ($body['payment_id'] ?? null) === $job['payment_id']
             && ($body['amount']['value'] ?? null) === $expected['value'] && ($body['amount']['currency'] ?? null) === $expected['currency']
-            && is_string($body['id'] ?? null) && preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD',$body['id'])) {
+            && is_string($body['id'] ?? null) && preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD', $body['id'])) {
             $this->db->prepare('UPDATE payment_refunds SET refund_id=? WHERE operation_key=? AND refund_id IS NULL')
                 ->execute([$body['id'],$job['operation_key']]);
         } else {
@@ -51,10 +57,16 @@ final class PaymentRefunds
             ORDER BY r.mail_available_at,r.payment_id LIMIT 1 FOR UPDATE OF r SKIP LOCKED)
             UPDATE payment_refunds r SET mail_available_at=now()+interval '1 minute' FROM next
             WHERE r.operation_key=next.operation_key RETURNING r.refund_id,r.registration_id,next.email")->fetch();
-        if (!$job) return false;
-        $error = RegistrationMail::send($smtp,$job['email'],'Оплата возвращена',
+        if (!$job) {
+            return false;
+        }
+        $error = RegistrationMail::send(
+            $smtp,
+            $job['email'],
+            'Оплата возвращена',
             $job['registration_id'] === null ? 'Оплата возвращена полностью.' : 'Стоимость отменённого места возвращена.',
-            'refund-'.$job['refund_id']);
+            'refund-'.$job['refund_id']
+        );
         if ($error === null) {
             $this->db->prepare('UPDATE payment_refunds SET mail_sent_at=now() WHERE refund_id=?')->execute([$job['refund_id']]);
         } else {

@@ -3,10 +3,14 @@
 use App\Registration\RegistrationRateLimit;
 
 require dirname(__DIR__).'/vendor/autoload.php';
-if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нужен -d zend.assertions=1');
+if ((int) ini_get('zend.assertions') !== 1) {
+    throw new RuntimeException('Нужен -d zend.assertions=1');
+}
 $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
 $limit = new RegistrationRateLimit($db);
-if (($argv[1] ?? '') === 'worker') exit($limit->consume('1'));
+if (($argv[1] ?? '') === 'worker') {
+    exit($limit->consume('1'));
+}
 $schema = 'rate_test_'.bin2hex(random_bytes(6));
 $db->exec("CREATE SCHEMA $schema");
 $workers = [];
@@ -14,9 +18,13 @@ try {
     $db->exec("SET search_path TO $schema");
     putenv("PGOPTIONS=-c search_path=$schema -c statement_timeout=10000");
     putenv("PGAPPNAME=$schema");
-    foreach (['007_accounts','010_registration_attempts'] as $name) $db->exec(file_get_contents("migrations/$name.sql"));
+    foreach (['007_accounts','010_registration_attempts'] as $name) {
+        $db->exec(file_get_contents("migrations/$name.sql"));
+    }
     $db->exec("INSERT INTO accounts(email,password_hash) VALUES ('one@example.invalid','test'),('two@example.invalid','test')");
-    for ($i = 0; $i < 4; ++$i) assert($limit->consume('1') === 0);
+    for ($i = 0; $i < 4; ++$i) {
+        assert($limit->consume('1') === 0);
+    }
     $db->beginTransaction();
     $db->query('SELECT id FROM accounts WHERE id=1 FOR UPDATE')->fetchColumn();
     for ($i = 0; $i < 2; ++$i) {
@@ -26,7 +34,9 @@ try {
     do {
         $db->query('SELECT pg_stat_clear_snapshot()');
         $waiting = $db->query("SELECT count(*) FROM pg_stat_activity WHERE application_name='$schema' AND wait_event_type='Lock'")->fetchColumn();
-        if ($waiting == 2) break;
+        if ($waiting == 2) {
+            break;
+        }
         usleep(20000);
     } while (microtime(true) < $until);
     $db->commit();
@@ -41,7 +51,11 @@ try {
     assert($limit->consume('1') === 0 && $limit->consume('1') > 0);
     echo "Из двух параллельных попыток прошла одна; окна аккаунтов и освобождение одной попытки проверены.\n";
 } finally {
-    if ($db->inTransaction()) $db->rollBack();
-    foreach ($workers as $worker) proc_close($worker);
+    if ($db->inTransaction()) {
+        $db->rollBack();
+    }
+    foreach ($workers as $worker) {
+        proc_close($worker);
+    }
     $db->exec("DROP SCHEMA $schema CASCADE");
 }

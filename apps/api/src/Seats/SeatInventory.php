@@ -11,7 +11,9 @@ final class SeatInventory
         )
         SQL;
     private const PARTICIPANT_KEY = "CASE WHEN position('@' IN participant) > 0 THEN lower(participant COLLATE \"C\") ELSE participant END";
-    public function __construct(private \PDO $db) {}
+    public function __construct(private \PDO $db)
+    {
+    }
 
     public function availability(string $id): array|string|null
     {
@@ -24,7 +26,9 @@ final class SeatInventory
             .self::HALL_BALANCE_SQL.' AS balance FROM events WHERE id = ?');
         $query->execute([$id]);
         $row = $query->fetch(\PDO::FETCH_ASSOC);
-        if (!$row || (!$includeUnpublished && !$row['published'])) return ($row['withdrawn'] ?? false) ? 'gone' : null;
+        if (!$row || (!$includeUnpublished && !$row['published'])) {
+            return ($row['withdrawn'] ?? false) ? 'gone' : null;
+        }
         $known = in_array($row['format'], ['hybrid', 'onsite'], true) && $row['balance'] !== null;
         return [
             'remaining' => $known ? max(0, (int) $row['balance']) : null,
@@ -49,7 +53,9 @@ final class SeatInventory
 
     public function allocateInTransaction(string $id, string $key, array $participants, bool $hold, ?string $booker = null, ?string $expiresAt = null): string
     {
-        if (!$this->db->inTransaction()) throw new \LogicException('Для выделения мест нужна транзакция.');
+        if (!$this->db->inTransaction()) {
+            throw new \LogicException('Для выделения мест нужна транзакция.');
+        }
         if ($key === '' || !$participants || count($participants) > 10) {
             throw new \InvalidArgumentException('Некорректная команда выделения мест.');
         }
@@ -64,7 +70,9 @@ final class SeatInventory
         $prior = $this->db->prepare('SELECT result, request = ?::jsonb AS matches FROM seat_commands WHERE event_id = ? AND command_key = ?');
         $prior->execute([$request, $id, $key]);
         if ($row = $prior->fetch()) {
-            if (!$row['matches']) throw new \DomainException('Ключ уже использован другой командой.');
+            if (!$row['matches']) {
+                throw new \DomainException('Ключ уже использован другой командой.');
+            }
             return $row['result'];
         }
         $result = $this->assign($id, $key, $participants, $hold, $booker, $expiresAt, false);
@@ -75,14 +83,22 @@ final class SeatInventory
     /** После фиксации captured_at истёкшие места этой брони больше не считаются спорными. */
     public function recoverInTransaction(string $id, string $hold, array $participants, string $booker): string
     {
-        if (!$this->db->inTransaction()) throw new \LogicException('Для восстановления нужна транзакция.');
+        if (!$this->db->inTransaction()) {
+            throw new \LogicException('Для восстановления нужна транзакция.');
+        }
         $this->lock($id);
         return $this->assign($id, $hold, $participants, false, $booker, null, true);
     }
 
-    private function assign(string $id, string $key, array $participants, bool $hold,
-        ?string $booker, ?string $expiresAt, bool $includeUnpublished): string
-    {
+    private function assign(
+        string $id,
+        string $key,
+        array $participants,
+        bool $hold,
+        ?string $booker,
+        ?string $expiresAt,
+        bool $includeUnpublished
+    ): string {
         $keys = [];
         foreach ($participants as $person => $mode) {
             $canonical = str_contains((string)$person, '@') ? strtolower((string)$person) : $person;
@@ -109,7 +125,9 @@ final class SeatInventory
             if ($booker !== null) {
                 $count = $this->db->prepare('SELECT count(*) FROM seat_allocations WHERE event_id = ? AND booker_id = ?');
                 $count->execute([$id, $booker]);
-                if ($count->fetchColumn() + count($keys) > 10) $result = 'group_limit';
+                if ($count->fetchColumn() + count($keys) > 10) {
+                    $result = 'group_limit';
+                }
             }
         }
         if ($result === 'allocated') {
@@ -122,7 +140,9 @@ final class SeatInventory
             } else {
                 $expiry = $hold ? ($expiresAt ?? $this->db->query("SELECT statement_timestamp() + interval '15 minutes'")->fetchColumn()) : null;
                 $insert = $this->db->prepare('INSERT INTO seat_allocations(event_id, allocation_key, participant, mode, expires_at, booker_id) VALUES (?, ?, ?, ?, ?, ?)');
-                foreach ($participants as $person => $mode) $insert->execute([$id, $key, $person, $mode, $expiry, $booker]);
+                foreach ($participants as $person => $mode) {
+                    $insert->execute([$id, $key, $person, $mode, $expiry, $booker]);
+                }
             }
         }
         return $result;
@@ -146,7 +166,9 @@ final class SeatInventory
             $sql = $confirm ? 'UPDATE seat_allocations SET expires_at = NULL' : 'DELETE FROM seat_allocations';
             $sql .= ' WHERE event_id = ? AND allocation_key = ? AND '.self::PARTICIPANT_KEY.' = ?';
             $sql .= ' AND NOT payment_unresolved(event_id, allocation_key)';
-            if ($confirm) $sql .= ' AND (expires_at IS NULL OR expires_at > statement_timestamp())';
+            if ($confirm) {
+                $sql .= ' AND (expires_at IS NULL OR expires_at > statement_timestamp())';
+            }
             $query = $this->db->prepare($sql);
             $query->execute([$id, $allocation, str_contains($participant, '@') ? strtolower($participant) : $participant]);
             $this->db->commit();
@@ -161,6 +183,8 @@ final class SeatInventory
     {
         $query = $this->db->prepare('SELECT id FROM events WHERE id = ? FOR UPDATE');
         $query->execute([$id]);
-        if ($query->fetchColumn() === false) throw new \DomainException('Неизвестное мероприятие.');
+        if ($query->fetchColumn() === false) {
+            throw new \DomainException('Неизвестное мероприятие.');
+        }
     }
 }

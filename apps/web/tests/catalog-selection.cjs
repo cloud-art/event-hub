@@ -1,82 +1,123 @@
-const assert = require('node:assert/strict');
-const { chromium } = require('/opt/node_modules/playwright-core');
+const assert = require("node:assert/strict");
+const { chromium } = require("/opt/node_modules/playwright-core");
 
 // Сценарий для отдельного Битрикса: между двумя фазами снять print-studio с публикации.
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium' });
+  const browser = await chromium.launch({ executablePath: "/usr/bin/chromium" });
   try {
-    const root = process.env.WEB_URL || 'http://web:3000';
-    const seedEvents = process.env.REVIEW_ONLINE === '1' ? ['review-online', 'print-studio', 'city-archive'] : ['print-studio', 'city-archive'];
-    const p = await browser.newPage({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Kaliningrad' });
-    const q = p.locator('[name=q]');
-    const ids = page => page.locator('.catalog a[href^="/events/"]').evaluateAll(links =>
-      links.map(a => new URL(a.href).pathname.split('/').pop()));
-    const wait = async page => {
-      await page.getByRole('heading', {level:1}).waitFor();
-      if (page.viewportSize().width < 768 && !await page.locator('details.peer').evaluate(el => el.open))
-        await page.locator('[aria-controls=catalog-extra-filters]').click();
-      await page.locator('form [name=q]').waitFor();
+    const root = process.env.WEB_URL || "http://web:3000";
+    const seedEvents =
+      process.env.REVIEW_ONLINE === "1"
+        ? ["review-online", "print-studio", "city-archive"]
+        : ["print-studio", "city-archive"];
+    const p = await browser.newPage({
+      viewport: { width: 360, height: 800 },
+      timezoneId: "Europe/Kaliningrad",
+    });
+    const q = p.locator("[name=q]");
+    const ids = (page) =>
+      page
+        .locator('.catalog a[href^="/events/"]')
+        .evaluateAll((links) => links.map((a) => new URL(a.href).pathname.split("/").pop()));
+    const wait = async (page) => {
+      await page.getByRole("heading", { level: 1 }).waitFor();
+      if (
+        page.viewportSize().width < 768 &&
+        !(await page.locator("details.peer").evaluate((el) => el.open))
+      )
+        await page.locator("[aria-controls=catalog-extra-filters]").click();
+      await page.locator("form [name=q]").waitFor();
     };
     const submit = async () => {
-      await Promise.all([p.waitForNavigation(), p.locator('form').getByRole('button', { name: /найти|применить|показать/i }).click()]);
+      await Promise.all([
+        p.waitForNavigation(),
+        p
+          .locator("form")
+          .getByRole("button", { name: /найти|применить|показать/i })
+          .click(),
+      ]);
       await wait(p);
     };
-    if (process.argv[2] === 'unavailable') {
+    if (process.argv[2] === "unavailable") {
       await p.goto(root);
-      await p.getByRole('alert').filter({ hasText: /не удалось/i }).waitFor();
+      await p
+        .getByRole("alert")
+        .filter({ hasText: /не удалось/i })
+        .waitFor();
       assert.deepEqual(await ids(p), []);
-      console.log('Недоступный API: сообщение об ошибке, не пустая подборка.');
+      console.log("Недоступный API: сообщение об ошибке, не пустая подборка.");
       return;
     }
-    if (process.argv[2] === 'after') {
+    if (process.argv[2] === "after") {
       const url = new URL(process.env.SELECTION_URL);
       assert.equal(url.origin, new URL(root).origin);
       await p.goto(url.href);
       await wait(p);
-      assert.deepEqual(await ids(p), ['city-archive']);
-      assert.equal(await p.locator('[name=from]').inputValue(), '2026-01-01');
-      console.log('После снятия публикации: та же ссылка, только city-archive.');
+      assert.deepEqual(await ids(p), ["city-archive"]);
+      assert.equal(await p.locator("[name=from]").inputValue(), "2026-01-01");
+      console.log("После снятия публикации: та же ссылка, только city-archive.");
       return;
     }
     await p.goto(root);
     await wait(p);
-    await q.fill('встреча');
-    await p.locator('#catalog-dates summary').click();
-    await p.locator('[name=from]').fill('2026-01-01');
+    await q.fill("встреча");
+    await p.locator("#catalog-dates summary").click();
+    await p.locator("[name=from]").fill("2026-01-01");
     await submit();
     const url = p.url();
     assert.deepEqual(await ids(p), seedEvents);
-    const second = await browser.newPage({ timezoneId: 'Asia/Vladivostok' });
+    const second = await browser.newPage({ timezoneId: "Asia/Vladivostok" });
     await second.goto(url);
     await wait(second);
-    const fields = page => page.locator('form').first().evaluate(f => [...new FormData(f).entries()]);
+    const fields = (page) =>
+      page
+        .locator("form")
+        .first()
+        .evaluate((f) => [...new FormData(f).entries()]);
     assert.deepEqual(await fields(second), await fields(p));
     assert.deepEqual(await ids(second), await ids(p));
     const filtered = new URL(url);
-    const printDate = process.env.PRINT_DATE || '2026-12-06';
-    for (const [k,v] of Object.entries({q:'оттиска', city:'Казань', from:printDate, to:printDate, theme:'Печать', seats:'1', sort:'start'}))
-      filtered.searchParams.set(k,v);
+    const printDate = process.env.PRINT_DATE || "2026-12-06";
+    for (const [k, v] of Object.entries({
+      q: "оттиска",
+      city: "Казань",
+      from: printDate,
+      to: printDate,
+      theme: "Печать",
+      seats: "1",
+      sort: "start",
+    }))
+      filtered.searchParams.set(k, v);
     await second.goto(filtered.href);
     await wait(second);
-    assert.deepEqual(await ids(second), ['print-studio']);
-    assert.equal(await second.locator('[name=seats]').isChecked(), true);
-    await q.fill('архив');
+    assert.deepEqual(await ids(second), ["print-studio"]);
+    assert.equal(await second.locator("[name=seats]").isChecked(), true);
+    await q.fill("архив");
     await submit();
-    assert.deepEqual(await ids(p), ['city-archive']);
-    await q.fill('нетсовпадений0312');
+    assert.deepEqual(await ids(p), ["city-archive"]);
+    await q.fill("нетсовпадений0312");
     await submit();
     assert.deepEqual(await ids(p), []);
-    assert.equal(await p.getByRole('main').getByRole('alert').count(), 0);
-    await p.getByRole('main').getByRole('status').filter({ hasText: 'По заданным условиям ничего не найдено.' }).waitFor();
+    assert.equal(await p.getByRole("main").getByRole("alert").count(), 0);
+    await p
+      .getByRole("main")
+      .getByRole("status")
+      .filter({ hasText: "По заданным условиям ничего не найдено." })
+      .waitFor();
     await p.goBack();
     await wait(p);
-    assert.deepEqual(await ids(p), ['city-archive']);
-    const reset = p.getByRole('link', { name: /сбросить/i });
+    assert.deepEqual(await ids(p), ["city-archive"]);
+    const reset = p.getByRole("link", { name: /сбросить/i });
     await reset.click();
-    await p.waitForURL(new URL('/#catalog-query', root).href);
+    await p.waitForURL(new URL("/#catalog-query", root).href);
     await wait(p);
-    assert.equal(await q.inputValue(), '');
+    assert.equal(await q.inputValue(), "");
     assert.deepEqual(await ids(p), seedEvents);
     console.log(url);
-  } finally { await browser.close(); }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -9,9 +9,15 @@ export async function getServerSideProps(ctx: GetServerSidePropsContext) {
   return loginProps(ctx);
 }
 
-export default function ConfirmEmail({ event, lang, returnPath }: InferGetServerSidePropsType<typeof getServerSideProps>) {
+export default function ConfirmEmail({
+  event,
+  lang,
+  returnPath,
+}: InferGetServerSidePropsType<typeof getServerSideProps>) {
   const en = lang === "en";
-  const [state, setState] = useState<"loading" | "ready" | "pending" | "invalid" | "error" | "done">("loading");
+  const [state, setState] = useState<
+    "loading" | "ready" | "pending" | "invalid" | "error" | "done"
+  >("loading");
   const token = useRef("");
   useEffect(() => {
     token.current ||= location.hash.slice(1);
@@ -22,17 +28,55 @@ export default function ConfirmEmail({ event, lang, returnPath }: InferGetServer
     if (state !== "ready" && state !== "error") return;
     setState("pending");
     try {
-      const r = await fetch("/api/accounts/confirm-email", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: token.current }), redirect: "error", signal: AbortSignal.timeout(10000) });
+      const r = await fetch("/api/accounts/confirm-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: token.current }),
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
+      });
       if (r.status === 204 || r.status === 400) token.current = "";
       setState(r.status === 204 ? "done" : r.status === 400 ? "invalid" : "error");
-    } catch { setState("error"); }
+    } catch {
+      setState("error");
+    }
   }
-  return <AccountEntry event={event} lang={lang} returnPath={returnPath} title={en ? "Email verification" : "Подтверждение email"}>
-    {state === "invalid" ? <p role="alert">{en ? "This link is invalid or has expired." : "Ссылка недействительна или устарела."}</p>
-      : state === "done" ? <p role="status">{en ? "Email verified." : "Email подтверждён."}</p>
-      : <><Button type="button" disabled={state === "pending" || state === "loading"} onClick={confirm}>{en ? "Verify email" : "Подтвердить email"}</Button>
-        {state === "error" && <p role="alert">{en ? "Could not verify email. Please try again." : "Не удалось подтвердить email. Попробуйте ещё раз."}</p>}</>}
-    <p><a href={`/login?${new URLSearchParams({ lang, returnTo: returnPath })}`}>{en ? "Sign in" : "Войти"}</a></p>
-  </AccountEntry>;
+  return (
+    <AccountEntry
+      event={event}
+      lang={lang}
+      returnPath={returnPath}
+      title={en ? "Email verification" : "Подтверждение email"}
+    >
+      {state === "invalid" ? (
+        <p role="alert">
+          {en ? "This link is invalid or has expired." : "Ссылка недействительна или устарела."}
+        </p>
+      ) : state === "done" ? (
+        <p role="status">{en ? "Email verified." : "Email подтверждён."}</p>
+      ) : (
+        <>
+          <Button
+            type="button"
+            disabled={state === "pending" || state === "loading"}
+            onClick={confirm}
+          >
+            {en ? "Verify email" : "Подтвердить email"}
+          </Button>
+          {state === "error" && (
+            <p role="alert">
+              {en
+                ? "Could not verify email. Please try again."
+                : "Не удалось подтвердить email. Попробуйте ещё раз."}
+            </p>
+          )}
+        </>
+      )}
+      <p>
+        <a href={`/login?${new URLSearchParams({ lang, returnTo: returnPath })}`}>
+          {en ? "Sign in" : "Войти"}
+        </a>
+      </p>
+    </AccountEntry>
+  );
 }

@@ -9,7 +9,9 @@ use GuzzleHttp\Client;
 use Symfony\Component\HttpFoundation\Request;
 
 require dirname(__DIR__).'/vendor/autoload.php';
-if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нужен -d zend.assertions=1');
+if ((int) ini_get('zend.assertions') !== 1) {
+    throw new RuntimeException('Нужен -d zend.assertions=1');
+}
 $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
 $schema = 'flags_'.bin2hex(random_bytes(6));
 $db->exec("CREATE SCHEMA $schema");
@@ -31,8 +33,11 @@ try {
     $deadline = microtime(true) + 5;
     do {
         try {
-            if ($api->get('events/example')->getStatusCode() === 200) break;
-        } catch (\GuzzleHttp\Exception\ConnectException) {}
+            if ($api->get('events/example')->getStatusCode() === 200) {
+                break;
+            }
+        } catch (\GuzzleHttp\Exception\ConnectException) {
+        }
         usleep(50000);
     } while (microtime(true) < $deadline);
     $state = static function () use ($db, $api) {
@@ -51,7 +56,9 @@ try {
             $flags->sync($url, getenv('UNLEASH_CLIENT_TOKEN'));
             $config = json_decode($db->query('SELECT config FROM registration_flag_snapshot')->fetchColumn(), true);
             foreach ($config['features'] as $feature) {
-                if ($feature['name'] === "free-registration-$flag" && $feature['enabled'] === $enabled) return;
+                if ($feature['name'] === "free-registration-$flag" && $feature['enabled'] === $enabled) {
+                    return;
+                }
             }
             usleep(250000);
         } while (microtime(true) < $deadline);
@@ -60,7 +67,9 @@ try {
     $outage = static function () use ($flags) {
         try {
             $flags->sync('http://127.0.0.1:1/api/client/features', 'unavailable');
-        } catch (\GuzzleHttp\Exception\ConnectException) { return; }
+        } catch (\GuzzleHttp\Exception\ConnectException) {
+            return;
+        }
         throw new RuntimeException('Ожидался отказ соединения');
     };
     $outage();
@@ -85,8 +94,12 @@ try {
 
     $kernel = new Kernel('flag_test', false);
     $creds = ['email' => 'user@other.invalid', 'password' => 'тест'];
-    $post = fn ($path, $body, $headers = []) => $kernel->handle(Request::create('/api/v1/'.$path, 'POST',
-        server: ['CONTENT_TYPE' => 'application/json'] + $headers, content: json_encode($body)));
+    $post = fn ($path, $body, $headers = []) => $kernel->handle(Request::create(
+        '/api/v1/'.$path,
+        'POST',
+        server: ['CONTENT_TYPE' => 'application/json'] + $headers,
+        content: json_encode($body)
+    ));
     assert($post('accounts', $creds)->getStatusCode() === 202);
     assert($api->post('sessions/token', ['json' => $creds])->getStatusCode() === 401);
     assert($db->query('SELECT count(*) FROM account_sessions')->fetchColumn() === 0);
@@ -97,7 +110,9 @@ try {
     $register = static function (string $key, string $email, bool $session, array $extra = []) use ($api, $path, $pair) {
         $headers = ['Idempotency-Key' => $key, 'X-Verified-Booker-Id' => '999', 'X-Registration-Allowed' => 'true',
             'Cookie' => 'registration_allowed=true'];
-        if ($session) $headers['Authorization'] = 'Bearer '.$pair['access_token'];
+        if ($session) {
+            $headers['Authorization'] = 'Bearer '.$pair['access_token'];
+        }
         return $api->post($path, ['headers' => $headers, 'json' => ['participants' => [
             ['email' => $email, 'name' => 'Коллега', 'mode' => 'hall'],
         ]] + $extra]);
@@ -137,14 +152,20 @@ try {
     $login = $post('sessions/browser', $creds, $origin);
     assert($login->getStatusCode() === 204);
     $cookie = $login->headers->getCookies()[0];
-    $browser = fn ($headers, $method) => $kernel->handle(Request::create('/api/v1/'.$path, $method,
-        cookies: [$cookie->getName() => $cookie->getValue()], server: $headers));
+    $browser = fn ($headers, $method) => $kernel->handle(Request::create(
+        '/api/v1/'.$path,
+        $method,
+        cookies: [$cookie->getName() => $cookie->getValue()],
+        server: $headers
+    ));
     assert($browser($origin, 'OPTIONS')->getStatusCode() === 204);
     assert($browser([], 'POST')->getStatusCode() === 403);
     $reply = $browser($origin, 'POST');
     assert($reply->getStatusCode() === 400 && $reply->headers->get('Access-Control-Allow-Origin') === $origin['HTTP_ORIGIN']);
     // Две сессии одного аккаунта делят окно; OPTIONS и предыдущие отказы допуска его не расходуют.
-    for ($attempt = 3; $attempt <= 5; ++$attempt) assert($post($path, [], $auth)->getStatusCode() === 400);
+    for ($attempt = 3; $attempt <= 5; ++$attempt) {
+        assert($post($path, [], $auth)->getStatusCode() === 400);
+    }
     $limited = $browser($origin, 'POST');
     assert($limited->getStatusCode() === 429 && json_decode($limited->getContent(), true)['error'] === 'rate_limited');
     assert((int) $limited->headers->get('Retry-After') >= 1 && (int) $limited->headers->get('Retry-After') <= 60);

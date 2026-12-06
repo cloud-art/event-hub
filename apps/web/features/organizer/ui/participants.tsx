@@ -1,5 +1,10 @@
 import { FileDown } from "lucide-react";
-import { QueryClient, QueryClientProvider, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useInfiniteQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { organizerApi, OrganizerRequestError, type ExportJob } from "../api/organizer-events";
@@ -7,15 +12,33 @@ import { ParticipantsView } from "./participants-view";
 import type { PublicLang } from "../../../app/events";
 
 type ParticipantsProps = {
-  origin: string; id: string; cancelled: boolean; q: string; canCancel: boolean; onError: (error: unknown) => void; lang: PublicLang;
+  origin: string;
+  id: string;
+  cancelled: boolean;
+  q: string;
+  canCancel: boolean;
+  onError: (error: unknown) => void;
+  lang: PublicLang;
 };
 
 export function Participants(props: ParticipantsProps) {
   const [client] = useState(() => new QueryClient());
-  return <QueryClientProvider client={client}><ParticipantList {...props} /></QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      <ParticipantList {...props} />
+    </QueryClientProvider>
+  );
 }
 
-function ParticipantList({ origin, id, cancelled, q, canCancel, onError, lang }: ParticipantsProps) {
+function ParticipantList({
+  origin,
+  id,
+  cancelled,
+  q,
+  canCancel,
+  onError,
+  lang,
+}: ParticipantsProps) {
   const en = lang === "en";
   const scope = useRef<AbortController | null>(null);
   const client = useQueryClient();
@@ -23,8 +46,9 @@ function ParticipantList({ origin, id, cancelled, q, canCancel, onError, lang }:
   const pages = useInfiniteQuery({
     queryKey,
     initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) => organizerApi(origin, signal).participants(id, pageParam, cancelled, q || undefined),
-    getNextPageParam: (last, _pages, offset) => last.hasMore ? offset + 100 : undefined,
+    queryFn: ({ pageParam, signal }) =>
+      organizerApi(origin, signal).participants(id, pageParam, cancelled, q || undefined),
+    getNextPageParam: (last, _pages, offset) => (last.hasMore ? offset + 100 : undefined),
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: false,
@@ -34,11 +58,14 @@ function ParticipantList({ origin, id, cancelled, q, canCancel, onError, lang }:
   const [busy, setBusy] = useState(false);
   const [canceling, setCanceling] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
-  const fail = useCallback((signal: AbortSignal, error: unknown) => {
-    if (signal.aborted) return;
-    scope.current?.abort();
-    onError(error);
-  }, [onError]);
+  const fail = useCallback(
+    (signal: AbortSignal, error: unknown) => {
+      if (signal.aborted) return;
+      scope.current?.abort();
+      onError(error);
+    },
+    [onError],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,7 +85,9 @@ function ParticipantList({ origin, id, cancelled, q, canCancel, onError, lang }:
         const next = await organizerApi(origin, signal).status(id, job.id);
         if (signal.aborted) return;
         setJob(next);
-      } catch (error) { fail(signal, error); }
+      } catch (error) {
+        fail(signal, error);
+      }
     }, 2000);
     return () => clearTimeout(timer);
   }, [job, id, origin, fail]);
@@ -82,8 +111,11 @@ function ParticipantList({ origin, id, cancelled, q, canCancel, onError, lang }:
         if (signal.aborted) return;
         setJob(next);
       }
-    } catch (error) { fail(signal, error); }
-    finally { if (!signal.aborted) setBusy(false); }
+    } catch (error) {
+      fail(signal, error);
+    } finally {
+      if (!signal.aborted) setBusy(false);
+    }
   }
   async function cancelRegistration(registration: string) {
     if (canceling) return;
@@ -107,25 +139,61 @@ function ParticipantList({ origin, id, cancelled, q, canCancel, onError, lang }:
         throw new Error();
       }
     } catch {
-      if (!signal.aborted) setNotice(en ? "Could not cancel registration. Please try again." : "Не удалось отменить запись. Повторите попытку.");
+      if (!signal.aborted)
+        setNotice(
+          en
+            ? "Could not cancel registration. Please try again."
+            : "Не удалось отменить запись. Повторите попытку.",
+        );
     } finally {
       if (!signal.aborted) setCanceling(null);
     }
   }
   if (pages.isError) return null;
-  return <>
-    {notice && <p className="my-4 text-destructive" role="alert">{notice}</p>}
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground min-[851px]:ms-auto">
-      {job?.state === "queued" && <p role="status">{en ? "Preparing file…" : "Готовим файл…"}</p>}
-      {job?.state === "ready" && <p role="status">{en ? "File ready." : "Файл готов."}</p>}
-      {job?.state === "failed" && <p role="alert" className="text-destructive">{en ? "Could not prepare file." : "Не удалось подготовить файл."}</p>}
-      <Button variant="outline" disabled={busy || job?.state === "queued" || loading} onClick={exportFile}>
-        <FileDown aria-hidden="true" className="size-4 shrink-0" />
-        {job?.state === "ready" ? (en ? "Download CSV" : "Скачать CSV") : (en ? "Prepare CSV" : "Подготовить CSV")}
-      </Button>
-    </div>
-    <ParticipantsView rows={pages.data?.pages.flatMap(page => page.participants) ?? []} total={pages.data?.pages.at(-1)?.total} cancelledTotal={cancelled ? pages.data?.pages.at(-1)?.cancelledTotal : undefined} hasMore={pages.hasNextPage} loading={loading} lang={lang} canCancel={canCancel} canceling={canceling}
-      cancelRegistration={cancelRegistration}
-      loadMore={() => { void pages.fetchNextPage({ cancelRefetch: false }); }} />
-  </>;
+  return (
+    <>
+      {notice && (
+        <p className="my-4 text-destructive" role="alert">
+          {notice}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground min-[851px]:ms-auto">
+        {job?.state === "queued" && <p role="status">{en ? "Preparing file…" : "Готовим файл…"}</p>}
+        {job?.state === "ready" && <p role="status">{en ? "File ready." : "Файл готов."}</p>}
+        {job?.state === "failed" && (
+          <p role="alert" className="text-destructive">
+            {en ? "Could not prepare file." : "Не удалось подготовить файл."}
+          </p>
+        )}
+        <Button
+          variant="outline"
+          disabled={busy || job?.state === "queued" || loading}
+          onClick={exportFile}
+        >
+          <FileDown aria-hidden="true" className="size-4 shrink-0" />
+          {job?.state === "ready"
+            ? en
+              ? "Download CSV"
+              : "Скачать CSV"
+            : en
+              ? "Prepare CSV"
+              : "Подготовить CSV"}
+        </Button>
+      </div>
+      <ParticipantsView
+        rows={pages.data?.pages.flatMap((page) => page.participants) ?? []}
+        total={pages.data?.pages.at(-1)?.total}
+        cancelledTotal={cancelled ? pages.data?.pages.at(-1)?.cancelledTotal : undefined}
+        hasMore={pages.hasNextPage}
+        loading={loading}
+        lang={lang}
+        canCancel={canCancel}
+        canceling={canceling}
+        cancelRegistration={cancelRegistration}
+        loadMore={() => {
+          void pages.fetchNextPage({ cancelRefetch: false });
+        }}
+      />
+    </>
+  );
 }

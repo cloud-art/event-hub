@@ -11,7 +11,7 @@ final class AccountEventsController
     public function read(Request $request, ?string $id = null): JsonResponse
     {
         $lang = $request->headers->get('Accept-Language') === 'en' ? 'en' : 'ru';
-        return VerifiedSession::handle($request, 'GET', 'Authorization', static function ($db, $account) use ($id,$lang) {
+        return VerifiedSession::handle($request, 'GET', 'Authorization', static function ($db, $account) use ($id, $lang) {
             $sql = <<<'SQL'
                 WITH active AS (
                     SELECT g.event_id, r.id, r.email,r.cancelled_at,g.booker_id,
@@ -31,10 +31,12 @@ final class AccountEventsController
                 min(id::text) FILTER (WHERE participant AND cancelled_at IS NULL) AS own_id,
                 CASE WHEN count(DISTINCT booker_id) FILTER (WHERE participant AND cancelled_at IS NULL)=1
                     THEN min(booker_id) FILTER (WHERE participant AND NOT booker AND cancelled_at IS NULL) END AS inviter_id";
-            if ($id !== null) $sql .= ", json_agg(json_build_object('id',id,'email',email) ORDER BY id)
+            if ($id !== null) {
+                $sql .= ", json_agg(json_build_object('id',id,'email',email) ORDER BY id)
                 FILTER (WHERE cancelled_at IS NULL) AS registrations,
                 json_agg(json_build_object('id',id,'email',email,'status','canceled') ORDER BY id)
                 FILTER (WHERE cancelled_at IS NOT NULL) AS history";
+            }
             $sql .= ' FROM active WHERE booker OR participant GROUP BY event_id), payments AS (
                 SELECT h.event_id, json_agg(json_build_object(\'groupId\',h.hold_id,\'status\',CASE
                     WHEN f.refund_id IS NOT NULL THEN \'refunded\' WHEN f.payment_id IS NOT NULL THEN \'refunding\'
@@ -76,44 +78,75 @@ final class AccountEventsController
                 WHERE h.hold_id IS NOT NULL AND h.booker_id=? AND p.captured_at IS NULL
                     AND (p.nonpayment_confirmed_at IS NULL OR h.expires_at<=statement_timestamp())
                     AND (h.withdrawal_requested_at IS NULL OR (p.hold_id IS NOT NULL AND p.nonpayment_confirmed_at IS NULL))';
-            array_push($args,(string)getenv('GATEWAY_PUBLIC_ORIGIN'),(string)$account['id']);
-            if ($id !== null) { $sql .= ' AND h.event_id=?'; $args[]=$id; }
+            array_push($args, (string)getenv('GATEWAY_PUBLIC_ORIGIN'), (string)$account['id']);
+            if ($id !== null) {
+                $sql .= ' AND h.event_id=?';
+                $args[] = $id;
+            }
             $sql .= ' GROUP BY h.event_id) SELECT e.content, payments.items, held.holds,rights.active,rights.history_present,
                 CASE WHEN (e.content->>\'startsAt\')::timestamptz >= statement_timestamp()+interval \'30 minutes\' THEN rights.own_id END AS own_id,
                 (e.content->>\'startsAt\')::timestamptz >= statement_timestamp()+interval \'30 minutes\' AS timely,
                 (held.event_id IS NOT NULL OR payments.event_id IS NOT NULL OR coalesce(rights.booker,false)) AS booker, coalesce(rights.participant,false) AS participant';
-            if ($id === null) $sql .= ', rights.free_participation, (SELECT email FROM accounts WHERE id::text=rights.inviter_id) AS inviter';
-            if ($id !== null) $sql .= ', rights.registrations,rights.history';
-            if ($id !== null) $sql .= ', CASE WHEN rights.participant THEN e.stream_url END AS stream_url';
+            if ($id === null) {
+                $sql .= ', rights.free_participation, (SELECT email FROM accounts WHERE id::text=rights.inviter_id) AS inviter';
+            }
+            if ($id !== null) {
+                $sql .= ', rights.registrations,rights.history';
+            }
+            if ($id !== null) {
+                $sql .= ', CASE WHEN rights.participant THEN e.stream_url END AS stream_url';
+            }
             $sql .= " FROM rights FULL JOIN payments USING(event_id) FULL JOIN held USING(event_id) JOIN events e ON e.id=coalesce(rights.event_id,payments.event_id,held.event_id)
                 ORDER BY (e.content->>'startsAt')::timestamptz, e.id";
             $query = $db->prepare($sql);
             $query->execute($args);
             $keys = ['id','title','startsAt','timezone','city','format','theme','venue'];
-            if ($id !== null) array_push($keys, 'venue','description','program','speakers');
+            if ($id !== null) {
+                array_push($keys, 'venue', 'description', 'program', 'speakers');
+            }
             $events = [];
             $historyEvents = [];
             foreach ($query as $row) {
                 $content = json_decode($row['content'], true, flags: JSON_THROW_ON_ERROR);
-                $content = EventProjection::localize(array_intersect_key($content,array_flip([...$keys,'translations'])),$lang);
-                $event = array_intersect_key($content,array_flip([...$keys,'fallbackFields']));
+                $content = EventProjection::localize(array_intersect_key($content, array_flip([...$keys,'translations'])), $lang);
+                $event = array_intersect_key($content, array_flip([...$keys,'fallbackFields']));
                 $event += ['isBooker' => $row['booker'], 'isParticipant' => $row['participant']];
-                if ($row['items'] !== null) $event['payments'] = json_decode($row['items'], true, flags: JSON_THROW_ON_ERROR);
-                if ($row['own_id'] !== null) $event['cancellableOwnSeatId']=$row['own_id'];
+                if ($row['items'] !== null) {
+                    $event['payments'] = json_decode($row['items'], true, flags: JSON_THROW_ON_ERROR);
+                }
+                if ($row['own_id'] !== null) {
+                    $event['cancellableOwnSeatId'] = $row['own_id'];
+                }
                 if ($id !== null) {
                     $event['registrations'] = json_decode($row['registrations'] ?? '[]', true, flags: JSON_THROW_ON_ERROR);
-                    foreach ($event['registrations'] as &$seat) $seat['canCancel']=(bool)$row['timely'];
+                    foreach ($event['registrations'] as &$seat) {
+                        $seat['canCancel'] = (bool)$row['timely'];
+                    }
                     unset($seat);
-                    $event['history']=json_decode($row['history'] ?? '[]',true,flags:JSON_THROW_ON_ERROR);
-                    if ($row['holds'] !== null) $event['holds']=json_decode($row['holds'],true,flags:JSON_THROW_ON_ERROR);
+                    $event['history'] = json_decode($row['history'] ?? '[]', true, flags:JSON_THROW_ON_ERROR);
+                    if ($row['holds'] !== null) {
+                        $event['holds'] = json_decode($row['holds'], true, flags:JSON_THROW_ON_ERROR);
+                    }
                 }
-                if (isset($row['stream_url'])) $event['streamUrl'] = $row['stream_url'];
-                if ($row['history_present']) $historyEvents[]=$event;
-                if ($row['free_participation'] ?? false) $event['freeParticipation']=true;
-                if (isset($row['inviter'])) $event['invitationSource']=$row['inviter'];
-                if ($id !== null || $row['active'] || $row['items'] !== null || $row['holds'] !== null) $events[] = $event;
+                if (isset($row['stream_url'])) {
+                    $event['streamUrl'] = $row['stream_url'];
+                }
+                if ($row['history_present']) {
+                    $historyEvents[] = $event;
+                }
+                if ($row['free_participation'] ?? false) {
+                    $event['freeParticipation'] = true;
+                }
+                if (isset($row['inviter'])) {
+                    $event['invitationSource'] = $row['inviter'];
+                }
+                if ($id !== null || $row['active'] || $row['items'] !== null || $row['holds'] !== null) {
+                    $events[] = $event;
+                }
             }
-            if ($id === null) return new JsonResponse(['events' => $events,'historyEvents'=>$historyEvents]);
+            if ($id === null) {
+                return new JsonResponse(['events' => $events,'historyEvents' => $historyEvents]);
+            }
             return isset($events[0]) ? new JsonResponse($events[0]) : new JsonResponse(['error' => 'not_found'], 404);
         });
     }

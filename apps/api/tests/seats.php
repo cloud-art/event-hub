@@ -6,7 +6,9 @@ use App\EventController;
 use App\Seats\SeatInventory;
 
 require dirname(__DIR__).'/vendor/autoload.php';
-if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нужен -d zend.assertions=1');
+if ((int) ini_get('zend.assertions') !== 1) {
+    throw new RuntimeException('Нужен -d zend.assertions=1');
+}
 $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
 $inventory = new SeatInventory($db);
 $id = 'print-studio';
@@ -35,10 +37,10 @@ try {
     };
     $remaining = fn () => $inventory->availability($id)['remaining'];
     $project(3);
-    assert($inventory->allocate($id, 'mixed', ['Mixed@example.invalid'=>'online'], false) === 'allocated');
+    assert($inventory->allocate($id, 'mixed', ['Mixed@example.invalid' => 'online'], false) === 'allocated');
     $db->beginTransaction();
-    assert($inventory->recoverInTransaction($id, 'late', ['MIXED@EXAMPLE.INVALID'=>'online'], '1') === 'duplicate');
-    assert($inventory->recoverInTransaction($id, 'late', ['Other@example.invalid'=>'online','other@example.invalid'=>'hall'], '1') === 'duplicate');
+    assert($inventory->recoverInTransaction($id, 'late', ['MIXED@EXAMPLE.INVALID' => 'online'], '1') === 'duplicate');
+    assert($inventory->recoverInTransaction($id, 'late', ['Other@example.invalid' => 'online','other@example.invalid' => 'hall'], '1') === 'duplicate');
     $db->commit();
     assert($inventory->release($id, 'mixed', 'mixed@EXAMPLE.INVALID'));
     assert($inventory->allocate($id, 'first', ['a' => 'hall'], false) === 'allocated');
@@ -83,7 +85,9 @@ try {
     $deadline = microtime(true) + 5;
     do {
         $q = $db->query("SELECT count(*) FROM pg_stat_activity WHERE application_name='$schema' AND wait_event_type='Lock'");
-        if ((int) $q->fetchColumn() === 2) break;
+        if ((int) $q->fetchColumn() === 2) {
+            break;
+        }
         $db->query('SELECT pg_stat_clear_snapshot()');
         usleep(10000);
     } while (microtime(true) < $deadline);
@@ -101,13 +105,18 @@ try {
 
     // Первая сторона завершилась после фиксации; вызывающий не получил результата.
     $project(4);
-    $worker = proc_open([PHP_BINARY, '-d', 'zend.assertions=1', __FILE__, 'worker', 'lost'],
-        [1 => ['file', '/dev/null', 'w']], $pipes);
+    $worker = proc_open(
+        [PHP_BINARY, '-d', 'zend.assertions=1', __FILE__, 'worker', 'lost'],
+        [1 => ['file', '/dev/null', 'w']],
+        $pipes
+    );
     assert(proc_close($worker) === 0);
     assert($inventory->allocate($id, 'lost', ['lost1' => 'hall', 'lost2' => 'hall'], false) === 'allocated');
     assert($remaining() === 0 && !$inventory->availability($id)['overCapacity']);
     echo "Импорт, учёт, публичное чтение, конкуренция и повтор проверены.\n";
 } finally {
-    if ($db->inTransaction()) $db->rollBack();
+    if ($db->inTransaction()) {
+        $db->rollBack();
+    }
     $db->exec("DROP SCHEMA $schema CASCADE");
 }

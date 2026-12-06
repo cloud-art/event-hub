@@ -9,7 +9,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary px-5 text-primary-foreground hover:bg-primary-hover",
+        default:
+          "border-transparent bg-primary px-5 text-primary-foreground hover:bg-primary-hover",
         outline: "border-input bg-card text-foreground hover:bg-muted",
         ghost: "border-transparent px-3 text-primary hover:bg-muted",
         destructive: "border-transparent bg-destructive text-destructive-foreground",
@@ -19,8 +20,18 @@ const buttonVariants = cva(
   },
 );
 
-function Button({ variant, className, ...props }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
-  return <ButtonPrimitive data-slot="button" className={cn(buttonVariants({ variant }), className)} {...props} />;
+function Button({
+  variant,
+  className,
+  ...props
+}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+  return (
+    <ButtonPrimitive
+      data-slot="button"
+      className={cn(buttonVariants({ variant }), className)}
+      {...props}
+    />
+  );
 }
 
 export { Button, buttonVariants };

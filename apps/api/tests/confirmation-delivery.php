@@ -6,7 +6,9 @@ use App\Registration\ConfirmationDelivery;
 use App\Registration\FreeRegistration;
 
 require dirname(__DIR__).'/vendor/autoload.php';
-if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нужен -d zend.assertions=1');
+if ((int) ini_get('zend.assertions') !== 1) {
+    throw new RuntimeException('Нужен -d zend.assertions=1');
+}
 $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
 if (($argv[1] ?? '') === 'worker') {
     assert((new ConfirmationDelivery($db, 'smtp://'.$argv[2]))->deliverNext());
@@ -31,6 +33,7 @@ try {
     assert($register->register($id, 'booker', 'mail', $people) === $group);
     if (($argv[1] ?? '') === 'doubles') {
         require __DIR__.'/mailpit-check.php';
+        checkMailpit($db, $schema, $people, $url, $batch[$id]['title']);
         return;
     }
 
@@ -54,7 +57,9 @@ try {
         if ($attempt === 3) {
             $insert = $db->prepare('INSERT INTO registration_confirmations(registration_id, delivery_key)
                 SELECT id, ? FROM registrations WHERE email=?');
-            foreach ($cancelRecipients as $email) $insert->execute([$email, $people[0]['email']]);
+            foreach ($cancelRecipients as $email) {
+                $insert->execute([$email, $people[0]['email']]);
+            }
         }
         $worker = proc_open([PHP_BINARY, '-d', 'zend.assertions=1', __FILE__, 'worker', $address], [], $pipes);
         $client = stream_socket_accept($server, 5);
@@ -64,10 +69,14 @@ try {
         $message = '';
         $recipient = null;
         while (($line = fgets($client)) !== false) {
-            if (str_starts_with($line, 'RCPT TO:')) $recipient = trim(substr($line, 8), " <>\r\n");
+            if (str_starts_with($line, 'RCPT TO:')) {
+                $recipient = trim(substr($line, 8), " <>\r\n");
+            }
             if (trim($line) === 'DATA') {
                 fwrite($client, "354 send data\r\n");
-                while (($line = fgets($client)) !== false && $line !== ".\r\n") $message .= $line;
+                while (($line = fgets($client)) !== false && $line !== ".\r\n") {
+                    $message .= $line;
+                }
                 assert($line === ".\r\n");
                 if ($attempt === 1) {
                     assert($db->query('SELECT count(*) FROM registrations')->fetchColumn() === 2);
@@ -98,9 +107,13 @@ try {
         assert(in_array($recipient, array_column($people, 'email'), true));
         assert(str_contains($body, $url) && str_contains($body, $batch[$id]['title']));
         foreach ($people as $person) {
-            if ($person['email'] !== $recipient) assert(!str_contains($headers.$body, $person['email']));
+            if ($person['email'] !== $recipient) {
+                assert(!str_contains($headers.$body, $person['email']));
+            }
         }
-        if (isset($messages[$recipient])) assert($messages[$recipient] === $match[1]);
+        if (isset($messages[$recipient])) {
+            assert($messages[$recipient] === $match[1]);
+        }
         $messages[$recipient] = $match[1];
         if ($attempt === 0) {
             assert($db->query('SELECT count(*) FROM registration_confirmations WHERE sent_at IS NULL AND last_error IS NOT NULL AND available_at > now()')->fetchColumn() === 1);

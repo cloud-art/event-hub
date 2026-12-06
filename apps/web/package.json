@@ -6,7 +6,7 @@
     "api:check": "node scripts/check-generated.mjs",
     "dev": "next dev",
     "build": "next build",
-    "lint": "next typegen && oxlint --type-check",
+    "lint": "next typegen && oxlint --type-check --deny-warnings",
     "lint:fix": "next typegen && oxlint --type-check --fix",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",

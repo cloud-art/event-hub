@@ -6,7 +6,9 @@ use App\Registration\RegistrationController;
 use Symfony\Component\HttpFoundation\Request;
 
 require dirname(__DIR__).'/vendor/autoload.php';
-if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нужен -d zend.assertions=1');
+if ((int) ini_get('zend.assertions') !== 1) {
+    throw new RuntimeException('Нужен -d zend.assertions=1');
+}
 
 function sendRegistration(?string $booker, string $key, string $email, string $mode = 'hall', ?bool $allowed = true): array
 {
@@ -16,7 +18,9 @@ function sendRegistration(?string $booker, string $key, string $email, string $m
     if ($booker !== null) {
         $request->attributes->set('verified_booker_id', $booker);
     }
-    if ($allowed !== null) $request->attributes->set('registration_allowed', $allowed);
+    if ($allowed !== null) {
+        $request->attributes->set('registration_allowed', $allowed);
+    }
     $response = (new RegistrationController())->create($request, 'print-studio');
     return [$response->getStatusCode(), json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR)];
 }
@@ -54,16 +58,18 @@ try {
     assert(sendRegistration('a', '', 'a@example.invalid')[0] === 400);
     assert(sendRegistration('a', 'invalid', 'bad-email')[0] === 422);
 
+    $waitProxy = static function (bool $enabled): void {
+        $deadline = microtime(true) + 40;
+        do {
+            $state = json_decode((string) @file_get_contents('http://smtp:8474/proxies/smtp'), true);
+            if (($state['enabled'] ?? null) === $enabled && $state['upstream'] === 'mailpit:1025') {
+                return;
+            }
+            usleep(100000);
+        } while (microtime(true) < $deadline);
+        throw new RuntimeException('Не дождались состояния SMTP-прокси.');
+    };
     if ($acceptance === 'mail-chaos') {
-        $waitProxy = static function (bool $enabled): void {
-            $deadline = microtime(true) + 40;
-            do {
-                $state = json_decode((string) @file_get_contents('http://smtp:8474/proxies/smtp'), true);
-                if (($state['enabled'] ?? null) === $enabled && $state['upstream'] === 'mailpit:1025') return;
-                usleep(100000);
-            } while (microtime(true) < $deadline);
-            throw new RuntimeException('Не дождались состояния SMTP-прокси.');
-        };
         $waitProxy(false);
     }
     foreach (in_array($acceptance, ['mail-ok', 'mail-down', 'mail-chaos'], true) ? ['hall'] : ['hall', 'online', 'quota'] as $race) {
@@ -79,15 +85,20 @@ try {
             $booker = $race === 'quota' ? 'shared' : $worker;
             $email = ($acceptance ? $schema : '').($race === 'online' ? 'same' : $race.$worker).'@example.invalid';
             $key = $race.$worker;
-            $p = proc_open([PHP_BINARY, '-d', 'zend.assertions=1', __FILE__, 'worker', $booker, $key, $email, $mode],
-                [1 => ['pipe', 'w']], $pipes);
+            $p = proc_open(
+                [PHP_BINARY, '-d', 'zend.assertions=1', __FILE__, 'worker', $booker, $key, $email, $mode],
+                [1 => ['pipe', 'w']],
+                $pipes
+            );
             $workers[] = [$p, $pipes[1], $email, $booker, $key];
         }
         $deadline = microtime(true) + 5;
         do {
             $db->query('SELECT pg_stat_clear_snapshot()');
             $waiting = $db->query("SELECT count(*) FROM pg_stat_activity WHERE application_name='$schema' AND wait_event_type='Lock'")->fetchColumn();
-            if ($waiting === 2) break;
+            if ($waiting === 2) {
+                break;
+            }
             usleep(10000);
         } while (microtime(true) < $deadline);
         $db->commit();
@@ -98,20 +109,25 @@ try {
             fclose($pipe);
             assert(proc_close($p) === 0);
             $statuses[] = $reply[0];
-            if ($reply[0] === 409) assert($reply[1]['error'] === match ($race) {
-                'hall' => 'insufficient', 'online' => 'duplicate', 'quota' => 'group_limit',
-            });
+            if ($reply[0] === 409) {
+                assert($reply[1]['error'] === match ($race) {
+                    'hall' => 'insufficient', 'online' => 'duplicate', 'quota' => 'group_limit',
+                });
+            }
             $repeat = sendRegistration($booker, $key, $email, $mode);
             assert($repeat === $reply);
             if ($acceptance) {
                 echo json_encode(compact('email', 'reply', 'repeat', 'waiting'))."\n";
-                if ($reply[0] === 200) $winner = $email;
+                if ($reply[0] === 200) {
+                    $winner = $email;
+                }
             }
         }
         sort($statuses);
         assert($statuses === [200, 409]);
     }
     if ($acceptance) {
+        assert(isset($winner));
         $delivery = new \App\Registration\ConfirmationDelivery($db, $acceptance === 'mail-chaos' ? 'smtp://smtp:1025' : 'smtp://mailpit:1025');
         if ($acceptance === 'mail-chaos') {
             assert($delivery->deliverNext());
@@ -127,7 +143,7 @@ try {
             assert((new \App\Registration\ConfirmationDelivery($db, 'smtp://mailpit:1026'))->deliverNext());
             $failure = $db->query('SELECT attempts,last_error FROM registration_confirmations WHERE sent_at IS NULL')->fetch();
             assert($failure && $failure['last_error'] !== null && $failure['attempts'] === 1);
-            echo json_encode(['smtp_error'=>$failure['last_error']])."\n";
+            echo json_encode(['smtp_error' => $failure['last_error']])."\n";
             sleep(16);
         }
         assert($delivery->deliverNext() && !$delivery->deliverNext());
@@ -140,7 +156,7 @@ try {
             assert($counts[$table] === 1);
         }
         foreach ($workers as [,,$email]) {
-            $inbox = json_decode(file_get_contents('http://mailpit:8025/api/v1/search?'.http_build_query(['query'=>'to:'.$email])), true, flags: JSON_THROW_ON_ERROR);
+            $inbox = json_decode(file_get_contents('http://mailpit:8025/api/v1/search?'.http_build_query(['query' => 'to:'.$email])), true, flags: JSON_THROW_ON_ERROR);
             $counts[$email] = count($inbox['messages']);
             assert($counts[$email] === (int)($email === $winner));
         }
@@ -161,6 +177,8 @@ try {
     }
     echo "Команда API, конкуренция двух заказчиков и повтор после потери ответа проверены.\n";
 } finally {
-    if ($db->inTransaction()) $db->rollBack();
+    if ($db->inTransaction()) {
+        $db->rollBack();
+    }
     $db->exec("DROP SCHEMA $schema CASCADE");
 }

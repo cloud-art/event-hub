@@ -8,12 +8,19 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class VerifiedSession
 {
+    /**
+     * @template T of Response
+     * @param callable(\PDO, array): T $action
+     * @return T|JsonResponse
+     */
     public static function handle(Request $request, string $methods, string $allowedHeaders, callable $action): Response
     {
         $origin = AccountOrigin::browserOrigin($request->headers->all('origin'));
         $sameSite = $origin !== null;
         $headers = ['Cache-Control' => 'private, no-store', 'Vary' => 'Origin'];
-        if ($sameSite) $headers += ['Access-Control-Allow-Origin' => $origin, 'Access-Control-Allow-Credentials' => 'true'];
+        if ($sameSite) {
+            $headers += ['Access-Control-Allow-Origin' => $origin, 'Access-Control-Allow-Credentials' => 'true'];
+        }
         if ($request->isMethod('OPTIONS')) {
             return new JsonResponse(null, $sameSite ? 204 : 403, $headers + ['Access-Control-Allow-Methods' => $methods,
                 'Access-Control-Allow-Headers' => $allowedHeaders]);
@@ -21,11 +28,15 @@ final class VerifiedSession
         $auth = $request->headers->get('Authorization');
         $cookie = $request->cookies->get('__Host-eventhub');
         if ($auth !== null) {
-            if (!preg_match('/^Bearer ([a-f0-9]{64})$/iD', $auth, $m)) return new JsonResponse(['error' => 'authentication_required'], 401, $headers);
+            if (!preg_match('/^Bearer ([a-f0-9]{64})$/iD', $auth, $m)) {
+                return new JsonResponse(['error' => 'authentication_required'], 401, $headers);
+            }
             $secret = $m[1];
             $condition = "s.client='token' AND s.access_hash=? AND s.access_until > clock_timestamp()";
         } elseif (is_string($cookie) && preg_match('/^[a-f0-9]{64}$/D', $cookie)) {
-            if (!$sameSite) return new JsonResponse(['error' => 'forbidden_origin'], 403, $headers);
+            if (!$sameSite) {
+                return new JsonResponse(['error' => 'forbidden_origin'], 403, $headers);
+            }
             $secret = $cookie;
             $condition = "s.client='browser' AND s.refresh_hash=?";
         } else {

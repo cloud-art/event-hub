@@ -1,0 +1,29 @@
+name: Проверка кода
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          coverage: none
+      - run: npm ci --no-audit --no-fund
+        working-directory: apps/web
+      - run: composer install --prefer-dist --no-interaction
+        working-directory: apps/api
+      - run: make quality
+      - run: git diff --exit-code

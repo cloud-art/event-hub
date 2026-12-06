@@ -231,6 +231,11 @@ make -C product-test smoke
 
 ## Проверка кода
 
+Для полного прогона нужны Node.js 24, PHP 8.5 и Composer 2. Установите
+зависимости из lock-файлов (`npm ci` в `apps/web`, `composer install` в `apps/api`),
+затем запустите `make quality` из корня. Та же команда выполняется для запросов
+на слияние в GitHub; она проверяет файлы без автоисправления.
+
 В `apps/web` после `npm ci` выполните `npm run lint` (Oxlint с проверкой
 типов) и `npm run fmt:check` (Oxfmt). Для исправления используйте
 `npm run lint:fix` и `npm run fmt`. Сгенерированный клиент Kubb не форматируется.

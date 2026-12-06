@@ -1,5 +1,13 @@
 COMPOSE ?= docker compose
 .DEFAULT_GOAL := start
+COMPOSER_CMD ?= composer
+
+.PHONY: quality
+quality:
+	cd apps/web && npm run lint
+	cd apps/web && npm run fmt:check
+	cd apps/api && $(COMPOSER_CMD) lint
+	cd apps/api && $(COMPOSER_CMD) fmt:check
 
 .PHONY: start demo
 start:

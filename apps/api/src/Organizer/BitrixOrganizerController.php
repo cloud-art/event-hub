@@ -9,7 +9,7 @@ final class BitrixOrganizerController
     public function read(Request $request, string $id): JsonResponse
     {
         $token = getenv('BITRIX_STATUS_TOKEN');
-        $headers = ['Cache-Control'=>'private, no-store'];
+        $headers = ['Cache-Control' => 'private, no-store'];
         if (!$token || !hash_equals('Bearer '.$token, (string)$request->headers->get('Authorization'))) {
             return new JsonResponse(null, 403, $headers);
         }
@@ -20,6 +20,6 @@ final class BitrixOrganizerController
         $query->execute([$id]);
         $account = $query->fetchColumn();
         return $account === false ? new JsonResponse(null, 403, $headers)
-            : new JsonResponse(['accountId'=>(string)$account], 200, $headers);
+            : new JsonResponse(['accountId' => (string)$account], 200, $headers);
     }
 }

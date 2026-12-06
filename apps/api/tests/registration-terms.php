@@ -4,7 +4,9 @@ use App\Content\EventBatch;
 use App\Content\EventProjection;
 
 require dirname(__DIR__).'/vendor/autoload.php';
-if ((int) ini_get('zend.assertions') !== 1) throw new RuntimeException('Нужен -d zend.assertions=1');
+if ((int) ini_get('zend.assertions') !== 1) {
+    throw new RuntimeException('Нужен -d zend.assertions=1');
+}
 $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
 $db->exec('CREATE TEMP TABLE events (LIKE public.events INCLUDING ALL)');
 $projection = new EventProjection($db);

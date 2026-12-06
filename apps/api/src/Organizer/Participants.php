@@ -7,7 +7,9 @@ use App\Seats\SeatInventory;
 
 final class Participants
 {
-    public function __construct(private \PDO $db) {}
+    public function __construct(private \PDO $db)
+    {
+    }
 
     public function events(int $account, ?string $event = null, string $lang = 'ru'): array
     {
@@ -32,14 +34,14 @@ final class Participants
         $query = $this->db->prepare($sql.' ORDER BY title,events.id');
         $query->execute($args);
         return array_map(static function (array $row) use ($lang): array {
-            $summary = json_decode($row['summary'],true,flags:JSON_THROW_ON_ERROR);
-            $localized = EventProjection::localize($summary + ['title'=>$row['title'],
-                'translations'=>json_decode($row['translations'] ?? 'null',true,flags:JSON_THROW_ON_ERROR)],$lang);
+            $summary = json_decode($row['summary'], true, flags:JSON_THROW_ON_ERROR);
+            $localized = EventProjection::localize($summary + ['title' => $row['title'],
+                'translations' => json_decode($row['translations'] ?? 'null', true, flags:JSON_THROW_ON_ERROR)], $lang);
             return [
             'id' => $row['id'],
             'title' => $localized['title'],
-            'summary' => array_intersect_key($localized,$summary),
-            ...($lang === 'en' ? ['fallbackFields'=>$localized['fallbackFields']] : []),
+            'summary' => array_intersect_key($localized, $summary),
+            ...($lang === 'en' ? ['fallbackFields' => $localized['fallbackFields']] : []),
             'overCapacity' => $row['over_capacity'] === true || $row['over_capacity'] === 't',
             'canCancel' => $row['can_cancel'] === true || $row['can_cancel'] === 't',
             ];
@@ -55,14 +57,14 @@ final class Participants
         $args = [$event];
         if ($search !== null) {
             $sql .= ' AND (strpos(lower(r.name),lower(?)) > 0 OR strpos(lower(r.email),lower(?)) > 0)';
-            array_push($args,$search,$search);
+            array_push($args, $search, $search);
         }
         return [$sql,$args];
     }
 
     public function page(string $event, bool $cancelled, int $offset, ?string $search): array
     {
-        [$sql,$args] = $this->selection($event,$cancelled,$search);
+        [$sql,$args] = $this->selection($event, $cancelled, $search);
         $query = $this->db->prepare("WITH selected AS ($sql), page AS (
             SELECT * FROM selected ORDER BY registered_at,id LIMIT 100 OFFSET ?)
             SELECT count(*) AS total,count(cancelled_at) AS cancelled,
@@ -71,13 +73,13 @@ final class Participants
         $query->execute([...$args,$offset]);
         $row = $query->fetch();
         $total = (int)$row['total'];
-        return ['participants'=>json_decode($row['rows'] ?? '[]',true,flags:JSON_THROW_ON_ERROR),
-            'hasMore'=>$total-$offset>100,'total'=>$total] + ($cancelled ? ['cancelledTotal'=>(int)$row['cancelled']] : []);
+        return ['participants' => json_decode($row['rows'] ?? '[]', true, flags:JSON_THROW_ON_ERROR),
+            'hasMore' => $total - $offset > 100,'total' => $total] + ($cancelled ? ['cancelledTotal' => (int)$row['cancelled']] : []);
     }
 
     public function rows(string $event, bool $cancelled, int $limit, int $offset, ?string $search): \PDOStatement
     {
-        [$sql,$args] = $this->selection($event,$cancelled,$search);
+        [$sql,$args] = $this->selection($event, $cancelled, $search);
         $query = $this->db->prepare($sql.' ORDER BY r.registered_at,r.id LIMIT ? OFFSET ?');
         $query->execute([...$args,$limit,$offset]);
         return $query;
@@ -103,22 +105,25 @@ final class Participants
             $event = $job['event_id'];
             $state = 'denied';
             $csv = null;
-            if ($this->events($account,$event)) {
-                $file = fopen('php://temp','w+b');
-                fwrite($file,"\xEF\xBB\xBF");
-                fputcsv($file,['Имя','E-mail','Статус','Дата записи'],';','"','',"\r\n");
+            if ($this->events($account, $event)) {
+                $file = fopen('php://temp', 'w+b');
+                fwrite($file, "\xEF\xBB\xBF");
+                fputcsv($file, ['Имя','E-mail','Статус','Дата записи'], ';', '"', '', "\r\n");
                 $count = 0;
-                foreach ($this->rows($event,$job['include_cancelled'],15001,0,$job['search_query']) as $row) {
-                    if (++$count > 15000) break;
+                foreach ($this->rows($event, $job['include_cancelled'], 15001, 0, $job['search_query']) as $row) {
+                    if (++$count > 15000) {
+                        break;
+                    }
                     $fields = [];
                     foreach (['name','email','status','date'] as $key) {
                         $value = $row[$key] ?? '';
-                        $fields[] = preg_match('/^(?:\s*[=+@-]|[\t\r\n])/u',$value) ? "'".$value : $value;
+                        $fields[] = preg_match('/^(?:\s*[=+@-]|[\t\r\n])/u', $value) ? "'".$value : $value;
                     }
-                    fputcsv($file,$fields,';','"','',"\r\n");
+                    fputcsv($file, $fields, ';', '"', '', "\r\n");
                 }
-                if ($count > 15000) $state = 'failed';
-                elseif ($this->events($account,$event)) {
+                if ($count > 15000) {
+                    $state = 'failed';
+                } elseif ($this->events($account, $event)) {
                     rewind($file);
                     $csv = stream_get_contents($file);
                     $state = 'ready';
@@ -126,7 +131,7 @@ final class Participants
                 fclose($file);
             }
             $this->db->prepare('UPDATE participant_exports SET state=?,csv=? WHERE id=?')->execute([$state,$csv,$job['id']]);
-            $this->audit($account,$event,$job['id'],'prepare.'.$state);
+            $this->audit($account, $event, $job['id'], 'prepare.'.$state);
             $this->db->commit();
             return true;
         } catch (\Throwable $error) {

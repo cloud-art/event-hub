@@ -11,7 +11,9 @@ foreach (glob(__DIR__.'/../migrations/*.sql') as $path) {
     $sql = file_get_contents($path);
     $digest = hash('sha256', $sql);
     if (isset($applied[$name])) {
-        if ($applied[$name] !== $digest) throw new RuntimeException("Изменилась применённая миграция $name");
+        if ($applied[$name] !== $digest) {
+            throw new RuntimeException("Изменилась применённая миграция $name");
+        }
         continue;
     }
     $db->exec($sql);

@@ -4,11 +4,23 @@ export type RequestConfig<T = unknown> = FetchConfig<T> & Pick<RequestInit, "cac
 export type ResponseErrorConfig<T> = T;
 
 export function browserConfig(origin: string, signal: AbortSignal) {
-  return { baseURL: `${origin}/api/v1`, credentials: "include", cache: "no-store", redirect: "error", signal } as const;
+  return {
+    baseURL: `${origin}/api/v1`,
+    credentials: "include",
+    cache: "no-store",
+    redirect: "error",
+    signal,
+  } as const;
 }
 
 // Тело остаётся непрочитанным: потребитель сначала проверяет статус, затем выбирает JSON или CSV.
-export default async function request<T, E = unknown, D = unknown>({ baseURL, url, params, data, ...init }: RequestConfig<D>) {
+export default async function request<T, E = unknown, D = unknown>({
+  baseURL,
+  url,
+  params,
+  data,
+  ...init
+}: RequestConfig<D>) {
   const target = new URL(`${baseURL}${url}`);
   for (const [key, value] of Object.entries(params ?? {})) {
     if (value !== undefined) target.searchParams.set(key, String(value));

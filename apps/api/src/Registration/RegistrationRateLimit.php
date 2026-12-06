@@ -4,7 +4,9 @@ namespace App\Registration;
 
 final class RegistrationRateLimit
 {
-    public function __construct(private \PDO $db) {}
+    public function __construct(private \PDO $db)
+    {
+    }
 
     /** Возвращает 0 при допуске или число секунд до следующей попытки. */
     public function consume(string $accountId): int
