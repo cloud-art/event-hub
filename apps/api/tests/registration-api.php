@@ -166,13 +166,19 @@ try {
     $lost = ['owner', 'lost', 'lost@example.invalid', 'online'];
     $p = proc_open([PHP_BINARY, '-d', 'zend.assertions=1', __FILE__, 'worker', ...$lost], [1 => ['file', '/dev/null', 'w']], $pipes);
     assert(proc_close($p) === 0);
+    $mailCounts = static fn () => $db->query("SELECT split_part(delivery_key, ':', 1) AS kind, count(*)
+        FROM registration_confirmations GROUP BY kind ORDER BY kind")->fetchAll(PDO::FETCH_KEY_PAIR);
+    assert($mailCounts() === ['confirmation' => 4]);
     $event['startsAt'] = '2001-01-01T00:00:00+03:00';
     $projection->import($batch);
+    $afterReschedule = $mailCounts();
+    assert($afterReschedule === ['confirmation' => 4, 'event-change' => 4]);
     $group = $db->query("SELECT id FROM registration_groups WHERE command_key='lost'")->fetchColumn();
     assert(is_string($group) && sendRegistration(...$lost) === [200, ['groupId' => $group, 'status' => 'confirmed']]);
     assert(sendRegistration('owner', 'lost', 'changed@example.invalid', 'online') === [409, ['error' => 'key_conflict']]);
     assert(sendRegistration('owner', 'new', 'changed@example.invalid', 'online') === [409, ['error' => 'registration_closed']]);
-    foreach (['registration_groups', 'registrations', 'seat_allocations', 'registration_confirmations'] as $table) {
+    assert($mailCounts() === $afterReschedule);
+    foreach (['registration_groups', 'registrations', 'seat_allocations'] as $table) {
         assert($db->query("SELECT count(*) FROM $table")->fetchColumn() === ($table === 'seat_allocations' ? 13 : 4));
     }
     echo "Команда API, конкуренция двух заказчиков и повтор после потери ответа проверены.\n";
