@@ -45,7 +45,7 @@ if [[ $1 = create ]]; then
 else
     [[ -f $state/result.json && $(realpath "$state/result.json") = "$state/result.json" ]]
 fi
-mode=readonly
+mode=ro
 [[ $1 != create ]] || mode=rw
 script=$(realpath "$(dirname "$0")/handoff-browser.cjs")
 exec timeout 240 docker run --rm --pull=never --network host "${args[@]}" \

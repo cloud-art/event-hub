@@ -1,7 +1,7 @@
 """Приёмка 1.3 в отдельно установленной одноразовой CMS; запуск см. в assignments-1-3.md."""
 import argparse
 import fcntl
-import http.client
+from http.client import HTTPConnection
 import json
 import os
 from pathlib import Path
@@ -76,7 +76,7 @@ def check_copy(root, project):
 
 
 def http(port, method, path, token=None, body=None, raw=False):
-    conn = http.client.HTTPConnection("127.0.0.1",port,timeout=4)
+    conn = HTTPConnection("127.0.0.1",port,timeout=4)
     headers = {"Content-Type":"application/json"}
     if token:
         headers["Authorization"] = "Bearer "+token

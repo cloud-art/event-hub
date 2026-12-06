@@ -1,103 +1,154 @@
-# Приёмка на одной ВМ: 2.1 → 2.2 → 1.3
+# Приёмка в Ubuntu WSL: 2.1 → 2.2 → 1.3
 
-Это порядок проверки, не протокол успеха. Цель всех трёх шагов одна: одноразовая установка только с тестовыми данными. Для сценариев нужен второй, соседний клон без запущенного стенда. Ничего не копировать из установленной CMS. Все блоки выполнять подряд в одной чистой сессии Bash на новой Linux-ВМ со штатным локальным Docker (контекст `default`); не менять пользователя между командами.
+Это порядок проверки, не протокол успеха. Основа: `/tmp/eventhub-native-GT4lH8dT/check.sh`
+для кандидата `ae6af53`. Не перезапускать этот файл вслепую: в нём закреплены каталог
+и сборщик конкретной попытки. Для нового прогона нужны новые имена и отдельное окно
+недоступности исходного демо. Все команды выполняет один оператор в существующей Ubuntu WSL
+на её **нативном Docker Engine**, без Docker Desktop, второй ВМ, гостевой ОС и SSH.
 
-## 2.1. Чистая установка
+## Подготовка
 
-Нужны зависимости из README, `ss`, свободные штатные порты и доступ к закреплённому `product-test`. До запуска оператор подтверждает происхождение ВМ и отсутствие внешнего кеша, архивов CMS и перенесённых данных. Ввести источники Git и полные SHA поставки и клона сценариев. Они могут совпадать. Если сценарии ещё не вошли в Git, из корня рабочего дерева на машине подготовки передать на ВМ только перечисленные файлы (не архив CMS, не реквизиты):
+Прежде чем останавливать оригинал, согласовать окно, проверить зависимости из README,
+доступ к Git, реестрам и дистрибутиву CMS. Оператор лично принимает условия демоверсии
+для новой установки. Не копировать из оригинала тома, архив, `.env`, реквизиты или лицензионные
+настройки. Не выполнять `down -v`, `prune`, сброс Docker или удаление старых томов.
+
+Блоки ниже составляют **один Bash-скрипт**: обработчик выхода должен действовать вплоть
+до окончания 1.3. Запускать в окружении без переопределений Docker, Compose, Make, портов
+и режима EventHub. `repo` указывает на рабочее дерево кандидата, но его CMS не используется тестами.
 
 ```bash
-set -euo pipefail
-read -r -p 'SSH-адрес оператора на новой ВМ: ' vm
-bundle=$(mktemp)
-tar -C infra/login/tests -czf "$bundle" cold-preflight.sh handoff-browser.sh handoff-browser.cjs \
-  assignments_1_3.py assignments-1-3.php revoke.py revoke-event.php
-sha256sum "$bundle"
-timeout 120 scp "$bundle" "$vm:handoff-probes.tar.gz"
-```
-
-Далее на ВМ:
-
-```bash
-set -euo pipefail
-read -r -p 'Источник Git поставки (URL или абсолютный путь): ' RELEASE_REPO
-read -r -p 'Полный SHA поставки: ' RELEASE_SHA
-read -r -p 'Источник Git сценариев (URL или абсолютный путь): ' SCENARIO_REPO
-read -r -p 'Полный SHA сценариев: ' SCENARIO_SHA
-base=$(mktemp -d)
-export COPY="$base/stand" SCENARIO="$base/scenario"
-timeout 300 git clone --no-checkout "$RELEASE_REPO" "$COPY"
-timeout 60 git -C "$COPY" checkout --detach "$RELEASE_SHA"
-timeout 300 git clone --no-checkout "$SCENARIO_REPO" "$SCENARIO"
-timeout 60 git -C "$SCENARIO" checkout --detach "$SCENARIO_SHA"
-test "$(git -C "$SCENARIO" rev-parse HEAD)" = "$SCENARIO_SHA"
-tests="$SCENARIO/infra/login/tests"
-if [[ -f "$HOME/handoff-probes.tar.gz" ]]; then
-  read -r -p 'SHA-256 комплекта с машины подготовки: ' probes_sha
-  printf '%s  %s\n' "$probes_sha" "$HOME/handoff-probes.tar.gz" | sha256sum -c -
-  tar -C "$tests" -xzf "$HOME/handoff-probes.tar.gz" -- cold-preflight.sh handoff-browser.sh handoff-browser.cjs \
-    assignments_1_3.py assignments-1-3.php revoke.py revoke-event.php
-fi
-for file in cold-preflight.sh handoff-browser.sh handoff-browser.cjs assignments_1_3.py assignments-1-3.php revoke.py revoke-event.php; do
-  test -s "$tests/$file"
-done
-cd "$COPY"
-timeout 60 bash "$tests/cold-preflight.sh" "$RELEASE_SHA"
+set -Eeuo pipefail
+umask 077
+repo=/home/kirart/Projects/event-hub
+sha=$(git -C "$repo" rev-parse --verify 'ae6af53^{commit}')
+base=$(mktemp -d /tmp/eventhub-native-XXXXXXXX)
+printf 'Каталог протокола и восстановления: %s\n' "$base"
 export LOGIN_PROJECT="reviewroles-$(openssl rand -hex 12)"
-printf 'Проект: %s\n' "$LOGIN_PROJECT"
+export BUILDX_BUILDER="eh-native-$(openssl rand -hex 8)" BUILDKIT_PROGRESS=plain
+printf '%s\n' "$LOGIN_PROJECT" > "$base/project"
+printf '%s\n' "$BUILDX_BUILDER" > "$base/builder"
+timeout 300 git clone --no-local --no-checkout --no-recurse-submodules "$repo" "$base/stand"
+cd "$base/stand"
+(umask 022; timeout 60 git checkout --detach "$sha")
+test "$(git rev-parse HEAD)" = "$sha"
+test -z "$(git status --porcelain --ignore-submodules=none)"
+for f in .local-login apps/bitrix/.local .env .eventhub-env product-test/.git; do
+  [[ ! -e $f && ! -L $f ]]
+done
+test -z "${DOCKER_HOST+x}${DOCKER_CONTEXT+x}${DOCKER_CONFIG+x}${BITRIX_ACCEPT_LICENSE+x}"
+test "$(docker context show)" = default
+test "$(docker context inspect default -f '{{.Endpoints.docker.Host}}')" = unix:///var/run/docker.sock
+docker info --format '{{.OperatingSystem}} {{.Name}}' | tee "$base/engine"
+grep -qi ubuntu "$base/engine"
+test -z "$(docker volume ls -q --filter name="$LOGIN_PROJECT")"
+for p in "$LOGIN_PROJECT-bx" "$LOGIN_PROJECT-bx-catalog"; do
+  test -z "$(docker ps -aq --filter "label=com.docker.compose.project=$p")"
+done
+timeout 120 docker buildx create --driver docker-container --driver-opt default-load=true --name "$BUILDX_BUILDER"
+timeout 180 docker buildx inspect --bootstrap "$BUILDX_BUILDER" > "$base/buildx-inspect"
+timeout 60 docker buildx du --builder "$BUILDX_BUILDER" | tee "$base/buildx-before"
+grep -Eq '^Total:[[:space:]]+0B[[:space:]]*$' "$base/buildx-before"
 ```
 
-При ненулевом коде остановиться, ничего не очищать. Только теперь оператор лично читает и принимает [условия демоверсии](https://www.1c-bitrix.ru/download/files/law/eula_bus.pdf); без согласия не выполнять следующий блок.
+Сохранить полный SHA, `uname -a`, версии Docker Engine, Compose и buildx. Отдельный пустой
+кеш сборки и новые тома **не означают пустой Docker-хост**: образы движка и оригинальные
+тома остаются. Если нужен критерий «изначально пустой Docker», так его и оставить непроверенным.
+
+## Защита оригинала
+
+Затрагиваются только пять уже работающих контейнеров, занимающих штатные порты.
+Не останавливать базы и не освобождать порт завершением неизвестного процесса.
+До остановки сохранить неизменяемые ID и сверить метки и путь каждого проекта.
 
 ```bash
-time timeout 3600 make
-test "$(git -C product-test rev-parse HEAD)" = "$(git rev-parse HEAD:product-test)"
-```
-
-Записать ревизии, ОС, версии инструментов, имя проекта, время и код первого запуска либо первый блокер. Кешированный прогон на пустых томах не заменяет 2.1.
-
-## 2.2. Живой маршрут и повтор
-
-Оставаться в `$COPY`. Демо должно предоставить открытые карточки `dev-open-meeting` и `dev-paid-meeting`, три штатных аккаунта, работающие обработчики, шлюз и Mailpit. Сценарий запускает Chromium из собранного установкой образа `$LOGIN_PROJECT-bx-wizard:latest` через сеть хоста. Он сверяет метки проекта и путь клона, основные тома, локальные порты и права `600` на реквизиты. Системный Node.js или отдельный `make up` не нужны.
-
-```bash
-test "$(pwd -P)" = "$COPY"
-test "$(cat .local-login/demo-staff)" = "$LOGIN_PROJECT-bx"
-probe="$tests/handoff-browser.sh"
-run=$(openssl rand -hex 12)
-timeout 260 bash "$probe" create "$run"
-```
-
-`create` сам оформляет по одной записи, проводит один тестовый платёж, проверяет обе записи в кабинете и по одному адресному подтверждению в Mailpit. Три независимые сессии проверяют HTTP `200`/`403` для списков `print-studio` и `city-archive`. Не повторять эти действия вручную. При частичном результате остановиться и сверить записи и платёж, не генерировать новый `run`.
-
-```bash
-evidence=$(mktemp -d)
-snapshot() {
-  local db
-  db=$(timeout 15 docker ps -q --filter "label=com.docker.compose.project=$LOGIN_PROJECT-bx-catalog" \
-    --filter 'label=com.docker.compose.service=db')
-  [[ $db =~ ^[0-9a-f]+$ ]] || return 1
-  timeout 30 docker exec -i "$db" psql -XAt -v ON_ERROR_STOP=1 -U eventhub -d eventhub <<'SQL'
-SELECT id, published, md5(content::text) FROM events ORDER BY id;
-SELECT id FROM accounts ORDER BY id;
-SELECT account_id, role FROM staff_roles ORDER BY 1,2;
-SELECT event_id, account_id FROM organizer_assignments ORDER BY 1,2;
-SELECT bitrix_user_id, account_id FROM bitrix_staff_links ORDER BY 1;
-SELECT group_id, id, cancelled_at FROM registrations ORDER BY id;
-SELECT gateway_payment_id, captured_at FROM paid_payment_attempts ORDER BY hold_id;
-SQL
+original=()
+for service in cms web api gateway mailpit; do
+  p=eventhub-login-bx-catalog; dir=$repo
+  if [[ $service == cms ]]; then p=eventhub-login-bx; dir=$repo/apps/bitrix; fi
+  name=$p-$service-1
+  test "$(docker inspect -f '{{.State.Running}}' "$name")" = true
+  test "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$name")" = "$p"
+  test "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}}' "$name")" = "$service"
+  test "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$name")" = "$dir"
+  original+=("$(docker inspect -f '{{.Id}}' "$name")")
+done
+printf '%s\n' "${original[@]}" > "$base/original.ids"
+restore() {
+  rc=$?; trap - EXIT INT TERM; set +e
+  failed=0
+  for p in "$LOGIN_PROJECT-bx-catalog" "$LOGIN_PROJECT-bx"; do
+    ids=$(timeout 15 docker ps -q --filter "label=com.docker.compose.project=$p") || { failed=1; continue; }
+    if [[ -n $ids ]]; then timeout 120 docker stop $ids || failed=1; fi
+  done
+  timeout 90 docker start "${original[@]}" || failed=1
+  for id in "${original[@]}"; do
+    [[ $(timeout 10 docker inspect -f '{{.State.Running}}' "$id") == true ]] || failed=1
+  done
+  printf 'Этапы: код %s; восстановление контейнеров: код %s\n' "$rc" "$failed" | tee "$base/restore.log"
+  (( failed == 0 )) || exit 1
+  exit "$rc"
 }
-snapshot > "$evidence/before"
-timeout 3600 make demo
-snapshot > "$evidence/after"
-diff -u "$evidence/before" "$evidence/after"
-timeout 260 bash "$probe" verify "$run"
+trap restore EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+timeout 90 docker stop "${original[@]}"
+listeners=$(timeout 10 ss -H -ltn '( sport = :3181 or sport = :3182 or sport = :9182 or sport = :8181 or sport = :8026 )')
+test -z "$listeners"
 ```
 
-Ожидаются пустой `diff` и код `0` у `verify`: прежние реквизиты работают, идентификаторы записей, оплаты и писем совпадают, доступ не изменился. Новых записей и платежей `verify` не создаёт. Зафиксировать отдельно «продуктовый маршрут» и «маршрут после чистой установки»; второй результат требует успешного 2.1. Не публиковать реквизиты, адреса участников или письма.
+## 2.1. Установка
 
-Отдельный маршрут без ВМ на двух HTTP-экспортах остаётся доступен через `snapshot-route.sh` (`stage`, `create`, `repeat`, при прерывании `cleanup`). Он не заменяет маршрут с живой CMS после 2.1 или отзыв назначения.
+```bash
+date -Is > "$base/started"
+time timeout --foreground -k 30 3600 make > "$base/make.log" 2>&1
+test "$(git -C product-test rev-parse HEAD)" = "$(git rev-parse HEAD:product-test)"
+test "$(cat .local-login/demo-staff)" = "$LOGIN_PROJECT-bx"
+printf 'MAKE_OK\n'
+```
+
+Нужны код `0` обычного `make`, закреплённый подмодуль, маркер своей установки и журнал
+сборки с выбранным сборщиком. Если ревизия требует дополнительных действий для установки,
+не подменять команду и не ставить отметку успеха: сохранить первый блокер.
+
+## 2.2. Маршрут и повтор
+
+```bash
+run=$(openssl rand -hex 12)
+printf '%s\n' "$run" > "$base/run"
+timeout 270 bash "$repo/infra/login/tests/handoff-browser.sh" create "$run" > "$base/create.log" 2>&1
+printf 'CREATE_OK\n'
+timeout --foreground -k 30 1800 make demo > "$base/repeat.log" 2>&1
+timeout 270 bash "$repo/infra/login/tests/handoff-browser.sh" verify "$run" > "$base/verify.log" 2>&1
+printf 'REPEAT_OK\n'
+```
+
+`create` один раз проводит бесплатную и платную записи, тестовую оплату, проверяет письма,
+кабинет и доступы. `verify` входит прежними реквизитами и сравнивает результат с сохранённым
+для **того же** `run`, не оформляя заново. При частичном результате новый `create` запрещён
+до разбора. Отдельно записать «маршрут на копии» и условия установки, после которой он пройден.
 
 ## 1.3. Назначения
 
-Только после сохранения результата 2.2 перейти к [команде 1.3](assignments-1-3.md). Оставить ВМ, `$COPY`, тома, порты и `LOGIN_PROJECT` прежними. Не запускать новую установку.
+```bash
+timeout --foreground -k 30 8400 python3 "$repo/infra/login/tests/assignments_1_3.py" \
+  --licensed-disposable-copy "$PWD" > "$base/roles.log" 2>&1
+printf 'ROLES_OK\n'
+```
+
+Это [проверка назначений](assignments-1-3.md) на уже установленной копии. Проверяющий сценарий
+лежит снаружи, цель изменений только `$base/stand`. Нужны подтверждения исходного `print-studio`,
+сохранения двух назначений после повтора, отзыва только обязательного назначения, отказа следующего
+повтора по ожидаемой причине, запрета чужих списков и файла и потери свежести прав.
+
+## Завершение
+
+После выхода скрипта сверить `restore.log`, исходные ID и доступность исходного сайта, API,
+CMS, шлюза и Mailpit на прежних портах. Статус `Running` сам по себе не подтверждает готовность.
+При аварийном завершении WSL или `SIGKILL` обработчик может не сработать: из `$base/project`
+взять точные имена двух проектов копии, проверить их метки, остановить **только** их работающие
+контейнеры и запустить пять сохранённых ID из `$base/original.ids`. Ничьи тома не удалять.
+
+В протокол перенести длительность, коды и обезличенные результаты из `make.log`, `create.log`,
+`repeat.log`, `verify.log`, `roles.log` и факт восстановления оригинала. Появление файла лога,
+одного маркера или окончание по таймауту не доказывают прохождение остальных этапов.
