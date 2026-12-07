@@ -1,0 +1,17 @@
+13:24:16 Процесс: php bin/account-mail.php 
+13:24:17 спокойный SMTP: подтверждение calm-9a5294@example.invalid за 1 с
+13:24:18 спокойный SMTP: восстановление calm-9a5294@example.invalid за 1 с
+13:24:37 медленный SMTP: подтверждение slow-9a5294@example.invalid за 18 с
+13:25:00 медленный SMTP: восстановление slow-9a5294@example.invalid за 23 с
+13:26:02 недоступный SMTP: подтверждение down-9a5294@example.invalid после включения за 54 с
+13:27:07 писем «Подтвердите email» для calm-9a5294@example.invalid: 1
+13:27:07 писем «Reset your password» для calm-9a5294@example.invalid: 1
+13:27:07 писем «Verify your email» для slow-9a5294@example.invalid: 1
+13:27:07 писем «Восстановление пароля» для slow-9a5294@example.invalid: 1
+13:27:07 писем «Подтвердите email» для down-9a5294@example.invalid: 1
+13:27:07 всего писем в Mailpit: 5
+13:27:07 неотправленных токенов: 0
+13:27:07 Журнал account-mail:
+    Письмо для подтверждения email не отправлено; запланирован повтор.
+13:27:08 Все проверки писем прошли.
+EXIT=0

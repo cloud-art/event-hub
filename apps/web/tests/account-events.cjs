@@ -104,6 +104,12 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
       await page.getByRole("button", { name: "Войти" }).click();
       await page.waitForURL(returnUrl);
     };
+    // Выход — из меню профиля в шапке; сайт возвращает на главную.
+    const logout = async () => {
+      await page.locator("button.site-profile-trigger").click();
+      await page.getByRole("button", { name: "Выйти", exact: true }).click();
+      await page.waitForURL((u) => u.pathname === "/");
+    };
     const list = `${web}/me/events`,
       detail = `${list}/${event}`,
       card = `${web}/events/${event}`;
@@ -111,25 +117,28 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
     await page.goto(card);
     await login(owner, card);
     await page.getByRole("button", { name: "Записаться" }).click();
-    await page.getByLabel("Имя", { exact: true }).fill("Коллега");
-    await page.getByLabel("Email").fill(colleague);
-    await page.getByRole("button", { name: "Подтвердить запись" }).click();
+    // Форма группы предлагает и место заказчика; здесь записывается только коллега.
+    const form = page.getByRole("dialog");
+    await form.getByRole("checkbox").uncheck();
+    await form.getByLabel("Имя", { exact: true }).fill("Коллега");
+    await form.getByLabel("Email", { exact: true }).fill(colleague);
+    await form.getByRole("button", { name: "Подтвердить запись" }).click();
     await page.getByText("Запись подтверждена.", { exact: false }).waitFor();
     await page.getByRole("navigation").getByRole("link", { name: "Мои мероприятия" }).click();
     await page.locator(`main a[href="/me/events/${event}"]`).click();
-    await page.getByRole("button", { name: "Выйти" }).waitFor();
+    await page.getByRole("main").getByText(colleague).waitFor();
     assert.equal(await page.getByRole("link", { name: "Перейти к трансляции" }).count(), 0);
-    await page.getByRole("button", { name: "Выйти" }).click();
-    await page.waitForURL((u) => u.pathname === "/login");
+    await logout();
     await confirmAccount(colleague);
     await page.goto(detail);
     await login(colleague, detail);
     await page.getByRole("link", { name: "Перейти к трансляции" }).waitFor();
     await page.getByText(/Ваше время:.*16:00/).waitFor();
     await page.getByText(/12:00 \(Москва\)/).waitFor();
-    await page.getByRole("button", { name: "Выйти" }).click();
-    await page.waitForURL((u) => u.pathname === "/login");
+    await logout();
     await confirmAccount(other);
+    await page.goto(list);
+    await page.waitForURL((u) => u.pathname === "/login");
     await login(other, list);
     await page.getByText("У вас пока нет мероприятий.").waitFor();
     await page.goto(detail);

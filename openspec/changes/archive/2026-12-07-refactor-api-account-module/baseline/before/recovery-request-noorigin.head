@@ -1,0 +1,6 @@
+HTTP/1.1 202 Accepted
+Connection: close
+Cache-Control: no-store, private
+Vary: Origin
+Content-Type: text/html; charset=UTF-8
+

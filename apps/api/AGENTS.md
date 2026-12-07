@@ -39,5 +39,17 @@
   паузой, записав одну строку причины. Шаг не должен оставлять работу наполовину между вызовами:
   процесс старого поколения останавливается только на границе шага (код 73). Обработчика сигналов нет
   (в образе нет `pcntl`): SIGTERM завершает процесс сразу.
+- Переведённые модули. Account (`refactor-api-account-module`): `AccountController`, `SessionController`,
+  `AccountEventsController`, `SessionGuard`, `AccountOrigin`, `VerificationDelivery` и команда
+  `eventhub:account-mail` (`bin/account-mail.php` — обёртка) получают соединение через `ConnectionFactory`
+  и конфигурацию через `AccountConfig` — единственное место чтения окружения модуля (`ACCOUNT_*`, `SMTP_URL`,
+  `MAIL_FROM`, `GATEWAY_PUBLIC_ORIGIN`, `APP_ENV`, `EVENTHUB_DEV_ALIASES`; значения читаются при обращении,
+  как в фабрике). HTTP-контроллер, у которого OPTIONS и отказы до проверки сессии не должны зависеть от БД,
+  получает фабрику, а не `\PDO`: соединение откроется только при первом запросе к БД.
+- Переходные фасады модуля Account — только для непереведённых модулей, новые вызовы не добавлять:
+  статический `VerifiedSession::handle(...)` делегирует сервису `SessionGuard::handle(...)` с той же сигнатурой
+  (своё соединение на каждый вызов, как раньше); статические `AccountOrigin::browserOrigin()` и `allowed()`
+  делегируют `forBrowser()` и `permits()`. Вызывают их Organizer и Registration; новый код получает
+  `SessionGuard` или `AccountOrigin` через конструктор. Фасады удаляет `refactor-api-payments-module`.
 - Ядро собирается с `debug=false`: кеш контейнера в `var/cache/<APP_ENV>` не обновляется сам. После
   изменения `config/` или классов при запуске из смонтированного каталога удалить `var/cache/`.

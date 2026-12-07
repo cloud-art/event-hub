@@ -28,7 +28,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/p
       assert.equal(await page.locator("html").getAttribute("lang"), lang);
       assert.equal(
         await page
-          .getByRole("link", { name: lang === "en" ? "Back" : "Назад", exact: true })
+          // С мероприятием ссылка возврата называется «К мероприятию» (features/login/ui/account-entry.tsx).
+          .getByRole("link", {
+            name: lang === "en" ? "Back" : "К мероприятию",
+            exact: true,
+          })
           .getAttribute("href"),
         target,
       );

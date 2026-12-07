@@ -9,10 +9,15 @@ use Symfony\Component\HttpFoundation\Request;
 
 final class AccountEventsController
 {
+    public function __construct(private SessionGuard $sessions, private AccountConfig $config)
+    {
+    }
+
     public function read(Request $request, ?string $id = null): JsonResponse
     {
         $lang = $request->headers->get('Accept-Language') === 'en' ? 'en' : 'ru';
-        return VerifiedSession::handle($request, 'GET', 'Authorization', static function ($db, $account) use ($id, $lang) {
+        $config = $this->config;
+        return $this->sessions->handle($request, 'GET', 'Authorization', static function ($db, $account) use ($id, $lang, $config) {
             $sql = <<<'SQL'
                 WITH active AS (
                     SELECT g.event_id, r.id, r.email,r.cancelled_at,g.booker_id,
@@ -76,7 +81,7 @@ final class AccountEventsController
                 WHERE h.hold_id IS NOT NULL AND h.booker_id=? AND p.captured_at IS NULL
                     AND (p.nonpayment_confirmed_at IS NULL OR h.expires_at<=statement_timestamp())
                     AND (h.withdrawal_requested_at IS NULL OR (p.hold_id IS NOT NULL AND p.nonpayment_confirmed_at IS NULL))';
-            array_push($args, (string)getenv('GATEWAY_PUBLIC_ORIGIN'), (string)$account['id']);
+            array_push($args, $config->gatewayPublicOrigin(), (string)$account['id']);
             if ($id !== null) {
                 $sql .= ' AND h.event_id=?';
                 $args[] = $id;

@@ -2,6 +2,7 @@
 
 namespace App\Account;
 
+use App\Infrastructure\Database\ConnectionFactory;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -9,13 +10,17 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class SessionController
 {
+    public function __construct(private ConnectionFactory $connections, private AccountOrigin $origins)
+    {
+    }
+
     public function handle(Request $request, string $client, string $operation): Response
     {
         $browser = $client === 'browser';
         $headers = ['Cache-Control' => 'private, no-store'];
         if ($browser) {
             $headers['Vary'] = 'Origin';
-            $origin = AccountOrigin::browserOrigin($request->headers->all('origin'));
+            $origin = $this->origins->forBrowser($request->headers->all('origin'));
             if ($origin === null) {
                 return new Response('', 403, $headers);
             }
@@ -25,7 +30,7 @@ final class SessionController
                     'Access-Control-Allow-Headers' => 'Content-Type']);
             }
         }
-        $db = new \PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
+        $db = $this->connections->connection();
         $cookie = '__Host-eventhub';
         if ($operation === 'logout') {
             if ($browser) {

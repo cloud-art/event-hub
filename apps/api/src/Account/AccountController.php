@@ -2,14 +2,22 @@
 
 namespace App\Account;
 
+use App\Infrastructure\Database\ConnectionFactory;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 final class AccountController
 {
+    public function __construct(
+        private ConnectionFactory $connections,
+        private AccountOrigin $origins,
+        private AccountConfig $config,
+    ) {
+    }
+
     private function db(): \PDO
     {
-        return new \PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
+        return $this->connections->connection();
     }
 
     public function create(Request $request): Response
@@ -53,7 +61,7 @@ final class AccountController
 
     public function recovery(Request $request, string $operation): Response
     {
-        $origin = AccountOrigin::browserOrigin($request->headers->all('origin'));
+        $origin = $this->origins->forBrowser($request->headers->all('origin'));
         $headers = ['Cache-Control' => 'private, no-store','Vary' => 'Origin'];
         if ($request->headers->has('origin') && $origin === null) {
             return new Response('', 403, $headers);
@@ -70,7 +78,7 @@ final class AccountController
         $input = json_decode($request->getContent());
         $db = $this->db();
         if ($operation === 'request') {
-            if (!AccountOrigin::allowed((string)getenv('ACCOUNT_RECOVERY_WEB_ORIGIN'))) {
+            if (!$this->origins->permits($this->config->recoveryWebOrigin())) {
                 return new Response('', 503, $headers);
             }
             $email = is_string($input->email ?? null) ? trim($input->email) : '';
@@ -131,9 +139,9 @@ final class AccountController
 
     public function page(Request $request): Response
     {
-        $web = (string) getenv('ACCOUNT_WEB_ORIGIN');
+        $web = $this->config->webOrigin();
         $headers = ['Cache-Control' => 'private, no-store', 'Referrer-Policy' => 'no-referrer'];
-        if (!AccountOrigin::allowed($web) || strcasecmp(Request::create($web)->getHttpHost(), $request->getHttpHost()) === 0) {
+        if (!$this->origins->permits($web) || strcasecmp(Request::create($web)->getHttpHost(), $request->getHttpHost()) === 0) {
             return new Response('', 503, $headers);
         }
         $query = $request->query->all();

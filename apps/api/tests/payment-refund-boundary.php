@@ -1,7 +1,8 @@
 <?php
 
-use App\Account\AccountEventsController;
+use App\Account\{AccountConfig,AccountEventsController,AccountOrigin,SessionGuard};
 use App\Content\EventProjection;
+use App\Infrastructure\Database\ConnectionFactory;
 use App\Registration\{CheckoutState,PaidHold,PaymentNotifications,PaymentRefunds};
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
@@ -9,6 +10,13 @@ use GuzzleHttp\Psr7\Response;
 use Symfony\Component\HttpFoundation\Request;
 
 require dirname(__DIR__).'/vendor/autoload.php';
+
+// Контроллер кабинета так, как его собирает контейнер: каждый экземпляр открывает своё соединение.
+function accountEvents(): AccountEventsController
+{
+    $config = new AccountConfig();
+    return new AccountEventsController(new SessionGuard(new ConnectionFactory(), new AccountOrigin($config)), $config);
+}
 if (getenv('ISOLATED_AUDIT_TEST') !== '1' || (int)ini_get('zend.assertions') !== 1) {
     throw new RuntimeException('Нужны отдельная тестовая база и включённые assertions.');
 }
@@ -48,7 +56,7 @@ try {
     };
     $status = function ($event, $hold, $expected) use ($db, $token) {
         assert(CheckoutState::read($db, $event, $hold, '1', '')['status'] === $expected);
-        $response = (new AccountEventsController())->read(Request::create('/', 'GET', server:[
+        $response = accountEvents()->read(Request::create('/', 'GET', server:[
             'HTTP_AUTHORIZATION' => 'Bearer '.$token]), $event);
         assert($response->getStatusCode() === 200);
         $detail = json_decode($response->getContent(), true, flags:JSON_THROW_ON_ERROR);

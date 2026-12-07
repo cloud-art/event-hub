@@ -1,0 +1,7 @@
+HTTP/1.1 302 Found
+Connection: close
+Cache-Control: no-store, private
+Referrer-Policy: no-referrer
+Location: https://web.example.invalid/confirm-email
+Content-Type: text/html; charset=UTF-8
+

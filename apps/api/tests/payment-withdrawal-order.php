@@ -1,6 +1,8 @@
 <?php
 
+use App\Account\{AccountConfig,AccountEventsController,AccountOrigin,SessionGuard};
 use App\Content\EventProjection;
+use App\Infrastructure\Database\ConnectionFactory;
 use App\Registration\{GroupPayment,HoldWithdrawalController,PaidHold,PaymentNotifications,PaymentReconciliation};
 use GuzzleHttp\{Client,HandlerStack,Middleware};
 use GuzzleHttp\Exception\ConnectException;
@@ -9,6 +11,13 @@ use GuzzleHttp\Psr7\Response;
 use Symfony\Component\HttpFoundation\Request;
 
 require dirname(__DIR__).'/vendor/autoload.php';
+
+// Контроллер кабинета так, как его собирает контейнер: каждый экземпляр открывает своё соединение.
+function accountEvents(): AccountEventsController
+{
+    $config = new AccountConfig();
+    return new AccountEventsController(new SessionGuard(new ConnectionFactory(), new AccountOrigin($config)), $config);
+}
 if (getenv('ISOLATED_AUDIT_TEST') !== '1' || (int)ini_get('zend.assertions') !== 1) {
     throw new RuntimeException('Нужны отдельная тестовая схема и включённые assertions.');
 }
@@ -108,7 +117,7 @@ try {
                 assert($one('SELECT reconcile_outcome FROM paid_payment_attempts WHERE hold_id=?', $id) === 'withdrawal_time_conflict');
                 assert(\App\Registration\CheckoutState::read($db, $event, $id, '1', 'https://pay.invalid')
                     === ['groupId' => $id,'status' => 'checking']);
-                $response = (new \App\Account\AccountEventsController())->read(
+                $response = accountEvents()->read(
                     Request::create('/', 'GET', server:['HTTP_AUTHORIZATION' => 'Bearer '.$token]),
                     $event
                 );
@@ -155,7 +164,7 @@ try {
     $db->prepare('UPDATE payment_refunds SET refund_id=gen_random_uuid() WHERE payment_id=? AND registration_id IS NULL')->execute([$payment]);
     $status = fn () => \App\Registration\CheckoutState::read($db, 'partial', $id, '1', '')['status'];
     assert($status() === 'refunding');
-    $detail = (new \App\Account\AccountEventsController())->read(
+    $detail = accountEvents()->read(
         Request::create('/', 'GET', server:['HTTP_AUTHORIZATION' => 'Bearer '.$token]),
         'partial'
     );
@@ -163,7 +172,7 @@ try {
     // Проверяем содержимое перед передачей SMTP, не отправляя письмо во внешний сервис.
     $mail = new class () {
         public static string $text;
-        public static function send(string $smtp, string $to, string $subject, string $text, string $key): ?string
+        public static function send(string $smtp, string $to, string $subject, string $text, string $key): null
         {
             self::$text = $text;
             return null;

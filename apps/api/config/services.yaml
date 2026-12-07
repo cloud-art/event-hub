@@ -12,6 +12,8 @@ services:
             - '../src/Kernel.php'
 
     # Контроллеры маршрутов config/routes.yaml: фреймворк получает их из контейнера.
+    # Контроллеры модуля Account получают зависимости через конструктор
+    # (refactor-api-account-module); остальные пока создают соединение сами.
     App\EventController: {tags: [controller.service_arguments]}
     App\Account\AccountController: {tags: [controller.service_arguments]}
     App\Account\AccountEventsController: {tags: [controller.service_arguments]}

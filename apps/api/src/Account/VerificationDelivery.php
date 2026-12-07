@@ -2,18 +2,38 @@
 
 namespace App\Account;
 
+/**
+ * Доставка писем подтверждения адреса и восстановления доступа (шаг фонового процесса
+ * eventhub:account-mail). Создаётся на соединение процесса; адрес SMTP и сайта передаёт команда
+ * из AccountConfig, тест может передать свои.
+ */
 final class VerificationDelivery
 {
-    public function __construct(private \PDO $db, private string $smtp, private string $origin)
+    private AccountOrigin $origins;
+
+    public function __construct(
+        private \PDO $db,
+        private string $smtp,
+        private string $origin,
+        private AccountConfig $config = new AccountConfig(),
+    ) {
+        $this->origins = new AccountOrigin($config);
+        self::assertOrigin($this->origins, $origin);
+    }
+
+    /**
+     * Ссылка подтверждения строится только от допустимого публичного адреса сайта.
+     */
+    public static function assertOrigin(AccountOrigin $origins, string $origin): void
     {
-        if (!AccountOrigin::allowed($origin)) {
+        if (!$origins->permits($origin)) {
             throw new \InvalidArgumentException('Недопустимый публичный адрес сайта для ссылки подтверждения.');
         }
     }
 
     public function deliverNext(): bool
     {
-        $web = (string)getenv('ACCOUNT_RECOVERY_WEB_ORIGIN');
+        $web = $this->config->recoveryWebOrigin();
         $this->db->beginTransaction();
         try {
             $queues = "WITH confirmation AS (SELECT id,email,pending_token,verification_lang AS lang,verification_return_path AS return_path,
@@ -21,7 +41,7 @@ final class VerificationDelivery
                 WHERE pending_token IS NOT NULL AND expires_at > now() AND available_at <= now()
                 ORDER BY available_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)";
             $jobs = 'SELECT * FROM confirmation';
-            if (AccountOrigin::allowed($web)) {
+            if ($this->origins->permits($web)) {
                 $queues .= ", recovery AS (SELECT a.id,a.email,r.pending_token,r.lang,r.return_path,r.available_at,'reset' AS kind
                     FROM account_recovery r JOIN accounts a ON a.id=r.account_id
                     WHERE a.verified_at IS NOT NULL AND r.pending_token IS NOT NULL AND r.expires_at > now() AND r.available_at <= now()
@@ -47,7 +67,7 @@ final class VerificationDelivery
         $context = http_build_query(['lang' => $job['lang'],'returnTo' => $job['return_path']]);
         $link = $reset ? $web.'/recover?'.http_build_query(['step' => 'reset','lang' => $job['lang'],'returnTo' => $job['return_path']]).'#token='.$job['pending_token']
             : $this->origin.'/confirm-email'.($context === '' ? '' : '?'.$context).'#'.$job['pending_token'];
-        $sender = getenv('MAIL_FROM') ?: 'eventhub@eventhub.invalid';
+        $sender = $this->config->mailFrom();
         $message = implode("\r\n", ["From: EventHub <$sender>", 'To: <'.$job['email'].'>',
             'Subject: =?UTF-8?B?'.base64_encode($subject).'?=', 'Date: '.date(DATE_RFC2822),
             'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
