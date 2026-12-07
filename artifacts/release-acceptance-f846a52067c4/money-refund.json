@@ -1,0 +1,50 @@
+{
+  "stage": "refund",
+  "time": 1796648096.564988,
+  "captureRequested": null,
+  "holds": [
+    "a6d87dd3-f386-4f89-a24e-5a5632ea9d24",
+    "e43de263-885a-4ccb-8e24-6e3b10a5eb13"
+  ],
+  "paymentIds": [
+    "2a85ed5e-add7-4be1-972b-3e9f5eaee686",
+    "3ad29eb9-ebec-42c2-af62-27444c59446e"
+  ],
+  "registrations": [
+    {
+      "id": "20d9bbf8-9a31-4d55-bc54-5dfd3a9677e8",
+      "cancelled_at": null,
+      "paid_hold_id": "e43de263-885a-4ccb-8e24-6e3b10a5eb13"
+    },
+    {
+      "id": "dea43603-f19d-4408-8065-0dae17c49aa4",
+      "cancelled_at": "2026-12-07 12:54:52.467441+00",
+      "paid_hold_id": "a6d87dd3-f386-4f89-a24e-5a5632ea9d24"
+    }
+  ],
+  "remaining": 1,
+  "refundIds": [
+    "8a87829a-d63a-4d6c-80ff-e78209f77b7f"
+  ],
+  "amountsMinor": [
+    250,
+    250
+  ],
+  "refundedMinor": 250,
+  "mailCount": 5,
+  "confirmationOrCancellationJobsSent": 3,
+  "dbAmounts": {
+    "2a85ed5e-add7-4be1-972b-3e9f5eaee686": "2.50",
+    "3ad29eb9-ebec-42c2-af62-27444c59446e": "2.50"
+  },
+  "deliveriesPerEvent": {
+    "e552ae94-5f7f-49b6-a427-c01f1b461c72": 2,
+    "69bcd05d-10ce-4106-b067-b0254f6f6152": 2,
+    "874c0561-d08d-42e3-9074-7691a4f57484": 2
+  },
+  "dbNotificationIds": [
+    "69bcd05d-10ce-4106-b067-b0254f6f6152",
+    "874c0561-d08d-42e3-9074-7691a4f57484",
+    "e552ae94-5f7f-49b6-a427-c01f1b461c72"
+  ]
+}

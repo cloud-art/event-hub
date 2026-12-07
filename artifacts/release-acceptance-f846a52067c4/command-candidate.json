@@ -1,0 +1,57 @@
+[
+  {
+    "time": "2026-12-07T12:53:12.550526+00:00",
+    "stage": "preflight",
+    "outcome": "start",
+    "committed": "blue",
+    "observed": "blue",
+    "slots": {
+      "blue": [
+        "sha256:af7407b070baf984407b408fb9b438e6db571562abba6e35d88d871cc31f8139",
+        "sha256:d421a818c415e54631ca074be2c4bd393d6882a227818ce7eaeb6c55f5243cfe"
+      ]
+    },
+    "target": "green",
+    "target_images": [
+      "sha256:6cdce4872d949a412fa902772a434df507bcf34f99b97c8ab7c500c11767085e",
+      "sha256:921dff3f94f0d94740f4ec3a468e8ec280758842f2f92f2e704458a75941138f"
+    ]
+  },
+  {
+    "time": "2026-12-07T12:53:24.125731+00:00",
+    "stage": "migration",
+    "outcome": "start",
+    "committed": "blue",
+    "observed": "blue",
+    "slots": {
+      "blue": [
+        "sha256:af7407b070baf984407b408fb9b438e6db571562abba6e35d88d871cc31f8139",
+        "sha256:d421a818c415e54631ca074be2c4bd393d6882a227818ce7eaeb6c55f5243cfe"
+      ]
+    },
+    "target": "green",
+    "target_images": [
+      "sha256:6cdce4872d949a412fa902772a434df507bcf34f99b97c8ab7c500c11767085e",
+      "sha256:921dff3f94f0d94740f4ec3a468e8ec280758842f2f92f2e704458a75941138f"
+    ]
+  },
+  {
+    "time": "2026-12-07T12:53:37.415095+00:00",
+    "stage": "candidate-probe",
+    "outcome": "failed",
+    "committed": "blue",
+    "observed": "blue",
+    "slots": {
+      "blue": [
+        "sha256:af7407b070baf984407b408fb9b438e6db571562abba6e35d88d871cc31f8139",
+        "sha256:d421a818c415e54631ca074be2c4bd393d6882a227818ce7eaeb6c55f5243cfe"
+      ]
+    },
+    "target": "green",
+    "target_images": [
+      "sha256:6cdce4872d949a412fa902772a434df507bcf34f99b97c8ab7c500c11767085e",
+      "sha256:921dff3f94f0d94740f4ec3a468e8ec280758842f2f92f2e704458a75941138f"
+    ],
+    "reason": "Каталог не содержит опубликованной контрольной карточки."
+  }
+]

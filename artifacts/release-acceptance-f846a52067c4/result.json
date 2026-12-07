@@ -1,0 +1,79 @@
+{
+  "project": "eventhub-prod-accept-f846a52067c4",
+  "base": "sha256:cc1777cb0446aac2dd21ec5425349094dd935f4af11f58f941ae966cae063125",
+  "outcomes": [
+    {
+      "stage": "candidate",
+      "command": [
+        "make",
+        "EVENTHUB_RELEASE_ACTION=update"
+      ],
+      "start": 1796647989.9833612,
+      "end": 1796648017.9322455,
+      "exit": 2
+    },
+    {
+      "stage": "switch",
+      "command": [
+        "make",
+        "EVENTHUB_RELEASE_ACTION=update"
+      ],
+      "start": 1796648018.7421849,
+      "end": 1796648091.4597058,
+      "exit": 0
+    },
+    {
+      "stage": "return",
+      "command": [
+        "make",
+        "EVENTHUB_RELEASE_ACTION=rollback"
+      ],
+      "start": 1796648096.579037,
+      "end": 1796648153.7014925,
+      "exit": 0
+    }
+  ],
+  "passed": true,
+  "git": "20ffc2e6a7e2af0dede79a7533dfad978500f1c7",
+  "browserImage": "sha256:13d1aef92d5f50e369bac3734a825381ebc0f1493a81588a1ccbe54e306cb151",
+  "gatewayImage": "sha256:d7dac9c6fc7f99596b3dac830c42c06b84082feed7e3f4942ceee8618acd1242",
+  "releaseFiles": {
+    "compose.prod.yaml": "099c119cb6a12cd723fcbd04d86154eb09de58e57c954fcdf10e7ad61ac49f85",
+    "Makefile": "3f75eaa8895c75c74632cfd1061c9cea940fdb715a358a7b7df6ff294291c478",
+    "infra/start.sh": "26770045023ad4e2de6f34b30d5f328d34191900b79093bcb662b390e103c6d6",
+    "infra/nginx/test-access.sh": "55175e27b07f2c1c731a244ea759d45c4c40470b6459d6b9afe05bcafddbcd4b",
+    "infra/nginx/access.conf": "bb71da3ab8441da269f364a8b08ebc713ed4f46557aad76196d5e657dd8325cf",
+    "infra/prod/payment-review.sh": "232cc3cd1c3b4d0c1b51ac13101089e0a05bc29722d15c0a356866a665db158a",
+    "infra/prod/entry.conf": "7354d28cb3a7d39265f0ce43812f7ad5147e37c9a7f3f6b97c16bf59f2f29182",
+    "infra/prod/bitrix-network.yaml": "04b50e308af1a1b798f93b3953b24b38461f7ad60ec1796aecb85a0cd12c617f",
+    "infra/prod/nginx.conf": "b500215b12917af1d1d54636392dc99fc940847a9dea7a62ff88edf03b952cb7",
+    "infra/prod/bitrix-admin.conf": "f7a165d93eba4b082fcec48735a5f2723ba873cfc1dc97aa81cce0d5d42b527d",
+    "infra/prod/release_workers.py": "34749946011f9a8c7d77c883b881c4e590d94eb371b32edcb58e81f42dce68ef",
+    "infra/prod/release_preflight.py": "c6106197a697ea96310def37891f3063b7630ea8ccfde7907715b7e56c72e34a",
+    "infra/prod/content_delivery.py": "64ba3035f1a15f337909b8f9a0119d662b732d14274834d318ba3596b52bbea2",
+    "infra/prod/managed_bitrix.py": "d5f0186c54f4bde8bf121b08f7dc3b393cc367d3bc45569173568fdee8429b48",
+    "infra/prod/release_control.py": "562efdb846696228d840a75a7f38b711cf4738ae0bec4c7531af30ad788c3a51",
+    "infra/prod/start.py": "a625c3b833cd9ca30868b7647e4e45949390efc8bb862074b90d42137162a246",
+    "infra/prod/init.sql": "910d364869e59640ae84717c4faecfa585adb828aab8d2cfeffc760e24156c40",
+    "infra/prod/systemd/eventhub-payment-review.service": "4f751316294b7459739cffd90cbee55816c558fdef2406d1fed0974b7f2f2f57",
+    "infra/prod/systemd/eventhub-payment-review.timer": "223a826461f989be7dc5040afd3decab2f1c29759c976b63c50f88862eda6b60"
+  },
+  "workerBoundarySha256": "3005e892723a6e39b8dce2dc482487b713bff334ecd625f8c98225195a94d27a",
+  "pairs": [
+    [
+      "sha256:af7407b070baf984407b408fb9b438e6db571562abba6e35d88d871cc31f8139",
+      "sha256:d421a818c415e54631ca074be2c4bd393d6882a227818ce7eaeb6c55f5243cfe"
+    ],
+    [
+      "sha256:ca756b453fa27b8a937a5694c24735975e41d4e744d449855d9adb4944025473",
+      "sha256:921dff3f94f0d94740f4ec3a468e8ec280758842f2f92f2e704458a75941138f"
+    ]
+  ],
+  "sampleCount": 676,
+  "periodSeconds": 0.5,
+  "leftovers": [
+    "",
+    "",
+    ""
+  ]
+}
