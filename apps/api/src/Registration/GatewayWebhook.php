@@ -2,15 +2,28 @@
 
 namespace App\Registration;
 
+use App\Infrastructure\Database\ConnectionFactory;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Приём подписанного уведомления шлюза: проверка HMAC-SHA256 исходного тела, сохранение и ответ 204/409.
+ *
+ * Обработку выполняет отдельный процесс (eventhub:payment-notifications): шлюз ждёт 2xx за 10 секунд, поэтому
+ * здесь нет медленных действий и сетевых зависимостей. Контейнер передаёт только источник соединения
+ * и секрет (GatewayConfig читает GATEWAY_SECRET при запросе); соединение открывается после проверки подписи
+ * и формата, как раньше (refactor-api-payments-module).
+ */
 final class GatewayWebhook
 {
+    public function __construct(private ConnectionFactory $connections, private GatewayConfig $gateway)
+    {
+    }
+
     public function receive(Request $request): Response
     {
-        $secret = getenv('GATEWAY_SECRET');
-        if ($secret === false || $secret === '') {
+        $secret = $this->gateway->secret();
+        if ($secret === '') {
             return new Response('', 503);
         }
         $raw = $request->getContent();
@@ -25,7 +38,7 @@ final class GatewayWebhook
             || !is_string($event['event'] ?? null) || !is_array($event['object'] ?? null)) {
             return new Response('', 400);
         }
-        $db = new \PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
+        $db = $this->connections->connection();
         $insert = $db->prepare('INSERT INTO gateway_notifications(event_id,payload) VALUES (?,?::jsonb) ON CONFLICT DO NOTHING');
         $insert->execute([$id, $raw]);
         if (!$insert->rowCount()) {

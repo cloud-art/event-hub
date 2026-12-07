@@ -1,0 +1,22 @@
+Стенд: eh-drill-bc535e4669c2
+ Network eh-drill-bc535e4669c2_default  Creating
+ Network eh-drill-bc535e4669c2_default  Created
+ Volume eh-drill-bc535e4669c2_database  Creating
+ Volume eh-drill-bc535e4669c2_database  Created
+ Volume eh-drill-bc535e4669c2_ledger  Creating
+ Volume eh-drill-bc535e4669c2_ledger  Created
+ Container eh-drill-bc535e4669c2-db-1  Creating
+ Container eh-drill-bc535e4669c2-gateway-1  Creating
+ Container eh-drill-bc535e4669c2-gateway-1  Created
+ Container eh-drill-bc535e4669c2-db-1  Created
+ Container eh-drill-bc535e4669c2-db-1  Starting
+ Container eh-drill-bc535e4669c2-gateway-1  Starting
+ Container eh-drill-bc535e4669c2-db-1  Started
+ Container eh-drill-bc535e4669c2-gateway-1  Started
+ Container eh-drill-bc535e4669c2-db-1  Waiting
+ Container eh-drill-bc535e4669c2-gateway-1  Waiting
+ Container eh-drill-bc535e4669c2-gateway-1  Healthy
+ Container eh-drill-bc535e4669c2-db-1  Healthy
+Готов пакет: /home/kirart/Projects/event-hub/artifacts/eh-drill-bc535e4669c2/смена
+exit 0
+after+cleanup exit 0

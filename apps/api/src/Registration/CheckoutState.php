@@ -2,8 +2,18 @@
 
 namespace App\Registration;
 
+/**
+ * Состояние платного оформления для ответа checkout (PaidCheckoutHandler) и кабинета.
+ *
+ * Сервис на общем соединении (refactor-api-payments-module). Константы — общие фрагменты SQL, которые
+ * AccountEventsController включает в свои запросы; текст SQL не менялся.
+ */
 final class CheckoutState
 {
+    public function __construct(private \PDO $db)
+    {
+    }
+
     public const EXPIRED_UNSENT = <<<'SQL'
         (h.expires_at<=statement_timestamp() AND p.send_state IS NOT DISTINCT FROM 'prepared'
             AND p.gateway_payment_id IS NULL AND p.captured_at IS NULL AND p.nonpayment_confirmed_at IS NULL
@@ -41,9 +51,9 @@ final class CheckoutState
         SQL
         .' WHEN '.self::EXPIRED_UNSENT." THEN 'expired' ELSE 'checking' END";
 
-    public static function read(\PDO $db, string $event, string $hold, string $booker, string $origin): array
+    public function read(string $event, string $hold, string $booker, string $origin): array
     {
-        $query = $db->prepare('SELECT link.first_payment, link.url, '.self::PAYMENT.' AS status
+        $query = $this->db->prepare('SELECT link.first_payment, link.url, '.self::PAYMENT.' AS status
             FROM paid_hold_requests h LEFT JOIN paid_payment_attempts p USING(hold_id)
             LEFT JOIN registration_groups g ON g.paid_hold_id=h.hold_id
             '.self::REFUNDS.' '.self::LINK.' WHERE h.event_id=? AND h.hold_id=? AND h.booker_id=?');

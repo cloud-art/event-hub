@@ -36,7 +36,7 @@ try {
         $raw = json_encode($payload, JSON_THROW_ON_ERROR);
         $request = Request::create('/', 'POST', server:['HTTP_X_GATEWAY_EVENT_ID' => $header,
             'HTTP_X_GATEWAY_SIGNATURE' => 'sha256='.hash_hmac('sha256', $raw, 'uuid-test')], content:$raw);
-        return (new GatewayWebhook())->receive($request)->getStatusCode();
+        return (new GatewayWebhook(new \App\Infrastructure\Database\ConnectionFactory(), new \App\Registration\GatewayConfig()))->receive($request)->getStatusCode();
     };
     assert($receive($event, $other) === 400);
     assert($receive($event, $eventId) === 204);

@@ -1,0 +1,8 @@
+HTTP/1.1 403 Forbidden
+Connection: close
+Cache-Control: no-store, private
+Vary: Origin
+Access-Control-Allow-Methods: DELETE
+Access-Control-Allow-Headers: Authorization
+Content-Type: application/json
+

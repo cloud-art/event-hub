@@ -8,10 +8,11 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Переходный статический фасад проверки сессии для модулей, ещё не переведённых на контейнер
- * (OrganizerController, HoldWithdrawalController). Делегирует сервису SessionGuard с той же сигнатурой handle;
- * каждый вызов получает собственное соединение из фабрики, как и до переноса.
- * Новый код получает SessionGuard через конструктор. Фасад удаляет refactor-api-payments-module.
+ * ПЕРЕХОДНЫЙ статический фасад проверки сессии — только для OrganizerController: модуль Organizer переводит
+ * отложенный change refactor-api-organizer-module, который и удалит фасад. Новые вызовы не добавлять.
+ * Делегирует сервису SessionGuard с той же сигнатурой handle; каждый вызов получает собственное соединение
+ * из фабрики, как и до переноса. Остальные контроллеры получают SessionGuard через конструктор
+ * (последний переведённый — HoldWithdrawalController, refactor-api-payments-module).
  */
 final class VerifiedSession
 {

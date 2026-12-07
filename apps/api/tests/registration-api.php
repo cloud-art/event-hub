@@ -6,6 +6,7 @@ use App\Registration\RegistrationController;
 use Symfony\Component\HttpFoundation\Request;
 
 require dirname(__DIR__).'/vendor/autoload.php';
+require __DIR__.'/fixtures/app-service.php';
 if ((int) ini_get('zend.assertions') !== 1) {
     throw new RuntimeException('Нужен -d zend.assertions=1');
 }
@@ -21,7 +22,7 @@ function sendRegistration(?string $booker, string $key, string $email, string $m
     if ($allowed !== null) {
         $request->attributes->set('registration_allowed', $allowed);
     }
-    $response = (new RegistrationController())->create($request, 'print-studio');
+    $response = appService(RegistrationController::class)->create($request, 'print-studio');
     return [$response->getStatusCode(), json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR)];
 }
 
@@ -128,7 +129,7 @@ try {
     }
     if ($acceptance) {
         assert(isset($winner));
-        $delivery = new \App\Registration\ConfirmationDelivery($db, $acceptance === 'mail-chaos' ? 'smtp://smtp:1025' : 'smtp://mailpit:1025');
+        $delivery = new \App\Registration\ConfirmationDelivery($db, $acceptance === 'mail-chaos' ? 'smtp://smtp:1025' : 'smtp://mailpit:1025', new \App\Account\AccountOrigin(new \App\Account\AccountConfig()), new \App\Registration\RegistrationMail());
         if ($acceptance === 'mail-chaos') {
             assert($delivery->deliverNext());
             assert($db->query('SELECT count(*) FROM registration_confirmations WHERE attempts=1 AND last_error IS NOT NULL AND sent_at IS NULL')->fetchColumn() === 1);
@@ -140,7 +141,7 @@ try {
         }
         if ($acceptance === 'mail-down') {
             // Закрытый порт отдельного Mailpit: настоящий отказ соединения, без изменения рабочего SMTP.
-            assert((new \App\Registration\ConfirmationDelivery($db, 'smtp://mailpit:1026'))->deliverNext());
+            assert((new \App\Registration\ConfirmationDelivery($db, 'smtp://mailpit:1026', new \App\Account\AccountOrigin(new \App\Account\AccountConfig()), new \App\Registration\RegistrationMail()))->deliverNext());
             $failure = $db->query('SELECT attempts,last_error FROM registration_confirmations WHERE sent_at IS NULL')->fetch();
             assert($failure && $failure['last_error'] !== null && $failure['attempts'] === 1);
             echo json_encode(['smtp_error' => $failure['last_error']])."\n";

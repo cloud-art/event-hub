@@ -15,9 +15,14 @@
 
 ## Контейнер, команды и фоновые процессы
 
-Основа — `refactor-api-service-foundation`; модули переводятся на неё отдельными changes
-(`openspec/changes/complete-delivery-readiness/design.md`, D4). Непереведённые классы и `bin/*.php`
-по-прежнему создают `new PDO(getenv(...))` сами; новое не добавлять так.
+Основа — `refactor-api-service-foundation`; модули переводились на неё отдельными changes
+(`openspec/changes/complete-delivery-readiness/design.md`, D4). Рефакторинг Account, Seats, Registration и платежей
+завершён (`refactor-api-payments-module`, шестая часть): в их коде нет прямых подключений, клиентов шлюза и запасных
+путей создания зависимостей. Не переведены и по-прежнему сами создают `new \PDO(getenv(...))` или сервисы:
+модуль Content (`EventProjection`, `ImportStatusController`), модуль Organizer (`OrganizerController`,
+`BitrixOrganizerController`, `Participants`), `EventController` и скрипты `bin/sync.php`, `bin/staff-role.php`,
+`bin/bitrix-staff-link.php`, `bin/participant-exports.php` — их переводят отдельные changes (`refactor-api-organizer-module`
+отложен). Новое так не добавлять.
 
 - Сервис. Класс в `src/` регистрируется автоматически (`config/services.yaml`, автосвязывание по типам
   конструктора). Соединение — параметр `\PDO` (контейнер передаёт общее соединение из
@@ -53,20 +58,33 @@
   статические функции без состояния. `RegistrationController`, `RegistrationCancellationController` и
   `RegistrationStreamController` получают `SessionGuard`, фабрику и сервисы модуля через конструктор; сервисы,
   которые получают контроллеры, объявлены `lazy` в `services.yaml`, поэтому OPTIONS и отказы до проверки сессии
-  не открывают соединение. Без аргументов (прямой вызов из тестов) контроллеры, как раньше, создают сессию
-  с собственной фабрикой на вызов и сервисы на соединении операции. Команды: `eventhub:confirmations`
+  не открывают соединение. Зависимости обязательны: тест получает контроллер из контейнера помощником
+  `tests/fixtures/app-service.php` (`appService(<класс>)`, новое ядро и соединение на вызов). Команды: `eventhub:confirmations`
   (`LoopCommand`), `eventhub:registration-flags` (`LoopCommand`, `--once`) и `eventhub:resolve-registration-owner`;
   `bin/confirmations.php`, `bin/registration-flags.php` и `bin/resolve-registration-owner.php` — обёртки
   `BinScript::run(<команда>, <параметры>)` с прежними аргументами и кодами выхода.
-  Платная ветка оформления вынесена без изменений кода в `PaidCheckoutHandler` (сам создаёт `Client`, `PaidHold`,
-  `GroupPayment`); её внедрение и остальные платёжные классы — `refactor-api-payments-module`.
-- Переходные фасады модуля Account — только для непереведённых модулей, новые вызовы не добавлять:
-  статический `VerifiedSession::handle(...)` делегирует сервису `SessionGuard::handle(...)` с той же сигнатурой
-  (своё соединение на каждый вызов, как раньше); статические `AccountOrigin::browserOrigin()` и `allowed()`
-  делегируют `forBrowser()` и `permits()`. Вызывают их `OrganizerController` (Organizer), `HoldWithdrawalController`
-  и `PaidCheckoutHandler` (платёжная часть Registration); новый код получает `SessionGuard` или `AccountOrigin`
-  через конструктор. Так же переходный статический `RegistrationMail::send()` (вызывают `PaymentRefunds`
-  и `bin/payment-review.php`) делегирует сервису `RegistrationMail::deliver()`. Фасады удаляет
-  `refactor-api-payments-module`.
+  Платежи (`refactor-api-payments-module`): `PaidHold`, `GroupPayment`, `CheckoutState`, `PaymentNotifications`,
+  `PaymentReconciliation`, `PaymentRefunds`, `HistoricalPaymentReview` — сервисы с `\PDO` (и клиентом шлюза)
+  в конструкторе; SQL, транзакции, блокировки, ключи идемпотентности и порядок «внешний вызов вне транзакции
+  инвентаря» не менялись. `GatewayConfig` — единственное место чтения `GATEWAY_URL`, `GATEWAY_SECRET`, `GATEWAY_SHOP_ID` (при обращении;
+  `GATEWAY_PUBLIC_ORIGIN` для ссылок кабинета по-прежнему читает и `AccountConfig`); клиент шлюза —
+  сервис `GuzzleHttp\ClientInterface` (фабрика `GatewayConfig::client()`: base_uri `GATEWAY_URL`, Basic-аутентификация
+  магазина; тайм-ауты и `Idempotency-Key` задают вызывающие классы). `PaidCheckoutHandler` получает ленивые `PaidHold`,
+  `GroupPayment`, `CheckoutState`, `AccountOrigin` и конфигурацию; проверка конфигурации и ответ 503 остались в нём.
+  `GatewayWebhook` получает только фабрику соединения и `GatewayConfig` (секрет): в приём уведомления не добавлять
+  сетевых и тяжёлых зависимостей — шлюз ждёт `2xx` за 10 секунд. `HoldWithdrawalController` получает `SessionGuard`.
+  Где операция обязана идти в транзакции и под блокировкой вызывающего, сервис создаётся на его соединении
+  (`PaymentNotifications` в отказе от брони и сверке, `PaidHold` в `GroupPayment`, `SeatInventory`). `PaymentUuid` —
+  чистая статическая функция. Команды: `eventhub:payment-notifications`, `eventhub:payment-reconciliation`,
+  `eventhub:payment-refunds` (`LoopCommand`; без `GATEWAY_SECRET` сверка и возвраты не стартуют, как раньше),
+  `eventhub:payment-review` и `eventhub:historical-payment-review` (прежние аргументы, вывод и коды выхода);
+  `bin/payment-*.php` и `bin/historical-payment-review.php` — обёртки `BinScript::run`.
+- Переходный фасад — только для отложенного модуля Organizer, новые вызовы не добавлять: статический
+  `VerifiedSession::handle(...)` делегирует сервису `SessionGuard::handle(...)` с той же сигнатурой (своё соединение
+  на каждый вызов). Его вызывает только `OrganizerController` (и заглушка в `tests/organizer-invariants.php`);
+  удаляет фасад `refactor-api-organizer-module`. Статические `AccountOrigin::browserOrigin()/allowed()`
+  и `RegistrationMail::send()` удалены.
 - Ядро собирается с `debug=false`: кеш контейнера в `var/cache/<APP_ENV>` не обновляется сам. После
   изменения `config/` или классов при запуске из смонтированного каталога удалить `var/cache/`.
+- Проверки: `make quality`, `make test`; новый тест — запись в `tests/manifest.yaml`
+  (`docs/operations/tests.md`).

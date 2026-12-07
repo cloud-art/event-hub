@@ -99,7 +99,7 @@ try {
     $outcome->execute([$refundHold]);
     $result = $outcome->fetchColumn();
     assert($processed && $result === 'refund_after_withdrawal' && $remaining() === 1, "Сверка отказа: результат=$result, остаток=".$remaining());
-    $refunds = new \App\Registration\PaymentRefunds($db, $gateway);
+    $refunds = new \App\Registration\PaymentRefunds($db, $gateway, new \App\Registration\RegistrationMail());
     assert($refunds->processNext() && !$refunds->processNext());
     $refunded = $db->prepare('SELECT refund_id FROM payment_refunds WHERE payment_id=?');
     $refunded->execute([$payment]);

@@ -78,7 +78,7 @@ try {
             'status' => 'succeeded','amount' => $paid['refunded_amount'],
         ], JSON_THROW_ON_ERROR));
     };
-    $worker = new PaymentRefunds($normal, new Client(['handler' => new MockHandler([$refund])]));
+    $worker = new PaymentRefunds($normal, new Client(['handler' => new MockHandler([$refund])]), new \App\Registration\RegistrationMail());
     assert($worker->processNext());
     assert($review->inspect('cancellation', $old, $prior['proof'])['result'] === 'facts_changed');
     $paid['refunded_amount']['value'] = '3.00';

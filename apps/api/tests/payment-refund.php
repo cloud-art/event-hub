@@ -12,6 +12,7 @@ use GuzzleHttp\Client;
 use Symfony\Component\HttpFoundation\Request;
 
 require dirname(__DIR__).'/vendor/autoload.php';
+require __DIR__.'/fixtures/app-service.php';
 if (getenv('ISOLATED_REFUND_TEST') !== '1' || (int) ini_get('zend.assertions') !== 1) {
     throw new RuntimeException('Нужны отдельные шлюз с timeout_commit, почта, база и включённые assertions.');
 }
@@ -51,7 +52,7 @@ try {
         assert($worker->processNext());
     }
     assert($db->query('SELECT count(*) FROM payment_refunds')->fetchColumn() === 1);
-    $jobs = new PaymentRefunds($db, $gateway);
+    $jobs = new PaymentRefunds($db, $gateway, new \App\Registration\RegistrationMail());
     assert($jobs->processNext());
     assert($db->query('SELECT refund_id IS NULL FROM payment_refunds')->fetchColumn());
     $mail = new Client(['base_uri' => 'http://smtp:8025','timeout' => 3]);
@@ -61,7 +62,7 @@ try {
     $first = $state()['refunds'];
     assert(count($first) === 1 && reset($first)['amount'] === 510);
     $db->exec('UPDATE payment_refunds SET available_at=now()');
-    $jobs = new PaymentRefunds($db, $gateway);
+    $jobs = new PaymentRefunds($db, $gateway, new \App\Registration\RegistrationMail());
     assert($jobs->processNext() && !$jobs->processNext());
     assert($db->query('SELECT refund_id FROM payment_refunds')->fetchColumn() === array_key_first($first));
     assert($first === $state()['refunds']);
@@ -87,7 +88,7 @@ try {
     $ids->execute([$group]);
     $members = $ids->fetchAll(PDO::FETCH_KEY_PAIR);
     assert(count($members) === 3);
-    $delivery = new ConfirmationDelivery($db, 'smtp://smtp:1025');
+    $delivery = new ConfirmationDelivery($db, 'smtp://smtp:1025', new \App\Account\AccountOrigin(new \App\Account\AccountConfig()), new \App\Registration\RegistrationMail());
     foreach ($members as $_) {
         assert($delivery->deliverNext());
     }
@@ -118,7 +119,7 @@ try {
         $session->execute([hash('sha256', $token),bin2hex(random_bytes(32)),$email]);
         $request = Request::create('/', 'DELETE', server:['HTTP_AUTHORIZATION' => 'Bearer '.$token,
             'REQUEST_TIME_FLOAT' => $email === 'member3@example.invalid' ? $at + 0.000001 : $at]);
-        $cancel = fn () => (new RegistrationCancellationController())->cancel($request, $id, $members[$email])->getStatusCode();
+        $cancel = fn () => appService(RegistrationCancellationController::class)->cancel($request, $id, $members[$email])->getStatusCode();
         assert($cancel() === 204 && $cancel() === 204);
         $expected = array_values(array_unique([$email,'payer@example.invalid']));
         foreach ($expected as $_) {

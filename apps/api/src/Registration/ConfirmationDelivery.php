@@ -2,27 +2,24 @@
 
 namespace App\Registration;
 
-use App\Account\AccountConfig;
 use App\Account\AccountOrigin;
 
 /**
  * Доставка писем записи: подтверждение (со ссылкой на трансляцию), уведомление об отмене и об изменении мероприятия.
  *
  * Фоновый процесс — ConfirmationsCommand (bin/confirmations.php). Проверку публичного адреса API и отправку
- * по SMTP выполняют сервисы AccountOrigin и RegistrationMail; без них (прямой вызов из тестов с двумя
- * аргументами) класс создаёт их сам с той же конфигурацией окружения.
+ * по SMTP выполняют сервисы AccountOrigin и RegistrationMail, переданные в конструкторе.
  */
 final class ConfirmationDelivery
 {
     public const RETRIES_PENDING_STREAM_TOKEN = true;
 
-    private AccountOrigin $origins;
-    private RegistrationMail $mail;
-
-    public function __construct(private \PDO $db, private string $smtp, ?AccountOrigin $origins = null, ?RegistrationMail $mail = null)
-    {
-        $this->origins = $origins ?? new AccountOrigin(new AccountConfig());
-        $this->mail = $mail ?? new RegistrationMail();
+    public function __construct(
+        private \PDO $db,
+        private string $smtp,
+        private AccountOrigin $origins,
+        private RegistrationMail $mail,
+    ) {
     }
 
     public function deliverNext(): bool

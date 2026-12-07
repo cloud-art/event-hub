@@ -4,6 +4,16 @@ use App\Registration\{ConfirmationDelivery, PaymentNotifications, PaymentRefunds
 use GuzzleHttp\Client;
 
 require '/app/vendor/autoload.php';
+// Пробник выполняется и в образе 047, и в кандидате. После refactor-api-payments-module конструкторы требуют
+// сервисы Origin и почты; в старом образе их нет, поэтому дополнительные аргументы передаются только кандидату.
+function serviceArgs(string $class, int $legacy): array
+{
+    if ((new ReflectionMethod($class, '__construct'))->getNumberOfRequiredParameters() <= $legacy) {
+        return [];
+    }
+    return $class === PaymentRefunds::class ? [new App\Registration\RegistrationMail()]
+        : [new App\Account\AccountOrigin(new App\Account\AccountConfig()), new App\Registration\RegistrationMail()];
+}
 if (getenv('DB_DSN') !== 'pgsql:host=db;dbname=eventhub' || !is_dir('/evidence')
     || (int)ini_get('zend.assertions') !== 1 || !(bool)ini_get('assert.exception')) exit(2);
 umask(0077);
@@ -68,8 +78,8 @@ if ($phase==='pending') {
 }
 
 $worker=new PaymentNotifications($db);
-$sender=new ConfirmationDelivery($db,'smtp://mail:1025');
-$refunds=new PaymentRefunds($db,$gateway);
+$sender=new ConfirmationDelivery($db,'smtp://mail:1025',...serviceArgs(ConfirmationDelivery::class,2));
+$refunds=new PaymentRefunds($db,$gateway,...serviceArgs(PaymentRefunds::class,2));
 $withdraw=$path.'/holds/'.$state['holds'][1];
 $open=fn($token)=>$api->post('registration-stream',['form_params'=>['token'=>$token]]);
 // Проверяем реальные доставки двойника, а не воспроизводим тело или подпись в тесте.
@@ -102,7 +112,7 @@ if ($phase==='settle') {
     assert(count($state['seats'])===2);
 
     // Единственный синтетический сетевой сбой: закрытый SMTP-порт именно тестового Mailpit.
-    assert((new ConfirmationDelivery($db,'smtp://mail:1'))->deliverNext());
+    assert((new ConfirmationDelivery($db,'smtp://mail:1',...serviceArgs(ConfirmationDelivery::class,2)))->deliverNext());
     $failed=$db->query("SELECT registration_id,pending_stream_token FROM registration_confirmations
         WHERE attempts=1 AND last_error IS NOT NULL AND sent_at IS NULL AND available_at>now()")->fetchAll(PDO::FETCH_KEY_PAIR);
     assert(count($failed)===1 && !$inbox());

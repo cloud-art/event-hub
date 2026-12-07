@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class RegistrationStreamController
 {
-    public function __construct(private ConnectionFactory $connections = new ConnectionFactory())
+    public function __construct(private ConnectionFactory $connections)
     {
     }
 

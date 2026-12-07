@@ -5,9 +5,8 @@ namespace App\Account;
 /**
  * Проверка Origin браузера и публичных адресов сайта.
  *
- * Модуль Account получает сервис через контейнер (forBrowser, permits). Статические
- * browserOrigin и allowed — переходный фасад для платёжной части Registration (PaidCheckoutHandler);
- * удаляется вместе с VerifiedSession::handle в refactor-api-payments-module.
+ * Сервис контейнера (forBrowser, permits): его получают модуль Account, SessionGuard, ConfirmationDelivery
+ * и PaidCheckoutHandler. Статические фасады browserOrigin/allowed удалены в refactor-api-payments-module.
  */
 final class AccountOrigin
 {
@@ -42,21 +41,5 @@ final class AccountOrigin
             || ($this->config->localhostLogin()
                 && preg_match('~^http://(?:localhost|127\.0\.0\.1):([1-9][0-9]{0,4})$~D', $origin, $port)
                 && (int) $port[1] <= 65535);
-    }
-
-    /**
-     * Переходный фасад для платёжной части Registration (PaidCheckoutHandler).
-     */
-    public static function browserOrigin(array $headers): ?string
-    {
-        return (new self(new AccountConfig()))->forBrowser($headers);
-    }
-
-    /**
-     * Переходный фасад для платёжной части Registration (PaidCheckoutHandler).
-     */
-    public static function allowed(string $origin): bool
-    {
-        return (new self(new AccountConfig()))->permits($origin);
     }
 }

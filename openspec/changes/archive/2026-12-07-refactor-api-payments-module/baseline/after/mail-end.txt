@@ -1,0 +1,9 @@
+total 8
+colleague@example.invalid | Запись отменена
+colleague@example.invalid | Запись подтверждена
+payer1@example.invalid | Запись отменена
+payer1@example.invalid | Запись подтверждена
+payer1@example.invalid | Оплата возвращена
+payer3@example.invalid | Запись отменена
+payer3@example.invalid | Запись подтверждена
+payer3@example.invalid | Оплата возвращена

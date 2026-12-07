@@ -55,7 +55,7 @@ try {
         return $outcome;
     };
     $status = function ($event, $hold, $expected) use ($db, $token) {
-        assert(CheckoutState::read($db, $event, $hold, '1', '')['status'] === $expected);
+        assert((new CheckoutState($db))->read($event, $hold, '1', '')['status'] === $expected);
         $response = accountEvents()->read(Request::create('/', 'GET', server:[
             'HTTP_AUTHORIZATION' => 'Bearer '.$token]), $event);
         assert($response->getStatusCode() === 200);
@@ -75,7 +75,7 @@ try {
             assert($worker->applyCapturedWithdrawal($hold) === 'withdrawal_time_conflict');
         };
         $mock = new MockHandler();
-        $sender = new PaymentRefunds($second, new Client(['handler' => $mock]));
+        $sender = new PaymentRefunds($second, new Client(['handler' => $mock]), new \App\Registration\RegistrationMail());
         if ($event === 'queued') {
             $conflict();
             assert(!$sender->processNext());

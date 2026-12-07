@@ -5,9 +5,15 @@ namespace App\Registration;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\TransferException;
 
+/**
+ * Возвраты: отправка в шлюз с Idempotency-Key операции и письмо «Оплата возвращена» заказчику.
+ *
+ * Сервис (refactor-api-payments-module): соединение, клиент шлюза и отправка письма RegistrationMail передаются
+ * в конструкторе. Шаги выполняет фоновый процесс eventhub:payment-refunds (bin/payment-refunds.php).
+ */
 final class PaymentRefunds
 {
-    public function __construct(private \PDO $db, private ClientInterface $gateway)
+    public function __construct(private \PDO $db, private ClientInterface $gateway, private RegistrationMail $mail)
     {
     }
 
@@ -68,7 +74,7 @@ final class PaymentRefunds
         if (!$job) {
             return false;
         }
-        $error = RegistrationMail::send(
+        $error = $this->mail->deliver(
             $smtp,
             $job['email'],
             'Оплата возвращена',

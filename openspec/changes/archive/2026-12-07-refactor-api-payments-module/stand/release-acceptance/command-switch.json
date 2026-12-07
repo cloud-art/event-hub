@@ -1,0 +1,75 @@
+[
+  {
+    "time": "2026-12-07T17:16:45.132319+00:00",
+    "stage": "preflight",
+    "outcome": "start",
+    "committed": "blue",
+    "observed": "blue",
+    "slots": {
+      "blue": [
+        "sha256:ffbe221106e24e1f8014508b31f0da93a3db93daa2e95c67c947cba3c5043273",
+        "sha256:0ceaf212d98ea2aa9b794aa2632c7a2ad7a4c15bc371b14f019860989c56d3e1"
+      ]
+    },
+    "target": "green",
+    "target_images": [
+      "sha256:e5f0738015eac24e991f4d3181080a7084b642c3d52c741edf21433668894016",
+      "sha256:74092ec8f415a09d2e82f42035b6a815959fbd682139e97ab77cb29e36b43334"
+    ]
+  },
+  {
+    "time": "2026-12-07T17:16:54.954491+00:00",
+    "stage": "migration",
+    "outcome": "start",
+    "committed": "blue",
+    "observed": "blue",
+    "slots": {
+      "blue": [
+        "sha256:ffbe221106e24e1f8014508b31f0da93a3db93daa2e95c67c947cba3c5043273",
+        "sha256:0ceaf212d98ea2aa9b794aa2632c7a2ad7a4c15bc371b14f019860989c56d3e1"
+      ]
+    },
+    "target": "green",
+    "target_images": [
+      "sha256:e5f0738015eac24e991f4d3181080a7084b642c3d52c741edf21433668894016",
+      "sha256:74092ec8f415a09d2e82f42035b6a815959fbd682139e97ab77cb29e36b43334"
+    ]
+  },
+  {
+    "time": "2026-12-07T17:17:05.196416+00:00",
+    "stage": "switch",
+    "outcome": "start",
+    "committed": "blue",
+    "observed": "blue",
+    "slots": {
+      "blue": [
+        "sha256:ffbe221106e24e1f8014508b31f0da93a3db93daa2e95c67c947cba3c5043273",
+        "sha256:0ceaf212d98ea2aa9b794aa2632c7a2ad7a4c15bc371b14f019860989c56d3e1"
+      ]
+    },
+    "target": "green",
+    "target_images": [
+      "sha256:e5f0738015eac24e991f4d3181080a7084b642c3d52c741edf21433668894016",
+      "sha256:74092ec8f415a09d2e82f42035b6a815959fbd682139e97ab77cb29e36b43334"
+    ]
+  },
+  {
+    "time": "2026-12-07T17:17:50.799312+00:00",
+    "stage": "commit",
+    "outcome": "ok",
+    "committed": "green",
+    "observed": "green",
+    "slots": {
+      "blue": [
+        "sha256:ffbe221106e24e1f8014508b31f0da93a3db93daa2e95c67c947cba3c5043273",
+        "sha256:0ceaf212d98ea2aa9b794aa2632c7a2ad7a4c15bc371b14f019860989c56d3e1"
+      ],
+      "green": [
+        "sha256:e5f0738015eac24e991f4d3181080a7084b642c3d52c741edf21433668894016",
+        "sha256:74092ec8f415a09d2e82f42035b6a815959fbd682139e97ab77cb29e36b43334"
+      ]
+    },
+    "target": null,
+    "target_images": null
+  }
+]

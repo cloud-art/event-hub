@@ -11,6 +11,7 @@ use GuzzleHttp\Psr7\Response;
 use Symfony\Component\HttpFoundation\Request;
 
 require dirname(__DIR__).'/vendor/autoload.php';
+require __DIR__.'/fixtures/app-service.php';
 
 // Контроллер кабинета так, как его собирает контейнер: каждый экземпляр открывает своё соединение.
 function accountEvents(): AccountEventsController
@@ -25,7 +26,7 @@ if (($argv[1] ?? null) === 'withdraw') {
     [$script,$command,$event,$id,$at,$accepted] = $argv;
     $request = Request::create('/?acceptedPaidOutcome='.$accepted, 'DELETE', server:[
         'HTTP_AUTHORIZATION' => 'Bearer '.getenv('TEST_OWNER_TOKEN'),'REQUEST_TIME_FLOAT' => (float)$at]);
-    echo (new HoldWithdrawalController())->withdraw($request, $event, $id)->getStatusCode();
+    echo appService(HoldWithdrawalController::class)->withdraw($request, $event, $id)->getStatusCode();
     exit;
 }
 $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
@@ -50,7 +51,7 @@ try {
         assert($holds->beginPayment($event, $id));
         return $id;
     };
-    $withdraw = fn ($event, $id, $time, $accepted) => (new HoldWithdrawalController())->withdraw(
+    $withdraw = fn ($event, $id, $time, $accepted) => appService(HoldWithdrawalController::class)->withdraw(
         Request::create($accepted === null ? '/' : '/?acceptedPaidOutcome='.$accepted, 'DELETE', server:[
             'HTTP_AUTHORIZATION' => 'Bearer '.$token,'REQUEST_TIME_FLOAT' => $time]),
         $event,
@@ -115,7 +116,7 @@ try {
             assert((int)$one('SELECT extract(epoch FROM withdrawal_requested_at) FROM paid_hold_requests WHERE hold_id=?', $id) === $at);
             if ($delta === 0) {
                 assert($one('SELECT reconcile_outcome FROM paid_payment_attempts WHERE hold_id=?', $id) === 'withdrawal_time_conflict');
-                assert(\App\Registration\CheckoutState::read($db, $event, $id, '1', 'https://pay.invalid')
+                assert((new \App\Registration\CheckoutState($db))->read($event, $id, '1', 'https://pay.invalid')
                     === ['groupId' => $id,'status' => 'checking']);
                 $response = accountEvents()->read(
                     Request::create('/', 'GET', server:['HTTP_AUTHORIZATION' => 'Bearer '.$token]),
@@ -162,7 +163,7 @@ try {
     assert($one('SELECT count(*) FROM payment_refunds WHERE payment_id=?', $payment) === 2);
     $db->prepare('UPDATE payment_refunds SET review_required=true WHERE payment_id=? AND registration_id IS NOT NULL')->execute([$payment]);
     $db->prepare('UPDATE payment_refunds SET refund_id=gen_random_uuid() WHERE payment_id=? AND registration_id IS NULL')->execute([$payment]);
-    $status = fn () => \App\Registration\CheckoutState::read($db, 'partial', $id, '1', '')['status'];
+    $status = fn () => (new \App\Registration\CheckoutState($db))->read('partial', $id, '1', '')['status'];
     assert($status() === 'refunding');
     $detail = accountEvents()->read(
         Request::create('/', 'GET', server:['HTTP_AUTHORIZATION' => 'Bearer '.$token]),
@@ -172,14 +173,15 @@ try {
     // Проверяем содержимое перед передачей SMTP, не отправляя письмо во внешний сервис.
     $mail = new class () {
         public static string $text;
-        public static function send(string $smtp, string $to, string $subject, string $text, string $key): null
+        // Подмена сервиса RegistrationMail: PaymentRefunds вызывает deliver() (до refactor-api-payments-module — статический send()).
+        public static function deliver(string $smtp, string $to, string $subject, string $text, string $key): null
         {
             self::$text = $text;
             return null;
         }
     };
     class_alias($mail::class, \App\Registration\RegistrationMail::class);
-    assert((new \App\Registration\PaymentRefunds($db, new Client()))->deliverNext('smtp://unused'));
+    assert((new \App\Registration\PaymentRefunds($db, new Client(), new \App\Registration\RegistrationMail()))->deliverNext('smtp://unused'));
     assert($mail::$text === 'Возвращена часть оплаты: 2.50 руб.');
     $db->prepare('UPDATE payment_refunds SET review_required=false,refund_id=gen_random_uuid()
         WHERE payment_id=? AND registration_id IS NOT NULL')->execute([$payment]);

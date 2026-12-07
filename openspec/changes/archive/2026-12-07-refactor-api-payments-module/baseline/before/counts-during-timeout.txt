@@ -1,0 +1,16 @@
+holds|5
+attempts|5
+attempts_with_id|2
+captured|0
+nonpayment|0
+withdrawn|0
+groups|0
+registrations|0
+cancelled|0
+seats|6
+seats_held|6
+notifications|0
+refunds|0
+refunds_done|0
+refund_mails|0
+notices|0

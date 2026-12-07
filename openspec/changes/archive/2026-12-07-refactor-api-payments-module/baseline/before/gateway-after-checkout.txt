@@ -1,0 +1,4 @@
+payments_total 2
+refunds_total 0
+order <uuid-1> payments 1 statuses pending amounts 25000 refunded 0
+order <uuid-3> payments 1 statuses pending amounts 12500 refunded 0

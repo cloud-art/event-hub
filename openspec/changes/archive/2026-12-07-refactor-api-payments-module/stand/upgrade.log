@@ -1,0 +1,54 @@
+19:51:14 chaos {"error_rate":0,"timeout_rate":0,"timeout_commit_rate":0,"webhook_duplicate_rate":0,"webhook_late_rate":0}
+19:51:16 R checkout 200
+19:51:18 ok: SELECT count(*)=1 FROM registration_groups
+19:51:18 chaos {"timeout_rate":1,"timeout_commit_rate":1}
+19:51:18 R cancel 204
+19:51:19 ok: SELECT count(*)=1 FROM payment_refunds WHERE refund_id IS NULL AND available_at > now()
+19:51:26 P checkout 202
+19:51:26 chaos {"error_rate":0,"timeout_rate":0,"timeout_commit_rate":0,"webhook_duplicate_rate":0,"webhook_late_rate":0}
+19:51:26 ok: SELECT count(*)=1 FROM gateway_notifications WHERE outcome IS NULL
+19:51:27 H checkout 200
+19:51:27 ДО ОБНОВЛЕНИЯ (старый образ, сверка и уведомления остановлены)
+groups=1 attempts_with_id=2/3 notifications_unprocessed=1/3 refunds_done=0/1 mails=0 seats=3 held=2 
+payments_total 3 refunds_total 1 payments_per_order [1, 1, 1]
+refund amount 250 status succeeded
+api ehpay-q7m3-api:before;confirmations ehpay-q7m3-api:before;refunds ehpay-q7m3-api:before;
+ Container ehpay-up-9fe6b5-refunds-1  Healthy
+ Container ehpay-up-9fe6b5-confirmations-1  Healthy
+ Container ehpay-up-9fe6b5-api-nopay-1  Healthy
+api-1  | [Mon Dec  7 16:51:50 2026] PHP 8.5.13 Development Server (http://0.0.0.0:8080) started
+api-1  | [Mon Dec  7 16:51:52 2026] 127.0.0.1:51688 Accepted
+api-1  | [Mon Dec  7 16:51:52 2026] 127.0.0.1:51688 Closing
+api-1  | [Mon Dec  7 16:51:54 2026] 127.0.0.1:51710 Accepted
+api-1  | [Mon Dec  7 16:51:54 2026] 127.0.0.1:51710 Closing
+api-1  | [Mon Dec  7 16:51:56 2026] 127.0.0.1:51736 Accepted
+api-1  | [Mon Dec  7 16:51:56 2026] 127.0.0.1:51736 Closing
+19:51:57 СРАЗУ ПОСЛЕ ОБНОВЛЕНИЯ
+groups=2 attempts_with_id=3/3 notifications_unprocessed=0/3 refunds_done=0/1 mails=0 seats=3 held=1 
+payments_total 3 refunds_total 1 payments_per_order [1, 1, 1]
+refund amount 250 status succeeded
+api ehpay-q7m3-api:after;confirmations ehpay-q7m3-api:after;notifications ehpay-q7m3-api:after;reconciliation ehpay-q7m3-api:after;refunds ehpay-q7m3-api:after;
+19:51:59 ok: SELECT count(*)=0 FROM gateway_notifications WHERE outcome IS NULL
+19:51:59 ok: SELECT count(*)=3 FROM registration_groups
+19:52:00 ok: SELECT count(*)=3 FROM paid_payment_attempts WHERE gateway_payment_id IS NOT NULL
+19:52:20 ok: SELECT count(*)=1 FROM payment_refunds WHERE refund_id IS NOT NULL AND mail_sent_at IS NOT NULL
+19:52:20 ok: SELECT count(*)=0 FROM registration_confirmations WHERE sent_at IS NULL
+19:52:25 ИТОГ
+groups=3 attempts_with_id=3/3 notifications_unprocessed=0/4 refunds_done=1/1 mails=1 seats=3 held=0 
+payments_total 3 refunds_total 1 payments_per_order [1, 1, 1]
+refund amount 250 status succeeded
+api ehpay-q7m3-api:after;confirmations ehpay-q7m3-api:after;notifications ehpay-q7m3-api:after;reconciliation ehpay-q7m3-api:after;refunds ehpay-q7m3-api:after;
+notifications confirmed|3
+notifications deferred_event|1
+mail 1 colleague@example.invalid | Запись отменена
+mail 1 colleague@example.invalid | Запись подтверждена
+mail 1 payer1@example.invalid | Запись подтверждена
+mail 1 payer2@example.invalid | Запись подтверждена
+mail 1 payer3@example.invalid | Запись отменена
+mail 1 payer3@example.invalid | Запись подтверждена
+mail 1 payer3@example.invalid | Оплата возвращена
+availability pay-a {"remaining":19}
+availability pay-b {"remaining":19}
+availability pay-c {"remaining":9}
+ПРОВЕРКА: 3 брони — 3 платежа у двойника (по одному), 1 возврат
+exit 0

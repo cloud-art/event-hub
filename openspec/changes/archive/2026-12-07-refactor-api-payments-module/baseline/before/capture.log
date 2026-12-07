@@ -1,0 +1,69 @@
+17:54:05 chaos {"error_rate":0,"timeout_rate":0,"timeout_commit_rate":0,"webhook_duplicate_rate":0,"webhook_late_rate":0}
+17:54:10 co-200 HTTP/1.1 200 OK
+17:54:10 co-200-repeat HTTP/1.1 200 OK
+17:54:10 co-409-key-conflict HTTP/1.1 409 Conflict
+17:54:11 co-json-200 HTTP/1.1 200 OK
+17:54:11 co-json-200-repeat HTTP/1.1 200 OK
+17:54:11 co-503 HTTP/1.1 503 Service Unavailable
+17:54:11 co-json-503 HTTP/1.1 503 Service Unavailable
+17:54:11 co-options HTTP/1.1 204 No Content
+17:54:11 chaos {"timeout_rate":1,"timeout_commit_rate":1}
+17:54:14 co-timeout-commit-202 HTTP/1.1 202 Accepted
+17:54:17 co-json-timeout-commit-202 HTTP/1.1 202 Accepted
+17:54:17 chaos {"timeout_rate":1,"timeout_commit_rate":0}
+17:54:20 co-timeout-nocommit-202 HTTP/1.1 202 Accepted
+17:54:20 chaos {"error_rate":0,"timeout_rate":0,"timeout_commit_rate":0,"webhook_duplicate_rate":0,"webhook_late_rate":0}
+17:55:19 ok: SELECT count(*)=5 FROM paid_payment_attempts WHERE gateway_payment_id IS NOT NULL
+17:55:19 co-timeout-commit-after HTTP/1.1 200 OK
+17:55:19 co-json-timeout-commit-after HTTP/1.1 200 OK
+17:55:19 co-timeout-nocommit-after HTTP/1.1 200 OK
+17:55:19 chaos {"webhook_duplicate_rate":1,"webhook_late_rate":1}
+17:55:21 chaos {"error_rate":0,"timeout_rate":0,"timeout_commit_rate":0,"webhook_duplicate_rate":0,"webhook_late_rate":0}
+17:55:49 ok: SELECT count(*)=2 FROM registration_groups
+17:55:57 ok: SELECT count(*)=0 FROM gateway_notifications WHERE outcome IS NULL
+duplicate 204 73 ms
+duplicate 204 22 ms
+original 204 23 ms
+original 204 23 ms
+17:55:58 co-after-pay HTTP/1.1 202 Accepted
+17:55:58 co-json-after-pay HTTP/1.1 200 OK
+17:55:58 wh-204 HTTP/1.1 204 No Content
+17:55:58 wh-repeat-204 HTTP/1.1 204 No Content
+17:55:58 wh-case-204 HTTP/1.1 204 No Content
+17:55:58 wh-changed-409 HTTP/1.1 409 Conflict
+17:55:58 wh-badsig-403 HTTP/1.1 403 Forbidden
+17:55:58 wh-nosig-403 HTTP/1.1 403 Forbidden
+17:55:58 wh-twosig-403 HTTP/1.1 403 Forbidden
+17:55:58 wh-header-mismatch-400 HTTP/1.1 400 Bad Request
+17:55:59 wh-type-400 HTTP/1.1 400 Bad Request
+17:55:59 wh-broken-400 HTTP/1.1 400 Bad Request
+17:55:59 wh-nosecret-503 HTTP/1.1 503 Service Unavailable
+17:56:00 ok: SELECT count(*)=0 FROM gateway_notifications WHERE outcome IS NULL
+17:56:01 chaos {"error_rate":1}
+17:56:01 co-gateway-error-202 HTTP/1.1 202 Accepted
+17:56:01 w-confirm-409 HTTP/1.1 409 Conflict
+17:56:01 w-accepted-202 HTTP/1.1 202 Accepted
+17:56:01 w-accepted-repeat-202 HTTP/1.1 202 Accepted
+17:56:01 chaos {"error_rate":0,"timeout_rate":0,"timeout_commit_rate":0,"webhook_duplicate_rate":0,"webhook_late_rate":0}
+17:56:02 w-awaiting-409 HTTP/1.1 409 Conflict
+17:56:02 w-awaiting-wrong-409 HTTP/1.1 409 Conflict
+17:56:02 w-awaiting-accepted-202 HTTP/1.1 202 Accepted
+17:56:02 w-unknown-404 HTTP/1.1 404 Not Found
+17:56:02 w-foreign-404 HTTP/1.1 404 Not Found
+17:56:02 w-guest HTTP/1.1 401 Unauthorized
+17:56:02 w-options HTTP/1.1 204 No Content
+17:56:02 w-options-foreign HTTP/1.1 403 Forbidden
+17:56:02 chaos {"timeout_rate":1,"timeout_commit_rate":1}
+17:56:02 c-204 HTTP/1.1 204 No Content
+17:56:02 c-repeat-204 HTTP/1.1 204 No Content
+17:56:03 w-paid-409 HTTP/1.1 409 Conflict
+17:56:03 w-paid-accepted-204 HTTP/1.1 204 No Content
+17:56:03 w-paid-repeat HTTP/1.1 204 No Content
+17:56:07 ok: SELECT count(*)=2 FROM payment_refunds WHERE available_at > now()
+17:56:15 chaos {"error_rate":0,"timeout_rate":0,"timeout_commit_rate":0,"webhook_duplicate_rate":0,"webhook_late_rate":0}
+17:57:07 ok: SELECT count(*)=2 FROM payment_refunds WHERE refund_id IS NOT NULL AND mail_sent_at IS NOT NULL
+17:57:07 ok: SELECT count(*)=0 FROM registration_confirmations WHERE sent_at IS NULL
+17:57:10 me-events-payer1 HTTP/1.1 200 OK
+17:57:10 me-events-payer3 HTTP/1.1 200 OK
+17:57:11 availability-end-pay-a HTTP/1.1 200 OK
+17:57:11 availability-end-pay-c HTTP/1.1 200 OK

@@ -8,6 +8,7 @@ use App\Registration\RegistrationCancellationController;
 use Symfony\Component\HttpFoundation\Request;
 
 require dirname(__DIR__).'/vendor/autoload.php';
+require __DIR__.'/fixtures/app-service.php';
 if (getenv('ISOLATED_AUDIT_TEST') !== '1' || (int)ini_get('zend.assertions') !== 1) {
     exit(2);
 }
@@ -49,12 +50,17 @@ try {
         AND withdrawal_event_start=? FROM paid_hold_requests WHERE hold_id=?');
     $checkIntent = function () use ($unchanged, $at, $event, $hold) {
         $unchanged->execute([$at,$event['startsAt'],$hold]);
+        // pdo_pgsql возвращает boolean, а PHPDoc fetchColumn() его не описывает; утверждение прежнее.
+        // @phpstan-ignore identical.alwaysFalse, function.impossibleType
         assert($unchanged->fetchColumn() === true);
     };
     $checkIntent();
-    $request = fn ($query = '') => Request::create('/'.$query, 'DELETE',
-        server: ['HTTP_AUTHORIZATION' => "Bearer $token",'REQUEST_TIME_FLOAT' => $at + 120]);
-    $withdraw = new HoldWithdrawalController();
+    $request = fn ($query = '') => Request::create(
+        '/'.$query,
+        'DELETE',
+        server: ['HTTP_AUTHORIZATION' => "Bearer $token",'REQUEST_TIME_FLOAT' => $at + 120]
+    );
+    $withdraw = appService(HoldWithdrawalController::class);
     assert($withdraw->withdraw($request('?acceptedPaidOutcome=cancel_full_refund'), 'paid', $hold)->getStatusCode() === 202);
     $checkIntent();
     $object = ['id' => $db->query('SELECT gen_random_uuid()')->fetchColumn(),'metadata' => ['order_id' => $hold],
@@ -75,7 +81,7 @@ try {
     $active = fn () => $db->query('SELECT id FROM registrations WHERE cancelled_at IS NULL ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
     $ids = $active();
     assert(count($ids) === 2 && $places() === 2);
-    assert((new RegistrationCancellationController())->cancel($request(), 'paid', $ids[0])->getStatusCode() === 204);
+    assert(appService(RegistrationCancellationController::class)->cancel($request(), 'paid', $ids[0])->getStatusCode() === 204);
     assert($active() === [$ids[1]] && $places() === 1);
     assert($db->query('SELECT count(*) FROM payment_refunds')->fetchColumn() === 0);
     $checkIntent();

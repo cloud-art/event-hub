@@ -7,8 +7,8 @@ namespace App\Account;
  *
  * Как и ConnectionFactory, значения читаются при каждом обращении, а не при создании сервиса:
  * в HTTP и в фоновом процессе окружение не меняется, а тесты задают его через putenv
- * после сборки контейнера. Контейнер передаёт сервис классам модуля; переходные статические
- * фасады (VerifiedSession::handle, AccountOrigin::browserOrigin/allowed) создают его сами.
+ * после сборки контейнера. Контейнер передаёт сервис классам модуля; переходный статический
+ * фасад VerifiedSession::handle (только для OrganizerController) создаёт его сам.
  */
 final class AccountConfig
 {

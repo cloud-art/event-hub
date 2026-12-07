@@ -1,0 +1,21 @@
+== normal
+before: -1 с, recovered, HTTP 204 x 2, возвратов: 0, копеек: 0, кабинет: confirmed
+equal: +0 с, refund_after_start, HTTP 204 x 2, возвратов: 1, копеек: 500, кабинет: refunded
+after: +1 с, refund_after_start, HTTP 204 x 2, возвратов: 1, копеек: 500, кабинет: refunded
+occupied: +1 с, refund_after_start, HTTP 204 x 2, возвратов: 1, копеек: 500, кабинет: refunded
+Границы перенесённой брони и повтор уведомления проверены.
+exit 0
+== restart
+before: -1 с, recovered, HTTP 204 x 2, возвратов: 0, копеек: 0, кабинет: confirmed
+Таймаут сверки: оба места удержаны, возврата нет.
+RESTART_REFUNDS
+equal: +0 с, refund_after_start, HTTP 204 x 2, возвратов: 1, копеек: 500, кабинет: refunded
+after: +1 с, refund_after_start, HTTP 204 x 2, возвратов: 1, копеек: 500, кабинет: refunded
+occupied: +1 с, refund_after_start, HTTP 204 x 2, возвратов: 1, копеек: 500, кабинет: refunded
+Границы перенесённой брони и повтор уведомления проверены.
+exit 0
+== restart equal
+Таймаут сверки: оба места удержаны, возврата нет.
+RESTART_REFUNDS
+equal: +0 с, refund_after_start, HTTP 204 x 2, возвратов: 1, копеек: 500, кабинет: refunded
+exit 0

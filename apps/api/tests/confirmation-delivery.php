@@ -14,7 +14,7 @@ if ((int) ini_get('zend.assertions') !== 1) {
 $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
 putenv('ACCOUNT_API_ORIGIN=https://api.example.invalid');
 if (($argv[1] ?? '') === 'worker') {
-    assert((new ConfirmationDelivery($db, 'smtp://'.$argv[2]))->deliverNext());
+    assert((new ConfirmationDelivery($db, 'smtp://'.$argv[2], new \App\Account\AccountOrigin(new \App\Account\AccountConfig()), new \App\Registration\RegistrationMail()))->deliverNext());
     exit;
 }
 $schema = 'mail_test_'.bin2hex(random_bytes(6));
@@ -166,7 +166,7 @@ try {
         assert($open->headers->get('Location') === ($recipient === $cancelled ? null : $url));
         assert(!str_contains($open->getContent(), $url));
     }
-    assert(!(new ConfirmationDelivery($db, 'smtp://'.$address))->deliverNext());
+    assert(!(new ConfirmationDelivery($db, 'smtp://'.$address, new \App\Account\AccountOrigin(new \App\Account\AccountConfig()), new \App\Registration\RegistrationMail()))->deliverNext());
     fclose($server);
     echo "Два адресата, подтверждение, задержка 20 секунд и повтор после ошибки SMTP проверены.\n";
 } finally {

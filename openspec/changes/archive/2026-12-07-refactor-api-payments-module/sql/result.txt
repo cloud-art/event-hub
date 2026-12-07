@@ -1,0 +1,99 @@
+=== База 20ffc2e (20ffc2e6a7e2af0dede79a7533dfad978500f1c7) против рабочего дерева
+Файл | фрагментов до | после | порядок
+bin/historical-payment-review.php → src/Registration/HistoricalPaymentReviewCommand.php | 0 | 0 | совпадает
+bin/payment-notifications.php → src/Registration/PaymentNotificationsCommand.php | 0 | 0 | совпадает
+bin/payment-reconciliation.php → src/Registration/PaymentReconciliationCommand.php | 0 | 0 | совпадает
+bin/payment-refunds.php → src/Registration/PaymentRefundsCommand.php | 0 | 0 | совпадает
+bin/payment-review.php → src/Registration/PaymentReviewCommand.php | 1 | 1 | совпадает
+src/Registration/CheckoutState.php | 5 | 5 | совпадает
+src/Registration/GatewayConfig.php | 0 | 0 | совпадает
+src/Registration/GatewayWebhook.php | 5 | 5 | совпадает
+src/Registration/GroupPayment.php | 2 | 2 | совпадает
+src/Registration/HistoricalPaymentReview.php | 14 | 14 | совпадает
+src/Registration/HistoricalPaymentReviewCommand.php | — | 0 | сверен с прежним файлом
+src/Registration/HoldWithdrawalController.php | 6 | 6 | совпадает
+src/Registration/PaidCheckoutHandler.php | 0 | 0 | совпадает
+src/Registration/PaidHold.php | 11 | 11 | совпадает
+src/Registration/PaymentNotifications.php | 25 | 25 | совпадает
+src/Registration/PaymentNotificationsCommand.php | — | 0 | сверен с прежним файлом
+src/Registration/PaymentReconciliation.php | 2 | 2 | совпадает
+src/Registration/PaymentReconciliationCommand.php | — | 0 | сверен с прежним файлом
+src/Registration/PaymentRefunds.php | 5 | 5 | совпадает
+src/Registration/PaymentRefundsCommand.php | — | 0 | сверен с прежним файлом
+src/Registration/PaymentReviewCommand.php | — | 1 | сверен с прежним файлом
+src/Registration/PaymentUuid.php | 0 | 0 | совпадает
+src/Registration/RegistrationController.php | 1 | 1 | совпадает
+src/Registration/RegistrationMail.php | 0 | 0 | совпадает
+Всего фрагментов: до 77, после 77; отсортированные наборы совпадают побайтно.
+SHA-256 отсортированного набора: до 24f7bc882411d8ac69c1d974dc5355da0859b20ff264fba25b10d01c0215c40b, после 24f7bc882411d8ac69c1d974dc5355da0859b20ff264fba25b10d01c0215c40b.
+Денежные и сетевые литералы (число вхождений во всех файлах до → после):
+  'Idempotency-Key': 3 → 3
+  'timeout' => 3: 4 → 4
+  'connect_timeout' => 2: 4 → 4
+  'allow_redirects' => false: 4 → 4
+  'http_errors' => false: 4 → 4
+  interval '15 minutes': 2 → 2
+  interval '24 hours': 2 → 2
+  interval '30 minutes': 2 → 2
+  interval '1 minute': 3 → 3
+  '/v1/payments': 1 → 1
+  '/v1/refunds': 1 → 1
+  hash_hmac('sha256': 1 → 1
+  hash_equals(: 2 → 2
+  '-infinity': 3 → 3
+  'eventhub-shop': 4 → 1 (значение по умолчанию сведено в GatewayConfig: одно место вместо дублей в скриптах)
+  'http://gateway:8080': 2 → 1 (значение по умолчанию сведено в GatewayConfig: одно место вместо дублей в скриптах)
+
+=== База HEAD (d7767bb53d5ba57cb984ee076169b17681bf9355) против рабочего дерева
+Файл | фрагментов до | после | порядок
+bin/historical-payment-review.php → src/Registration/HistoricalPaymentReviewCommand.php | 0 | 0 | совпадает
+bin/payment-notifications.php → src/Registration/PaymentNotificationsCommand.php | 0 | 0 | совпадает
+bin/payment-reconciliation.php → src/Registration/PaymentReconciliationCommand.php | 0 | 0 | совпадает
+bin/payment-refunds.php → src/Registration/PaymentRefundsCommand.php | 0 | 0 | совпадает
+bin/payment-review.php → src/Registration/PaymentReviewCommand.php | 1 | 1 | совпадает
+src/Registration/CheckoutState.php | 5 | 5 | совпадает
+src/Registration/GatewayConfig.php | 0 | 0 | совпадает
+src/Registration/GatewayWebhook.php | 5 | 5 | совпадает
+src/Registration/GroupPayment.php | 2 | 2 | совпадает
+src/Registration/HistoricalPaymentReview.php | 14 | 14 | совпадает
+src/Registration/HistoricalPaymentReviewCommand.php | — | 0 | сверен с прежним файлом
+src/Registration/HoldWithdrawalController.php | 6 | 6 | совпадает
+src/Registration/PaidCheckoutHandler.php | 0 | 0 | совпадает
+src/Registration/PaidHold.php | 11 | 11 | совпадает
+src/Registration/PaymentNotifications.php | 25 | 25 | совпадает
+src/Registration/PaymentNotificationsCommand.php | — | 0 | сверен с прежним файлом
+src/Registration/PaymentReconciliation.php | 2 | 2 | совпадает
+src/Registration/PaymentReconciliationCommand.php | — | 0 | сверен с прежним файлом
+src/Registration/PaymentRefunds.php | 5 | 5 | совпадает
+src/Registration/PaymentRefundsCommand.php | — | 0 | сверен с прежним файлом
+src/Registration/PaymentReviewCommand.php | — | 1 | сверен с прежним файлом
+src/Registration/PaymentUuid.php | 0 | 0 | совпадает
+src/Registration/RegistrationController.php | 1 | 1 | совпадает
+src/Registration/RegistrationMail.php | 0 | 0 | совпадает
+Всего фрагментов: до 77, после 77; отсортированные наборы совпадают побайтно.
+SHA-256 отсортированного набора: до 24f7bc882411d8ac69c1d974dc5355da0859b20ff264fba25b10d01c0215c40b, после 24f7bc882411d8ac69c1d974dc5355da0859b20ff264fba25b10d01c0215c40b.
+Денежные и сетевые литералы (число вхождений во всех файлах до → после):
+  'Idempotency-Key': 3 → 3
+  'timeout' => 3: 4 → 4
+  'connect_timeout' => 2: 4 → 4
+  'allow_redirects' => false: 4 → 4
+  'http_errors' => false: 4 → 4
+  interval '15 minutes': 2 → 2
+  interval '24 hours': 2 → 2
+  interval '30 minutes': 2 → 2
+  interval '1 minute': 3 → 3
+  '/v1/payments': 1 → 1
+  '/v1/refunds': 1 → 1
+  hash_hmac('sha256': 1 → 1
+  hash_equals(: 2 → 2
+  '-infinity': 3 → 3
+  'eventhub-shop': 4 → 1 (значение по умолчанию сведено в GatewayConfig: одно место вместо дублей в скриптах)
+  'http://gateway:8080': 2 → 1 (значение по умолчанию сведено в GatewayConfig: одно место вместо дублей в скриптах)
+
+Платёжные классы без изменений относительно HEAD (байт в байт):
+  GroupPayment.php: без изменений
+  PaidHold.php: без изменений
+  PaymentNotifications.php: без изменений
+  PaymentReconciliation.php: без изменений
+  HistoricalPaymentReview.php: без изменений
+  PaymentUuid.php: без изменений

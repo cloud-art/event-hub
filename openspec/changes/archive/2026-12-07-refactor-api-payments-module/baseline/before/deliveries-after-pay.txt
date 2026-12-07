@@ -1,0 +1,5 @@
+objects 2 events 2 deliveries 4
+payment.succeeded duplicate 1 204 True
+payment.succeeded duplicate 1 204 True
+payment.succeeded original 1 204 True
+payment.succeeded original 1 204 True

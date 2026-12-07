@@ -194,7 +194,7 @@ try {
     assert($left->fetchColumn() === 2);
     $projection->import([array_replace($paid, ['startsAt' => date(DATE_ATOM, time() + 1200)])]);
     assert($withdraw($unused, $owner) === 204);
-    assert(\App\Registration\CheckoutState::read($db, 'paid', $unused, $ownerId, '') === [
+    assert((new \App\Registration\CheckoutState($db))->read('paid', $unused, $ownerId, '') === [
         'groupId' => $unused, 'status' => 'canceled',
     ]);
     $read("$list/paid", $stranger, 404);
@@ -265,7 +265,7 @@ try {
     $endedHold = array_column($expired['holds'], null, 'id')[$unsent];
     assert($endedHold['status'] === 'expired' && !$endedHold['canWithdraw']);
     assert(!isset($endedHold['paymentUrl']) && !isset($endedHold['startPayment']) && !isset($statuses($expired)[$unsent]));
-    assert(\App\Registration\CheckoutState::read($db, 'paid', $unsent, $ownerId, '') === [
+    assert((new \App\Registration\CheckoutState($db))->read('paid', $unsent, $ownerId, '') === [
         'groupId' => $unsent, 'status' => 'expired',
     ]);
     $second = $holds->reserve('paid', $ownerId, 'second', [['name' => 'Другой','email' => 'second@example.invalid','mode' => 'online']]);
@@ -331,7 +331,7 @@ try {
             $previous = array_column(json_decode(file_get_contents($inboxUrl), true, flags:JSON_THROW_ON_ERROR)['messages'], 'ID');
             $db->prepare("UPDATE registration_confirmations SET available_at=now()+interval '1 day'
                 WHERE registration_id NOT IN (SELECT id FROM registrations WHERE group_id=?)")->execute([$id]);
-            $sender = new \App\Registration\ConfirmationDelivery($db, 'smtp://127.0.0.1:2525');
+            $sender = new \App\Registration\ConfirmationDelivery($db, 'smtp://127.0.0.1:2525', new \App\Account\AccountOrigin(new \App\Account\AccountConfig()), new \App\Registration\RegistrationMail());
             assert($sender->deliverNext() && $sender->deliverNext() && !$sender->deliverNext());
             $inbox = json_decode(file_get_contents($inboxUrl), true, flags:JSON_THROW_ON_ERROR);
             $bodies = [];
@@ -448,7 +448,7 @@ try {
     $cancelled = $read($path, $origin, jar:$jar);
     assert(!isset($cancelled['holds']) && !isset($cancelled['payments']));
     assert($statuses($read($path, $owner))[$group] === 'confirmed');
-    assert(\App\Registration\CheckoutState::read($db, 'paid-group', $group, $ownerId, '') === [
+    assert((new \App\Registration\CheckoutState($db))->read('paid-group', $group, $ownerId, '') === [
         'groupId' => $group, 'status' => 'confirmed',
     ]);
     assert(array_column($cancelled['history'], 'id') === [$own] && !$cancelled['registrations'] && !isset($cancelled['streamUrl']));

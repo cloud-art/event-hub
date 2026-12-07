@@ -6,6 +6,9 @@ use GuzzleHttp\Client;
 use Symfony\Component\HttpFoundation\Request;
 
 require '/app/vendor/autoload.php';
+// Контроллеры получают зависимости из контейнера ядра (refactor-api-payments-module); новое ядро на вызов — своё соединение.
+// Код смонтирован только для чтения, поэтому кеш контейнера — во временном каталоге контейнера упражнения.
+function controller(string $class): object { $_SERVER['APP_CACHE_DIR'] ??= sys_get_temp_dir().'/eventhub-exercise-cache'; $kernel = new App\Kernel('test', false); $kernel->boot(); return $kernel->getContainer()->get($class); }
 assert_options(ASSERT_EXCEPTION, 1);
 if ((int)ini_get('zend.assertions') !== 1 || getenv('DB_DSN') !== 'pgsql:host=db;dbname=exercise') exit(2);
 $db = new PDO(getenv('DB_DSN'), getenv('DB_USER'));
@@ -67,7 +70,7 @@ foreach (['завершён','остановлен','временная ошиб
     $db->commit();
     $find=$db->prepare('SELECT id FROM registrations WHERE group_id=?');
     $find->execute([$hold]);
-    assert((new RegistrationCancellationController())->cancel($request(),$event,$find->fetchColumn())->getStatusCode()===204);
+    assert(controller(RegistrationCancellationController::class)->cancel($request(),$event,$find->fetchColumn())->getStatusCode()===204);
     if ($i===2) $chaos(['error_rate'=>1]);
     $reply=null;
     $client=new Client(['auth'=>['eventhub-shop',$i===1 ? 'incorrect' : getenv('GATEWAY_SECRET')],
@@ -75,7 +78,7 @@ foreach (['завершён','остановлен','временная ошиб
             $r=$stats->getResponse();
             $reply=['http'=>$r?->getStatusCode(),'код'=>$r ? (body($r)['error']??null) : null];
         }]+$base);
-    assert((new PaymentRefunds($db,$client))->processNext());
+    assert((new PaymentRefunds($db,$client,new App\Registration\RegistrationMail()))->processNext());
     assert(in_array($reply['http'],[[200],[401],[500,503]][$i],true));
     $facts[$name]=['hold_id'=>aliasId($hold),'ответ'=>$reply,'utc'=>gmdate('c')];
 }
@@ -85,7 +88,7 @@ foreach (['отозвана','доступна сверке'] as $i=>$name) {
     try { $group->create($event,$hold); throw new RuntimeException('Ожидался таймаут'); }
     catch (DomainException $e) { assert($e->getMessage()==='payment_result_unknown' && $e->getPrevious()!==null); }
     if (!$i) {
-        $controller = new HoldWithdrawalController();
+        $controller = controller(HoldWithdrawalController::class);
         $challenge = $controller->withdraw($request(), $event, $hold);
         assert($challenge->getStatusCode() === 409 && json_decode($challenge->getContent(), true) === [
             'error' => 'paid_outcome_confirmation_required', 'requiredPaidOutcome' => 'cancel_full_refund',

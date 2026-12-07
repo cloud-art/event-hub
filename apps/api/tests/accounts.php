@@ -25,7 +25,7 @@ if (($argv[1] ?? '') === 'confirm') {
     });
 }
 if (($argv[1] ?? '') === 'send') {
-    assert((new VerificationDelivery($db, 'smtp://'.$argv[2], 'https://web.example.invalid'))->deliverNext());
+    assert((new VerificationDelivery($db, 'smtp://'.$argv[2], 'https://web.example.invalid', new \App\Account\AccountConfig()))->deliverNext());
     exit;
 }
 
@@ -129,7 +129,7 @@ try {
     assert(count($jobs) === 1 && $jobs[0]['return_path'] === '/');
     assert($post('', ['email' => 'later@example.invalid','password' => 'тест'])->getStatusCode() === 202);
     $db->exec("UPDATE account_recovery SET available_at=now()-interval '1 minute'");
-    $delivery = new VerificationDelivery($db, 'smtp://127.0.0.1:1', 'https://web.example.invalid');
+    $delivery = new VerificationDelivery($db, 'smtp://127.0.0.1:1', 'https://web.example.invalid', new \App\Account\AccountConfig());
     assert($delivery->deliverNext());
     assert($db->query('SELECT count(*) FROM account_recovery WHERE available_at>now() AND pending_token IS NOT NULL')->fetchColumn() == 1);
     assert($db->query("SELECT count(*) FROM accounts WHERE email='later@example.invalid' AND available_at<=now()")->fetchColumn() == 1);
@@ -152,7 +152,7 @@ try {
     if (($argv[1] ?? '') === 'doubles') {
         $recipient = "$schema@example.invalid";
         assert($post('', ['email' => $recipient, 'password' => 'тестовый пароль'])->getStatusCode() === 202);
-        $attempt = fn ($smtp) => (new VerificationDelivery($db, $smtp, 'https://web.example.invalid'))->deliverNext();
+        $attempt = fn ($smtp) => (new VerificationDelivery($db, $smtp, 'https://web.example.invalid', new \App\Account\AccountConfig()))->deliverNext();
         assert($attempt('smtp://127.0.0.1:1'));
         assert($db->query('SELECT count(*) FROM accounts WHERE pending_token IS NOT NULL AND available_at > now()')->fetchColumn() == 1);
         $db->exec('UPDATE accounts SET available_at=now() WHERE pending_token IS NOT NULL');

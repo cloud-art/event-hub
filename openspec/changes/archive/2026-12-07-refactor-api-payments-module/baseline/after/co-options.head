@@ -1,0 +1,10 @@
+HTTP/1.1 204 No Content
+Connection: close
+Cache-Control: no-store, private
+Vary: Origin
+Vary: Accept
+Access-Control-Allow-Origin: https://web.example.invalid
+Access-Control-Allow-Credentials: true
+Access-Control-Allow-Methods: POST
+Access-Control-Allow-Headers: Content-Type, Idempotency-Key, Authorization
+

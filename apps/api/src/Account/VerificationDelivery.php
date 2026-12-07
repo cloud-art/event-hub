@@ -15,7 +15,7 @@ final class VerificationDelivery
         private \PDO $db,
         private string $smtp,
         private string $origin,
-        private AccountConfig $config = new AccountConfig(),
+        private AccountConfig $config,
     ) {
         $this->origins = new AccountOrigin($config);
         self::assertOrigin($this->origins, $origin);

@@ -12,8 +12,9 @@ services:
             - '../src/Kernel.php'
 
     # Контроллеры маршрутов config/routes.yaml: фреймворк получает их из контейнера.
-    # Контроллеры модулей Account (refactor-api-account-module) и Registration
-    # (refactor-api-registration-module) получают зависимости через конструктор; остальные пока создают соединение сами.
+    # Контроллеры модулей Account, Registration и платежей получают зависимости через конструктор
+    # (refactor-api-account-module, refactor-api-registration-module, refactor-api-payments-module);
+    # EventController и контроллеры Content и Organizer пока создают соединение или сервисы сами (их changes впереди).
     App\EventController: {tags: [controller.service_arguments]}
     App\Account\AccountController: {tags: [controller.service_arguments]}
     App\Account\AccountEventsController: {tags: [controller.service_arguments]}
@@ -32,6 +33,17 @@ services:
     App\Registration\FreeRegistration: {lazy: true}
     App\Registration\RegistrationFlags: {lazy: true}
     App\Registration\RegistrationRateLimit: {lazy: true}
+    # Платная ветка (PaidCheckoutHandler, refactor-api-payments-module): по той же причине ленивые; клиент шлюза
+    # создаётся только при первом обращении GroupPayment к шлюзу, то есть после проверки конфигурации.
+    App\Registration\PaidHold: {lazy: true}
+    App\Registration\GroupPayment: {lazy: true}
+    App\Registration\CheckoutState: {lazy: true}
+
+    # Клиент платёжного шлюза (Guzzle) с прежними параметрами: base_uri GATEWAY_URL, Basic-аутентификация
+    # GATEWAY_SHOP_ID/GATEWAY_SECRET (GatewayConfig::client). Тайм-ауты и Idempotency-Key задают вызывающие классы.
+    GuzzleHttp\ClientInterface:
+        class: GuzzleHttp\Client
+        factory: ['@App\Registration\GatewayConfig', 'client']
 
     # Общее соединение PostgreSQL: одно на HTTP-запрос или на процесс команды.
     PDO:

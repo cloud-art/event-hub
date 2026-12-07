@@ -1,0 +1,1 @@
+{"groupId":"<uuid-1>","status":"awaiting_payment","confirmationUrl":"http:\/\/gateway:8080\/pay\/<uuid-2>"}

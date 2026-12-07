@@ -35,7 +35,7 @@ try {
         $projection->import([$event]);
     }
     assert($count() === 4);
-    assert((new ConfirmationDelivery($db, 'smtp://127.0.0.1:1'))->deliverNext());
+    assert((new ConfirmationDelivery($db, 'smtp://127.0.0.1:1', new \App\Account\AccountOrigin(new \App\Account\AccountConfig()), new \App\Registration\RegistrationMail()))->deliverNext());
     assert($db->query('SELECT count(*) FROM registration_confirmations WHERE change_recipient IS NOT NULL AND sent_at IS NULL')->fetchColumn() === 4);
     $failed = $db->query('SELECT change_recipient FROM registration_confirmations WHERE last_error IS NOT NULL')->fetchColumn();
     $db->exec("UPDATE registration_confirmations SET available_at=now()+interval '1 day' WHERE last_error IS NOT NULL");
@@ -46,7 +46,7 @@ try {
     $db->exec("UPDATE registration_confirmations SET sent_at=now() WHERE delivery_key='confirmation'");
     $other['venue'] = 'Другой зал';
     $projection->import([$other]);
-    $delivery = new ConfirmationDelivery($db, 'smtp://127.0.0.1:2525');
+    $delivery = new ConfirmationDelivery($db, 'smtp://127.0.0.1:2525', new \App\Account\AccountOrigin(new \App\Account\AccountConfig()), new \App\Registration\RegistrationMail());
     for ($i = 0; $i < 3; ++$i) {
         assert($delivery->deliverNext());
     }

@@ -2,17 +2,28 @@
 
 namespace App\Registration;
 
-use App\Account\VerifiedSession;
+use App\Account\SessionGuard;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
+/**
+ * Отказ заказчика от платной брони (маршрут withdraw_paid_hold).
+ *
+ * Сессию проверяет SessionGuard (через конструктор, refactor-api-payments-module); транзакция, блокировка строки
+ * мероприятия FOR UPDATE и время запроса REQUEST_TIME_FLOAT не изменились. PaymentNotifications::applyCapturedWithdrawal
+ * создаётся на соединении операции: он обязан выполняться в её транзакции под той же блокировкой.
+ */
 final class HoldWithdrawalController
 {
+    public function __construct(private SessionGuard $sessions)
+    {
+    }
+
     public function withdraw(Request $request, string $id, string $hold): JsonResponse
     {
         $received = sprintf('%.6F', $request->server->get('REQUEST_TIME_FLOAT') ?? microtime(true));
         $accepted = $request->query->all()['acceptedPaidOutcome'] ?? null;
-        return VerifiedSession::handle($request, 'DELETE', 'Authorization', static function ($db, $account) use ($id, $hold, $received, $accepted) {
+        return $this->sessions->handle($request, 'DELETE', 'Authorization', static function ($db, $account) use ($id, $hold, $received, $accepted) {
             $db->beginTransaction();
             try {
                 // Та же блокировка, что при выделении мест и начале платежа.
