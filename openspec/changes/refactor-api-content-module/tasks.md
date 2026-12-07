@@ -90,3 +90,7 @@
   - `docs/delivery/next-session.md`, если в нём есть пункт о рефакторинге;
   - новую команду описать после проверки 4.1.
   - Проверка: поиск `EventProjection`, `ImportStatusController`, `sync.php` и `EventController` в списках «не переведены» по `apps/api/AGENTS.md`, `docs/` и `config/services.yaml` пуст. `openspec validate refactor-api-content-module --strict` проходит.
+
+## 7. Решения от 8 декабря 2026 года
+
+- [ ] 7.1 Если `harden-db-connections` уже выполнен: проверить, что на соединения модуля действуют ограничения сеанса. Проверка: `SHOW statement_timeout`, `SHOW lock_timeout` и `application_name` в `pg_stat_activity` для HTTP-запроса и фонового процесса модуля совпадают с design `harden-db-connections`; длинные операции модуля (импорт, выгрузка участников) укладываются в ограничения на максимальном объёме.

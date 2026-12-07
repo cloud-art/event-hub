@@ -79,3 +79,7 @@
   - зафиксировать, что рефакторинг API завершён и прямых подключений нет.
 
   Обновить `docs/architecture/overview.md` (абзац о модулях Symfony): рефакторинг `refactor-api-*` завершён, переходного фасада нет. Обновить комментарий `config/services.yaml` о непереведённых контроллерах. Проверка: `grep -n "VerifiedSession\|не переведены\|refactor-api-organizer-module.*отложен" apps/api/AGENTS.md docs/architecture/overview.md apps/api/config/services.yaml` пуст; `openspec validate refactor-api-organizer-module --strict` успешен.
+
+## 6. Решения от 8 декабря 2026 года
+
+- [ ] 6.1 Если `harden-db-connections` уже выполнен: проверить, что на соединения модуля действуют ограничения сеанса. Проверка: `SHOW statement_timeout`, `SHOW lock_timeout` и `application_name` в `pg_stat_activity` для HTTP-запроса и фонового процесса модуля совпадают с design `harden-db-connections`; длинные операции модуля (импорт, выгрузка участников) укладываются в ограничения на максимальном объёме.
