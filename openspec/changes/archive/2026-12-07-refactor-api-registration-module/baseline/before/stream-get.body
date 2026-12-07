@@ -1,0 +1,10 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Трансляция</title>
+<form method="post"><input type="hidden" name="token"><button disabled>Перейти к трансляции</button></form>
+<script nonce="<n>">
+const token = location.hash.slice(1);
+history.replaceState(null, '', location.pathname);
+if (/^[0-9a-f]{64}$/.test(token)) {
+    document.forms[0].elements.token.value = token;
+    document.querySelector('button').disabled = false;
+}
+</script></html>

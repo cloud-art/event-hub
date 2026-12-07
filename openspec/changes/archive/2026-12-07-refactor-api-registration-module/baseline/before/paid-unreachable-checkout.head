@@ -1,0 +1,7 @@
+HTTP/1.1 202 Accepted
+Connection: close
+Cache-Control: no-store, private
+Content-Type: application/vnd.eventhub.checkout+json
+Vary: Origin
+Vary: Accept
+

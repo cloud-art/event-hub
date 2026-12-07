@@ -1,0 +1,7 @@
+HTTP/1.1 404 Not Found
+Connection: close
+Cache-Control: no-store, private
+Referrer-Policy: no-referrer
+X-Robots-Tag: noindex, nofollow
+Content-Type: text/html; charset=UTF-8
+

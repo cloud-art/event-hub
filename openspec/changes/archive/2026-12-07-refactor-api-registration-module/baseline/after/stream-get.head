@@ -1,0 +1,8 @@
+HTTP/1.1 200 OK
+Connection: close
+Cache-Control: no-store, private
+Referrer-Policy: no-referrer
+X-Robots-Tag: noindex, nofollow
+Content-Security-Policy: default-src 'none'; script-src 'nonce-<n>'; base-uri 'none'; frame-ancestors 'none'
+Content-Type: text/html; charset=UTF-8
+

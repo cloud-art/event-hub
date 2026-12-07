@@ -1,0 +1,7 @@
+HTTP/1.1 400 Bad Request
+Connection: close
+Cache-Control: no-store, private
+Content-Type: application/json
+Vary: Origin
+Vary: Accept
+

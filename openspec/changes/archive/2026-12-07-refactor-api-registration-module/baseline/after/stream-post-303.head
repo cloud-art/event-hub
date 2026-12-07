@@ -1,0 +1,8 @@
+HTTP/1.1 303 See Other
+Connection: close
+Cache-Control: no-store, private
+Referrer-Policy: no-referrer
+X-Robots-Tag: noindex, nofollow
+Location: https://stream.example.invalid/live
+Content-Type: text/html; charset=UTF-8
+

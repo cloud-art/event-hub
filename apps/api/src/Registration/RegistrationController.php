@@ -2,23 +2,44 @@
 
 namespace App\Registration;
 
-use App\Account\VerifiedSession;
+use App\Account\AccountConfig;
 use App\Account\AccountOrigin;
-use GuzzleHttp\Client;
+use App\Account\SessionGuard;
+use App\Infrastructure\Database\ConnectionFactory;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
+/**
+ * Допуск к записи, бесплатная запись группы и вход в платный checkout.
+ *
+ * Контейнер передаёт сессию SessionGuard, фабрику соединения и сервисы модуля (флаги, частота,
+ * бесплатная запись — ленивые, см. config/services.yaml): соединение открывается только после
+ * проверки заголовков, а сессия, допуск и операция используют одно соединение фабрики.
+ * Без аргументов (прямой вызов из тестов) класс, как до переноса, создаёт сессию с собственной
+ * фабрикой на каждый вызов, а сервисы модуля — на соединении, полученном операцией.
+ * Платная ветка — PaidCheckoutHandler (без изменений кода; её внедрение — refactor-api-payments-module).
+ */
 final class RegistrationController
 {
+    public function __construct(
+        private ?SessionGuard $sessions = null,
+        private ?ConnectionFactory $connections = null,
+        private ?RegistrationFlags $flags = null,
+        private ?RegistrationRateLimit $rateLimit = null,
+        private ?FreeRegistration $registrations = null,
+        private ?PaidCheckoutHandler $paidCheckout = null,
+    ) {
+    }
+
     public function authenticated(Request $request, string $id): JsonResponse
     {
         $request->attributes->remove('verified_booker_id');
         $request->attributes->remove('registration_allowed');
         $paid = $request->attributes->get('_route') === 'event_paid_checkout';
-        $response = VerifiedSession::handle($request, $paid ? 'POST' : 'GET, POST', 'Content-Type, Idempotency-Key, Authorization', function ($db, $account) use ($request, $id, $paid) {
+        $response = $this->sessions()->handle($request, $paid ? 'POST' : 'GET, POST', 'Content-Type, Idempotency-Key, Authorization', function ($db, $account) use ($request, $id, $paid) {
             $booker = (string) $account['id'];
             $request->attributes->set('verified_booker_id', $booker);
-            $flags = new RegistrationFlags($db);
+            $flags = $this->flags ?? new RegistrationFlags($db);
             if ($request->isMethodSafe()) {
                 if (getenv('CONTENT_SOURCE') !== 'bitrix') {
                     return new JsonResponse(['available' => false], 403);
@@ -50,7 +71,7 @@ final class RegistrationController
             }
             $allowed = getenv('CONTENT_SOURCE') === 'bitrix' && $flags->allowed($booker, $account['email'], $paid);
             $request->attributes->set('registration_allowed', $allowed);
-            if ($allowed && ($wait = (new RegistrationRateLimit($db))->consume($booker)) > 0) {
+            if ($allowed && ($wait = ($this->rateLimit ?? new RegistrationRateLimit($db))->consume($booker)) > 0) {
                 return new JsonResponse(['error' => 'rate_limited'], 429, [
                     'Retry-After' => (string) $wait, 'Access-Control-Expose-Headers' => 'Retry-After',
                 ]);
@@ -98,55 +119,26 @@ final class RegistrationController
             $rows[] = (array) $row;
         }
         try {
-            $db ??= new \PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
+            $db ??= ($this->connections ?? new ConnectionFactory())->connection();
             if ($paid) {
-                $origin = (string) getenv('GATEWAY_PUBLIC_ORIGIN');
-                $web = (string) getenv('ACCOUNT_WEB_ORIGIN');
-                $gateway = (string) getenv('GATEWAY_URL');
-                $secret = (string) getenv('GATEWAY_SECRET');
-                if (!preg_match('~^https?://[a-zA-Z0-9.-]+(:[0-9]+)?$~D', $origin)
-                    || !AccountOrigin::allowed($web)
-                    || !preg_match('~^https?://[a-zA-Z0-9.-]+(:[0-9]+)?/?$~D', $gateway) || $secret === '') {
-                    return new JsonResponse(['error' => 'payment_unavailable'], 503, $headers);
-                }
-                $client = new Client(['base_uri' => $gateway, 'auth' => [getenv('GATEWAY_SHOP_ID') ?: 'eventhub-shop', $secret]]);
-                $hold = (new PaidHold($db))->reserve($id, $booker, $key, $rows);
-                $lang = $request->headers->get('Accept-Language') === 'en' ? '?lang=en' : '';
-                $web = AccountOrigin::browserOrigin($request->headers->all('origin')) ?? $web;
-                if ($request->headers->get('Accept') === 'application/vnd.eventhub.checkout+json') {
-                    $state = CheckoutState::read($db, $id, $hold, $booker, $origin);
-                    if ($state['status'] === 'not_started') {
-                        try {
-                            (new GroupPayment($db, $client))->checkout($id, $hold, $web.'/me/events/'.rawurlencode($id).$lang, $origin);
-                        } catch (\DomainException $error) {
-                            if (!in_array($error->getMessage(), ['payment_unavailable','payment_result_unknown'], true)) {
-                                throw $error;
-                            }
-                        }
-                        $state = CheckoutState::read($db, $id, $hold, $booker, $origin);
-                        if ($state['status'] === 'not_started') {
-                            throw new \DomainException('payment_unavailable');
-                        }
-                    }
-                    return new JsonResponse(
-                        $state,
-                        $state['status'] === 'checking' ? 202 : 200,
-                        $headers + ['Content-Type' => 'application/vnd.eventhub.checkout+json']
-                    );
-                }
-                $url = (new GroupPayment($db, $client))->checkout($id, $hold, $web.'/me/events/'.rawurlencode($id).$lang, $origin);
-                if ($url !== null) {
-                    $url = CheckoutState::read($db, $id, $hold, $booker, $origin)['confirmationUrl'] ?? null;
-                }
-                return $url === null ? new JsonResponse(['groupId' => $hold, 'status' => 'checking'], 202, $headers)
-                    : new JsonResponse(['groupId' => $hold, 'status' => 'awaiting_payment', 'confirmationUrl' => $url], 200, $headers);
+                return $this->paidCheckout()->handle($request, $id, $booker, $key, $rows, $db, $headers);
             }
-            $group = (new FreeRegistration($db))->register($id, $booker, $key, $rows);
+            $group = ($this->registrations ?? new FreeRegistration($db))->register($id, $booker, $key, $rows);
             return new JsonResponse(['groupId' => $group, 'status' => 'confirmed'], 200, $headers);
         } catch (\InvalidArgumentException) {
             return new JsonResponse(['error' => 'invalid_participants'], 422, $headers);
         } catch (\DomainException $error) {
             return new JsonResponse(['error' => $error->getMessage()], $error->getMessage() === 'not_found' ? 404 : 409, $headers);
         }
+    }
+
+    private function sessions(): SessionGuard
+    {
+        return $this->sessions ?? new SessionGuard(new ConnectionFactory(), new AccountOrigin(new AccountConfig()));
+    }
+
+    private function paidCheckout(): PaidCheckoutHandler
+    {
+        return $this->paidCheckout ?? new PaidCheckoutHandler();
     }
 }

@@ -1,0 +1,5 @@
+HTTP/1.1 200 OK
+Connection: close
+Cache-Control: no-store, private
+Content-Type: application/json
+

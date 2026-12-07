@@ -1,0 +1,7 @@
+HTTP/1.1 401 Unauthorized
+Connection: close
+Cache-Control: no-store, private
+Vary: Origin
+Vary: Accept
+Content-Type: application/json
+

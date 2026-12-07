@@ -1,0 +1,6 @@
+colleague@example.invalid|colleague@example.invalid|t
+colleague@example.invalid|owner@example.invalid|t
+owner@example.invalid|owner@example.invalid|t
+soon@example.invalid|confirmation|t
+viewer@example.invalid|confirmation|t
+worker@staff.example.invalid|confirmation|t

@@ -1,0 +1,62 @@
+Ревизия до: 20ffc2e6a7e2af0dede79a7533dfad978500f1c7 (git show HEAD:), после: рабочее дерево.
+Модуль:
+  apps/api/src/Registration/ConfirmationDelivery.php
+  apps/api/src/Registration/ConfirmationsCommand.php
+  apps/api/src/Registration/FlagSnapshot.php
+  apps/api/src/Registration/FreeRegistration.php
+  apps/api/src/Registration/PaidCheckoutHandler.php
+  apps/api/src/Registration/RegistrationCancellationController.php
+  apps/api/src/Registration/RegistrationController.php
+  apps/api/src/Registration/RegistrationFlags.php
+  apps/api/src/Registration/RegistrationFlagsCommand.php
+  apps/api/src/Registration/RegistrationMail.php
+  apps/api/src/Registration/RegistrationParticipants.php
+  apps/api/src/Registration/RegistrationRateLimit.php
+  apps/api/src/Registration/RegistrationStreamController.php
+  apps/api/src/Registration/ResolveRegistrationOwnerCommand.php
+  apps/api/src/Seats/SeatInventory.php
+  apps/api/bin/confirmations.php
+  apps/api/bin/registration-flags.php
+  apps/api/bin/resolve-registration-owner.php
+Файл | фрагментов до | после | порядок
+bin/confirmations.php → src/Registration/ConfirmationsCommand.php | 0 | 0 | совпадает
+bin/registration-flags.php → src/Registration/RegistrationFlagsCommand.php | 0 | 0 | совпадает
+bin/resolve-registration-owner.php → src/Registration/ResolveRegistrationOwnerCommand.php | 1 | 1 | совпадает
+src/Registration/ConfirmationDelivery.php | 6 | 6 | совпадает
+src/Registration/ConfirmationsCommand.php | — | 0 | сверен с прежним файлом
+src/Registration/FlagSnapshot.php | 0 | 0 | совпадает
+src/Registration/FreeRegistration.php | 9 | 9 | совпадает
+src/Registration/PaidCheckoutHandler.php | 0 | 0 | совпадает
+src/Registration/RegistrationCancellationController.php | 8 | 8 | совпадает
+src/Registration/RegistrationController.php | 1 | 1 | совпадает
+src/Registration/RegistrationFlags.php | 2 | 2 | совпадает
+src/Registration/RegistrationFlagsCommand.php | — | 0 | сверен с прежним файлом
+src/Registration/RegistrationMail.php | 0 | 0 | совпадает
+src/Registration/RegistrationParticipants.php | 0 | 0 | совпадает
+src/Registration/RegistrationRateLimit.php | 5 | 5 | совпадает
+src/Registration/RegistrationStreamController.php | 1 | 1 | совпадает
+src/Registration/ResolveRegistrationOwnerCommand.php | — | 1 | сверен с прежним файлом
+src/Seats/SeatInventory.php | 13 | 13 | совпадает
+Всего фрагментов: до 46, после 46; отсортированные наборы совпадают побайтно.
+SHA-256 отсортированного набора: до 9bd4642513a771406f54baa047e593d90738523942da0b4690c8fef3e9a1fbde, после 9bd4642513a771406f54baa047e593d90738523942da0b4690c8fef3e9a1fbde.
+
+Платёжные классы (внутренности не менялись): diff HEAD против рабочего дерева
+  CheckoutState.php: без изменений
+  GatewayWebhook.php: без изменений
+  GroupPayment.php: без изменений
+  HistoricalPaymentReview.php: без изменений
+  HoldWithdrawalController.php: без изменений
+  PaidHold.php: без изменений
+  PaymentNotifications.php: без изменений
+  PaymentReconciliation.php: без изменений
+  PaymentRefunds.php: без изменений
+  PaymentUuid.php: без изменений
+
+Платная ветка: строки RegistrationController::create (HEAD) от проверки GATEWAY_* до ответа checkout
+против тела PaidCheckoutHandler::handle (рабочее дерево) со сдвигом отступа на 8 пробелов
+  строк: 40; совпадает дословно
+
+Проверка самой сверки: копия SeatInventory.php (HEAD) с заменой FOR UPDATE на FOR SHARE
+  код выхода 1
+  src/S.php | 13 | 13 | РАЗЛИЧАЕТСЯ
+  Всего фрагментов: до 13, после 13; отсортированные наборы РАЗЛИЧАЮТСЯ.

@@ -2,14 +2,27 @@
 
 namespace App\Registration;
 
+use App\Account\AccountConfig;
 use App\Account\AccountOrigin;
 
+/**
+ * Доставка писем записи: подтверждение (со ссылкой на трансляцию), уведомление об отмене и об изменении мероприятия.
+ *
+ * Фоновый процесс — ConfirmationsCommand (bin/confirmations.php). Проверку публичного адреса API и отправку
+ * по SMTP выполняют сервисы AccountOrigin и RegistrationMail; без них (прямой вызов из тестов с двумя
+ * аргументами) класс создаёт их сам с той же конфигурацией окружения.
+ */
 final class ConfirmationDelivery
 {
     public const RETRIES_PENDING_STREAM_TOKEN = true;
 
-    public function __construct(private \PDO $db, private string $smtp)
+    private AccountOrigin $origins;
+    private RegistrationMail $mail;
+
+    public function __construct(private \PDO $db, private string $smtp, ?AccountOrigin $origins = null, ?RegistrationMail $mail = null)
     {
+        $this->origins = $origins ?? new AccountOrigin(new AccountConfig());
+        $this->mail = $mail ?? new RegistrationMail();
     }
 
     public function deliverNext(): bool
@@ -63,7 +76,7 @@ final class ConfirmationDelivery
             }
             if ($registration['has_stream']) {
                 $origin = (string) getenv('ACCOUNT_API_ORIGIN');
-                if (!AccountOrigin::allowed($origin)) {
+                if (!$this->origins->permits($origin)) {
                     throw new \RuntimeException('Для ссылки на трансляцию нужен публичный адрес API.');
                 }
                 $grant = $this->db->prepare("WITH pending AS (
@@ -91,7 +104,7 @@ final class ConfirmationDelivery
             $subject = 'Изменение мероприятия';
             $text = 'Новые данные мероприятия: '.$job['change_details'].'.';
         }
-        $error = RegistrationMail::send($this->smtp, $recipient, $subject, $text, $messageId);
+        $error = $this->mail->deliver($this->smtp, $recipient, $subject, $text, $messageId);
         $ok = $error === null;
         $sql = $ok ? 'sent_at = statement_timestamp(), last_error = NULL, pending_stream_token = NULL'
             : "available_at = statement_timestamp() + interval '15 seconds', last_error = ?";

@@ -12,8 +12,8 @@ services:
             - '../src/Kernel.php'
 
     # Контроллеры маршрутов config/routes.yaml: фреймворк получает их из контейнера.
-    # Контроллеры модуля Account получают зависимости через конструктор
-    # (refactor-api-account-module); остальные пока создают соединение сами.
+    # Контроллеры модулей Account (refactor-api-account-module) и Registration
+    # (refactor-api-registration-module) получают зависимости через конструктор; остальные пока создают соединение сами.
     App\EventController: {tags: [controller.service_arguments]}
     App\Account\AccountController: {tags: [controller.service_arguments]}
     App\Account\AccountEventsController: {tags: [controller.service_arguments]}
@@ -26,6 +26,12 @@ services:
     App\Registration\RegistrationCancellationController: {tags: [controller.service_arguments]}
     App\Registration\RegistrationController: {tags: [controller.service_arguments]}
     App\Registration\RegistrationStreamController: {tags: [controller.service_arguments]}
+
+    # Сервисы модуля Registration, которые получают контроллеры: ленивые, чтобы OPTIONS и отказы
+    # до проверки сессии не открывали соединение с БД (refactor-api-registration-module).
+    App\Registration\FreeRegistration: {lazy: true}
+    App\Registration\RegistrationFlags: {lazy: true}
+    App\Registration\RegistrationRateLimit: {lazy: true}
 
     # Общее соединение PostgreSQL: одно на HTTP-запрос или на процесс команды.
     PDO:

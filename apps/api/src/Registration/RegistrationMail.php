@@ -2,9 +2,23 @@
 
 namespace App\Registration;
 
+/**
+ * Отправка письма записи по SMTP (curl). Возвращает null при успехе или текст ошибки для повтора.
+ *
+ * Сервис: ConfirmationDelivery вызывает deliver(). Статический send() — переходный вызов для платёжных классов
+ * (PaymentRefunds, bin/payment-review.php) до refactor-api-payments-module; поведение одинаковое.
+ */
 final class RegistrationMail
 {
+    /**
+     * Переходный статический вызов для модуля платежей.
+     */
     public static function send(string $smtp, string $recipient, string $subject, string $text, string $messageId): ?string
+    {
+        return (new self())->deliver($smtp, $recipient, $subject, $text, $messageId);
+    }
+
+    public function deliver(string $smtp, string $recipient, string $subject, string $text, string $messageId): ?string
     {
         $sender = getenv('MAIL_FROM') ?: 'eventhub@eventhub.invalid';
         $message = implode("\r\n", [

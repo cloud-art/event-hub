@@ -1,0 +1,4 @@
+x@example.invalid|confirmation|t|f
+y@example.invalid|x@example.invalid|t|t
+y@example.invalid|y@example.invalid|t|t
+z@example.invalid|confirmation|t|f

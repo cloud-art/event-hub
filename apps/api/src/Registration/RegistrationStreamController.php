@@ -2,11 +2,21 @@
 
 namespace App\Registration;
 
+use App\Infrastructure\Database\ConnectionFactory;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Переход по ссылке на трансляцию из письма-подтверждения: страница без токена в адресе и POST с токеном.
+ *
+ * Получает фабрику, а не \PDO: страница и отказ без верного токена не открывают соединение с БД.
+ */
 final class RegistrationStreamController
 {
+    public function __construct(private ConnectionFactory $connections = new ConnectionFactory())
+    {
+    }
+
     public function open(Request $request): Response
     {
         $headers = ['Cache-Control' => 'private, no-store', 'Referrer-Policy' => 'no-referrer',
@@ -30,7 +40,7 @@ final class RegistrationStreamController
 
         $token = $request->request->all()['token'] ?? null;
         if (is_string($token) && preg_match('/^[0-9a-f]{64}$/D', $token)) {
-            $db = new \PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
+            $db = $this->connections->connection();
             $stream = $db->prepare('SELECT e.stream_url FROM registration_stream_grants t
                 JOIN registrations r ON r.id=t.registration_id JOIN registration_groups g ON g.id=r.group_id
                 JOIN events e ON e.id=g.event_id

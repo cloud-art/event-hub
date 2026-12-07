@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Переходный статический фасад проверки сессии для модулей, ещё не переведённых на контейнер
- * (Organizer, Registration). Делегирует сервису SessionGuard с той же сигнатурой handle;
+ * (OrganizerController, HoldWithdrawalController). Делегирует сервису SessionGuard с той же сигнатурой handle;
  * каждый вызов получает собственное соединение из фабрики, как и до переноса.
  * Новый код получает SessionGuard через конструктор. Фасад удаляет refactor-api-payments-module.
  */

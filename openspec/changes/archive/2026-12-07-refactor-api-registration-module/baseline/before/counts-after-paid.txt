@@ -1,0 +1,8 @@
+groups|3
+registrations|4
+cancelled|0
+seats|7
+refusals|5
+holds|3
+attempts|3
+notices|4

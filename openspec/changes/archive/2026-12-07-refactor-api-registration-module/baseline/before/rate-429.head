@@ -1,0 +1,8 @@
+HTTP/1.1 429 Too Many Requests
+Connection: close
+Retry-After: <n>
+Access-Control-Expose-Headers: Retry-After
+Cache-Control: no-store, private
+Content-Type: application/json
+Vary: Origin
+

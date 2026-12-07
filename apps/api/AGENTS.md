@@ -46,10 +46,27 @@
   `MAIL_FROM`, `GATEWAY_PUBLIC_ORIGIN`, `APP_ENV`, `EVENTHUB_DEV_ALIASES`; значения читаются при обращении,
   как в фабрике). HTTP-контроллер, у которого OPTIONS и отказы до проверки сессии не должны зависеть от БД,
   получает фабрику, а не `\PDO`: соединение откроется только при первом запросе к БД.
+  Seats и Registration без платёжной части (`refactor-api-registration-module`): `SeatInventory`, `FreeRegistration`,
+  `RegistrationFlags`, `RegistrationRateLimit`, `ConfirmationDelivery`, `RegistrationMail` — сервисы с `\PDO`
+  в конструкторе (транзакции и блокировки остаются в классах; `FreeRegistration` создаёт `SeatInventory` на своём
+  соединении, чтобы выделение мест шло в его транзакции). `RegistrationParticipants` и `FlagSnapshot` — чистые
+  статические функции без состояния. `RegistrationController`, `RegistrationCancellationController` и
+  `RegistrationStreamController` получают `SessionGuard`, фабрику и сервисы модуля через конструктор; сервисы,
+  которые получают контроллеры, объявлены `lazy` в `services.yaml`, поэтому OPTIONS и отказы до проверки сессии
+  не открывают соединение. Без аргументов (прямой вызов из тестов) контроллеры, как раньше, создают сессию
+  с собственной фабрикой на вызов и сервисы на соединении операции. Команды: `eventhub:confirmations`
+  (`LoopCommand`), `eventhub:registration-flags` (`LoopCommand`, `--once`) и `eventhub:resolve-registration-owner`;
+  `bin/confirmations.php`, `bin/registration-flags.php` и `bin/resolve-registration-owner.php` — обёртки
+  `BinScript::run(<команда>, <параметры>)` с прежними аргументами и кодами выхода.
+  Платная ветка оформления вынесена без изменений кода в `PaidCheckoutHandler` (сам создаёт `Client`, `PaidHold`,
+  `GroupPayment`); её внедрение и остальные платёжные классы — `refactor-api-payments-module`.
 - Переходные фасады модуля Account — только для непереведённых модулей, новые вызовы не добавлять:
   статический `VerifiedSession::handle(...)` делегирует сервису `SessionGuard::handle(...)` с той же сигнатурой
   (своё соединение на каждый вызов, как раньше); статические `AccountOrigin::browserOrigin()` и `allowed()`
-  делегируют `forBrowser()` и `permits()`. Вызывают их Organizer и Registration; новый код получает
-  `SessionGuard` или `AccountOrigin` через конструктор. Фасады удаляет `refactor-api-payments-module`.
+  делегируют `forBrowser()` и `permits()`. Вызывают их `OrganizerController` (Organizer), `HoldWithdrawalController`
+  и `PaidCheckoutHandler` (платёжная часть Registration); новый код получает `SessionGuard` или `AccountOrigin`
+  через конструктор. Так же переходный статический `RegistrationMail::send()` (вызывают `PaymentRefunds`
+  и `bin/payment-review.php`) делегирует сервису `RegistrationMail::deliver()`. Фасады удаляет
+  `refactor-api-payments-module`.
 - Ядро собирается с `debug=false`: кеш контейнера в `var/cache/<APP_ENV>` не обновляется сам. После
   изменения `config/` или классов при запуске из смонтированного каталога удалить `var/cache/`.

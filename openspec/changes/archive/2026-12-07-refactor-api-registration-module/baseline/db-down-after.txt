@@ -1,0 +1,8 @@
+OPTIONS /api/v1/events/x/registrations 204
+OPTIONS /api/v1/events/x/registration-access 204
+OPTIONS /api/v1/events/x/paid-checkout 204
+POST /api/v1/events/x/registrations 401
+OPTIONS /api/v1/me/events/x/registrations/00000000-0000-0000-0000-000000000000 204
+DELETE /api/v1/organizer/events/x/registrations/00000000-0000-0000-0000-000000000000 401
+GET /api/v1/registration-stream 200
+POST /api/v1/registration-stream 404

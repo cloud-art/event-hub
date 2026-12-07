@@ -2,12 +2,27 @@
 
 namespace App\Registration;
 
-use App\Account\VerifiedSession;
+use App\Account\AccountConfig;
+use App\Account\AccountOrigin;
+use App\Account\SessionGuard;
+use App\Infrastructure\Database\ConnectionFactory;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
+/**
+ * Отмена записи участником или заказчиком и административная отмена (роль admin на назначенном мероприятии).
+ *
+ * Граница 30 минут включительно считается от времени получения запроса (REQUEST_TIME_FLOAT); строка мероприятия
+ * блокируется FOR UPDATE, место освобождается и письма ставятся в очередь в одной транзакции на соединении,
+ * которое передаёт SessionGuard. Без аргументов (прямой вызов из тестов) сессия создаётся с собственной
+ * фабрикой на каждый вызов, как у прежнего статического VerifiedSession::handle.
+ */
 final class RegistrationCancellationController
 {
+    public function __construct(private ?SessionGuard $sessions = null)
+    {
+    }
+
     public function cancel(Request $request, string $id, string $registration): JsonResponse
     {
         return $this->cancelFor($request, $id, $registration, false);
@@ -21,7 +36,8 @@ final class RegistrationCancellationController
     private function cancelFor(Request $request, string $id, string $registration, bool $admin): JsonResponse
     {
         $received = sprintf('%.6F', $request->server->get('REQUEST_TIME_FLOAT') ?? microtime(true));
-        return VerifiedSession::handle($request, 'DELETE', 'Authorization', static function ($db, $account) use ($id, $registration, $received, $admin) {
+        $sessions = $this->sessions ?? new SessionGuard(new ConnectionFactory(), new AccountOrigin(new AccountConfig()));
+        return $sessions->handle($request, 'DELETE', 'Authorization', static function ($db, $account) use ($id, $registration, $received, $admin) {
             $db->beginTransaction();
             try {
                 if ($admin) {

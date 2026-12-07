@@ -6,7 +6,7 @@ namespace App\Account;
  * Проверка Origin браузера и публичных адресов сайта.
  *
  * Модуль Account получает сервис через контейнер (forBrowser, permits). Статические
- * browserOrigin и allowed — переходный фасад для непереведённого модуля Registration;
+ * browserOrigin и allowed — переходный фасад для платёжной части Registration (PaidCheckoutHandler);
  * удаляется вместе с VerifiedSession::handle в refactor-api-payments-module.
  */
 final class AccountOrigin
@@ -45,7 +45,7 @@ final class AccountOrigin
     }
 
     /**
-     * Переходный фасад для модуля Registration.
+     * Переходный фасад для платёжной части Registration (PaidCheckoutHandler).
      */
     public static function browserOrigin(array $headers): ?string
     {
@@ -53,7 +53,7 @@ final class AccountOrigin
     }
 
     /**
-     * Переходный фасад для модуля Registration.
+     * Переходный фасад для платёжной части Registration (PaidCheckoutHandler).
      */
     public static function allowed(string $origin): bool
     {

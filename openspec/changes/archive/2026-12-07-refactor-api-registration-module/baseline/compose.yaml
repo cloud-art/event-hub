@@ -1,0 +1,53 @@
+# Стенд эталона ответов модуля Registration (refactor-api-registration-module).
+# API — образ из рабочего дерева apps/api (BASELINE_API_IMAGE); экспорт — файл EXPORT_FILE от export.py.
+# api — шлюз задан, но недоступен (платная ветка доходит до брони и попытки оплаты);
+# api-nopay — без настроек шлюза (503 payment_unavailable). Порты только на loopback, БД в tmpfs, томов нет.
+x-api: &api
+  image: ${BASELINE_API_IMAGE:?}
+  depends_on:
+    db: {condition: service_healthy}
+    export: {condition: service_started}
+  ports: ["127.0.0.1::8080"]
+  healthcheck:
+    test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/api/v1/events') === false ? 1 : 0);"]
+    interval: 2s
+    retries: 60
+x-env: &env
+  APP_ENV: local
+  CONTENT_SOURCE: bitrix
+  DB_DSN: pgsql:host=db;dbname=eventhub_test
+  DB_USER: eventhub_test
+  DB_PASSWORD: eventhub-test
+  ACCOUNT_WEB_ORIGIN: https://web.example.invalid
+  REGISTRATION_EMPLOYEE_DOMAINS: staff.example.invalid
+services:
+  db:
+    image: postgres:17-alpine
+    environment: {POSTGRES_DB: eventhub_test, POSTGRES_USER: eventhub_test, POSTGRES_PASSWORD: eventhub-test}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "eventhub_test", "-d", "eventhub_test"]
+      interval: 1s
+      retries: 60
+  export:
+    image: nginx:alpine
+    volumes:
+      - ${EXPORT_FILE:?}:/srv/events.json:ro
+      - ../../../../../infra/test/export/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+  api:
+    <<: *api
+    environment:
+      <<: *env
+      GATEWAY_URL: http://gateway.invalid:8080
+      GATEWAY_SECRET: baseline-secret
+      GATEWAY_PUBLIC_ORIGIN: https://pay.example.invalid
+    command:
+      - sh
+      - -c
+      - php -r 'require "vendor/autoload.php"; (new App\Content\EventProjection())->migrate();' && sh bin/sync.sh once && exec sh bin/start.sh
+  api-nopay:
+    <<: *api
+    environment: *env
+    depends_on:
+      api: {condition: service_healthy}
+    command: [sh, bin/start.sh]
