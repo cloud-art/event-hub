@@ -1,0 +1,11 @@
+
+Fatal error: Uncaught App\Infrastructure\Database\ConnectionUnavailable: Нет подключения к БД (SQLSTATE 08006). in /app/src/Infrastructure/Database/ConnectionFactory.php:47
+Stack trace:
+#0 /app/src/Infrastructure/Database/ConnectionFactory.php(21): App\Infrastructure\Database\ConnectionFactory->open()
+#1 /app/src/Infrastructure/Console/ProdMigrateCommand.php(30): App\Infrastructure\Database\ConnectionFactory->connection()
+#2 /app/vendor/symfony/console/Command/Command.php(285): App\Infrastructure\Console\ProdMigrateCommand->execute(Object(Symfony\Component\Console\Input\ArrayInput), Object(Symfony\Component\Console\Output\ConsoleOutput))
+#3 /app/vendor/symfony/console/Command/LazyCommand.php(77): Symfony\Component\Console\Command\Command->run(Object(Symfony\Component\Console\Input\ArrayInput), Object(Symfony\Component\Console\Output\ConsoleOutput))
+#4 /app/src/Infrastructure/Console/BinScript.php(31): Symfony\Component\Console\Command\LazyCommand->run(Object(Symfony\Component\Console\Input\ArrayInput), Object(Symfony\Component\Console\Output\ConsoleOutput))
+#5 /app/bin/prod-migrate.php(4): App\Infrastructure\Console\BinScript::run('eventhub:prod-m...')
+#6 {main}
+  thrown in /app/src/Infrastructure/Database/ConnectionFactory.php on line 47

@@ -1,0 +1,6 @@
+HTTP/1.1 500 Internal Server Error
+Connection: close
+X-Powered-By: PHP/8.5.13
+Content-Type: text/html; charset=UTF-8
+Cache-Control: no-cache, private
+

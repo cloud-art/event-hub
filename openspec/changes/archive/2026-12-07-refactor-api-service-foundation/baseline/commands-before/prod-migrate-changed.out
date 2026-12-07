@@ -1,0 +1,5 @@
+
+Fatal error: Uncaught RuntimeException: Изменилась применённая миграция 001_events.sql in /app/bin/prod-migrate.php:15
+Stack trace:
+#0 {main}
+  thrown in /app/bin/prod-migrate.php on line 15

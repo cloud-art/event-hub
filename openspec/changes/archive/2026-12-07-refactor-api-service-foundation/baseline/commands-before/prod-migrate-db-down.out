@@ -1,0 +1,6 @@
+
+Fatal error: Uncaught PDOException: SQLSTATE[08006] [7] could not translate host name "db" to address: Try again in /app/bin/prod-migrate.php:3
+Stack trace:
+#0 /app/bin/prod-migrate.php(3): PDO->__construct('pgsql:host=db;d...', 'eventhub', Object(SensitiveParameterValue))
+#1 {main}
+  thrown in /app/bin/prod-migrate.php on line 3

@@ -1,0 +1,6 @@
+docker compose -p eh-sf-up-a7c3 up --build -d
+Импортировано мероприятий: 3
+make[1]: Entering directory '/home/kirart/Projects/event-hub'
+docker compose -p eh-sf-up-a7c3 exec -T api php bin/check.php
+Источник, API, каталог и страница мероприятия доступны.
+make[1]: Leaving directory '/home/kirart/Projects/event-hub'

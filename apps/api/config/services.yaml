@@ -1,0 +1,31 @@
+# Контейнер сервисов API (refactor-api-service-foundation).
+# Классы App\ регистрируются автоматически; сервис создаётся, только когда он нужен
+# маршруту, команде или другому сервису. Порядок добавления сервиса и команды — apps/api/AGENTS.md.
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/Kernel.php'
+
+    # Контроллеры маршрутов config/routes.yaml: фреймворк получает их из контейнера.
+    App\EventController: {tags: [controller.service_arguments]}
+    App\Account\AccountController: {tags: [controller.service_arguments]}
+    App\Account\AccountEventsController: {tags: [controller.service_arguments]}
+    App\Account\SessionController: {tags: [controller.service_arguments]}
+    App\Content\ImportStatusController: {tags: [controller.service_arguments]}
+    App\Organizer\BitrixOrganizerController: {tags: [controller.service_arguments]}
+    App\Organizer\OrganizerController: {tags: [controller.service_arguments]}
+    App\Registration\GatewayWebhook: {tags: [controller.service_arguments]}
+    App\Registration\HoldWithdrawalController: {tags: [controller.service_arguments]}
+    App\Registration\RegistrationCancellationController: {tags: [controller.service_arguments]}
+    App\Registration\RegistrationController: {tags: [controller.service_arguments]}
+    App\Registration\RegistrationStreamController: {tags: [controller.service_arguments]}
+
+    # Общее соединение PostgreSQL: одно на HTTP-запрос или на процесс команды.
+    PDO:
+        class: PDO
+        factory: ['@App\Infrastructure\Database\ConnectionFactory', 'connection']

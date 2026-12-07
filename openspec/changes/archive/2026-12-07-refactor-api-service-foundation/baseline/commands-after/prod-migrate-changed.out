@@ -1,0 +1,9 @@
+
+Fatal error: Uncaught RuntimeException: Изменилась применённая миграция 001_events.sql in /app/src/Infrastructure/Console/ProdMigrateCommand.php:42
+Stack trace:
+#0 /app/vendor/symfony/console/Command/Command.php(285): App\Infrastructure\Console\ProdMigrateCommand->execute(Object(Symfony\Component\Console\Input\ArrayInput), Object(Symfony\Component\Console\Output\ConsoleOutput))
+#1 /app/vendor/symfony/console/Command/LazyCommand.php(77): Symfony\Component\Console\Command\Command->run(Object(Symfony\Component\Console\Input\ArrayInput), Object(Symfony\Component\Console\Output\ConsoleOutput))
+#2 /app/src/Infrastructure/Console/BinScript.php(31): Symfony\Component\Console\Command\LazyCommand->run(Object(Symfony\Component\Console\Input\ArrayInput), Object(Symfony\Component\Console\Output\ConsoleOutput))
+#3 /app/bin/prod-migrate.php(4): App\Infrastructure\Console\BinScript::run('eventhub:prod-m...')
+#4 {main}
+  thrown in /app/src/Infrastructure/Console/ProdMigrateCommand.php on line 42

@@ -1,0 +1,6 @@
+HTTP/1.1 404 Not Found
+Connection: close
+X-Powered-By: PHP/8.5.13
+Cache-Control: no-store, private
+Content-Type: application/json
+
