@@ -1,0 +1,45 @@
+# Изолированное окружение автотестов. Имя проекта задаёт infra/test/run.sh
+# (eventhub-test-<суффикс>); порты на хост не публикуются, тома не создаются.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: eventhub_test
+      POSTGRES_USER: eventhub_test
+      POSTGRES_PASSWORD: eventhub-test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "eventhub_test", "-d", "eventhub_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+  export:
+    # Зафиксированный экспорт сида Битрикса по контракту GET export:8090/events.
+    image: nginx:alpine
+    volumes:
+      - ./export/events.json:/srv/events.json:ro
+      - ./export/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+  source:
+    # Временный источник контента (CONTENT_SOURCE=mock) по адресу http://source/events.json.
+    image: nginx:alpine
+    volumes:
+      - ../source:/usr/share/nginx/html:ro
+  api-tests:
+    image: eventhub-test-api:local
+    build:
+      context: ../../apps/api
+      dockerfile: ../../infra/test/api.Dockerfile
+      target: api
+    environment:
+      DB_DSN: pgsql:host=db;dbname=eventhub_test
+      DB_USER: eventhub_test
+      DB_PASSWORD: eventhub-test
+      EVENTHUB_TEST_ENV: ${EVENTHUB_TEST_ENV:-db,export-fixture}
+      EVENTHUB_TEST_FILTER: ${EVENTHUB_TEST_FILTER:-}
+      EVENTHUB_TEST_CI: ${EVENTHUB_TEST_CI:-0}
+    depends_on:
+      db: {condition: service_healthy}
+      export: {condition: service_started}
+      source: {condition: service_started}
+    profiles: [run]

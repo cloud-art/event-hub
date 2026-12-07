@@ -1,0 +1,105 @@
+# Стенд браузерного сценария кабинета account-events.cjs (запуск: sh infra/test/account-browser.sh).
+# Сайт и API за TLS-прокси на web.eventhub.test и api.eventhub.test (один сайт для cookie
+# __Host-eventhub), письма подтверждения — фоновый процесс account-mail и Mailpit,
+# контент — экспорт с одним онлайн-мероприятием из каталога ACCOUNT_BROWSER_DIR.
+# Порты на хост не публикуются, томов нет: БД в tmpfs. Образы те же, что у make test.
+x-database: &database
+  DB_DSN: pgsql:host=db;dbname=eventhub_test
+  DB_USER: eventhub_test
+  DB_PASSWORD: eventhub-test
+x-account: &account
+  <<: *database
+  APP_ENV: local
+  CONTENT_SOURCE: bitrix
+  ACCOUNT_WEB_ORIGIN: https://web.eventhub.test
+  ACCOUNT_RECOVERY_WEB_ORIGIN: https://web.eventhub.test
+services:
+  db:
+    image: postgres:17-alpine
+    environment: {POSTGRES_DB: eventhub_test, POSTGRES_USER: eventhub_test, POSTGRES_PASSWORD: eventhub-test}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "eventhub_test", "-d", "eventhub_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+  export:
+    image: nginx:alpine
+    volumes:
+      - ${ACCOUNT_BROWSER_DIR:?}/events.json:/srv/events.json:ro
+      - ./export/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+  api:
+    image: eventhub-test-stack-api:local
+    build: ../../apps/api
+    environment: *account
+    command:
+      - sh
+      - -c
+      - php -r 'require "vendor/autoload.php"; (new App\Content\EventProjection())->migrate();' && sh bin/sync.sh once && exec sh bin/start.sh
+    depends_on:
+      db: {condition: service_healthy}
+      export: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/api/v1/events') === false ? 1 : 0);"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+  mailpit:
+    image: axllent/mailpit:v1.32.0
+    environment: {MP_SMTP_AUTH_ACCEPT_ANY: "1", MP_SMTP_AUTH_ALLOW_INSECURE: "1"}
+  account-mail:
+    image: eventhub-test-stack-api:local
+    environment:
+      <<: *account
+      SMTP_URL: smtp://mailpit:1025
+    command: ["php", "bin/account-mail.php"]
+    depends_on:
+      api: {condition: service_healthy}
+      mailpit: {condition: service_started}
+  web:
+    image: eventhub-test-stack-web:local
+    build:
+      context: ../../apps/web
+      target: production
+    environment:
+      CONTENT_SOURCE: bitrix
+      API_BASE_URL: http://api:8080
+      ACCOUNT_API_ORIGIN: https://api.eventhub.test
+      ACCOUNT_WEB_ORIGIN: https://web.eventhub.test
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 2s
+      timeout: 5s
+      retries: 90
+  proxy:
+    image: nginx:alpine
+    volumes:
+      - ../nginx/access.conf:/etc/nginx/conf.d/00-access.conf:ro
+      - ../login/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${ACCOUNT_BROWSER_DIR:?}/tls:/run/tls:ro
+    depends_on:
+      web: {condition: service_healthy}
+    networks:
+      default: {aliases: [web.eventhub.test, api.eventhub.test]}
+  browser:
+    image: eventhub-test-browser:local
+    build:
+      context: ../../apps/api
+      dockerfile: ../../infra/test/api.Dockerfile
+      target: browser
+      additional_contexts:
+        web: ../../apps/web
+        infra: ..
+    working_dir: /web
+    environment:
+      WEB_URL: https://web.eventhub.test
+      ACCOUNT_API_ORIGIN: https://api.eventhub.test
+      ACCOUNT_EVENT_ID: account-lesson
+      MAILPIT_URL: http://mailpit:8025
+    command: ["node", "tests/account-events.cjs"]
+    depends_on:
+      proxy: {condition: service_started}
+      account-mail: {condition: service_started}
+    profiles: [run]

@@ -27,3 +27,17 @@ jobs:
         working-directory: apps/api
       - run: make quality
       - run: git diff --exit-code
+
+  tests:
+    # Автотесты с меткой ci (apps/api/tests/manifest.yaml): PostgreSQL и зафиксированный
+    # экспорт Битрикса в Compose-проекте eventhub-test-<суффикс>, см. docs/operations/tests.md.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: make test-ci
+        env:
+          EVENTHUB_TEST_SUFFIX: ci-${{ github.run_id }}
+      - run: git diff --exit-code

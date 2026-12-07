@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/playwright-core");
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
 
 async function appearance(node, backgroundToken) {
   const style = await node.evaluate((el, token) => {

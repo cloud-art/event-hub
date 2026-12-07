@@ -1,0 +1,54 @@
+# Браузерные сценарии (метка web): API и сайт из исходников на данных
+# зафиксированного экспорта, Chromium внутри раннера. Порты на хост не публикуются.
+services:
+  api:
+    image: eventhub-test-stack-api:local
+    build: ../../apps/api
+    environment:
+      APP_ENV: local
+      CONTENT_SOURCE: bitrix
+      DB_DSN: pgsql:host=db;dbname=eventhub_test
+      DB_USER: eventhub_test
+      DB_PASSWORD: eventhub-test
+    # Миграции и один импорт экспорта перед запуском HTTP API.
+    command:
+      - sh
+      - -c
+      - php -r 'require "vendor/autoload.php"; (new App\Content\EventProjection())->migrate();' && sh bin/sync.sh once && exec sh bin/start.sh
+    depends_on:
+      db: {condition: service_healthy}
+      export: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/api/v1/events') === false ? 1 : 0);"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+  web:
+    image: eventhub-test-stack-web:local
+    build:
+      context: ../../apps/web
+      target: production
+    environment:
+      CONTENT_SOURCE: bitrix
+      API_BASE_URL: http://api:8080
+      ACCOUNT_API_ORIGIN: https://api.eventhub.test
+      ACCOUNT_WEB_ORIGIN: http://web:3000
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 2s
+      timeout: 5s
+      retries: 90
+  api-tests:
+    image: eventhub-test-browser:local
+    build:
+      target: browser
+      additional_contexts:
+        web: ../../apps/web
+        infra: ..
+    environment:
+      WEB_URL: http://web:3000
+      ACCOUNT_API_ORIGIN: https://api.eventhub.test
+    depends_on:
+      web: {condition: service_healthy}

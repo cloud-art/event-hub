@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { chromium } = require("/opt/node_modules/playwright-core");
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
 
 (async () => {
   const browser = await chromium.launch({ executablePath: "/usr/bin/chromium" });

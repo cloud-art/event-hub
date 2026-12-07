@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { chromium } = require("/opt/node_modules/playwright-core");
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
 const originals = require("../../../infra/source/events.json");
 
 const phase = process.argv[2];

@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { readFile } = require("node:fs/promises");
-const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/playwright-core");
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
 
 (async () => {
   const root = process.env.WEB_URL;

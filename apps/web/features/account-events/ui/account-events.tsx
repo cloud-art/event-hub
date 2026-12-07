@@ -433,7 +433,9 @@ export function AccountEvents({
           (row) => row.id === selected && !("canCancel" in row && row.canCancel !== true),
         )
       : null;
-  const canConfirm = Boolean(selectedRow || selectedHold || (target === "withdraw" && consequence && selected && detail));
+  const canConfirm = Boolean(
+    selectedRow || selectedHold || (target === "withdraw" && consequence && selected && detail),
+  );
   return (
     <main
       className={
@@ -679,15 +681,18 @@ export function AccountEvents({
                       </p>
                     )}
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-                      {origin && id && h.status === "awaiting_payment" && (h.paymentUrl || h.startPayment) && (
-                        <PaymentLink
-                          origin={origin}
-                          id={id}
-                          groupId={h.id}
-                          accountPath={path}
-                          lang={lang}
-                        />
-                      )}
+                      {origin &&
+                        id &&
+                        h.status === "awaiting_payment" &&
+                        (h.paymentUrl || h.startPayment) && (
+                          <PaymentLink
+                            origin={origin}
+                            id={id}
+                            groupId={h.id}
+                            accountPath={path}
+                            lang={lang}
+                          />
+                        )}
                       {h.canWithdraw && h.status !== "expired" && (
                         <Button
                           variant="ghost"
@@ -788,11 +793,13 @@ export function AccountEvents({
                     : "Отменить запись?"}
               </Dialog.Title>
               <p role={consequence ? "alert" : undefined}>
-                {target === "withdraw" && consequence ? paidConsequences[consequence][lang] : selectedHold
-                  ? en
-                    ? "A new registration is not guaranteed."
-                    : "Новая запись не гарантирована."
-                  : selectedRow?.email}
+                {target === "withdraw" && consequence
+                  ? paidConsequences[consequence][lang]
+                  : selectedHold
+                    ? en
+                      ? "A new registration is not guaranteed."
+                      : "Новая запись не гарантирована."
+                    : selectedRow?.email}
               </p>
               {selectedRow &&
                 "refundPolicy" in selectedRow &&
@@ -830,8 +837,12 @@ export function AccountEvents({
                   onClick={() => canConfirm && selected && cancel(selected)}
                 >
                   {consequence
-                    ? en ? "Accept this outcome" : "Подтвердить это последствие"
-                    : en ? "Confirm cancellation" : "Подтвердить отмену"}
+                    ? en
+                      ? "Accept this outcome"
+                      : "Подтвердить это последствие"
+                    : en
+                      ? "Confirm cancellation"
+                      : "Подтвердить отмену"}
                 </Button>
               </div>
             </DialogContent>

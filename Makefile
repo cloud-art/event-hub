@@ -9,6 +9,13 @@ quality:
 	cd apps/api && $(COMPOSER_CMD) lint
 	cd apps/api && $(COMPOSER_CMD) fmt:check
 
+.PHONY: test test-ci
+test:
+	@sh infra/test/run.sh local
+
+test-ci:
+	@sh infra/test/run.sh ci
+
 .PHONY: start demo
 start:
 	@sh infra/start.sh

@@ -12,13 +12,18 @@
     "autoload": {
         "psr-4": {"App\\": "src/"}
     },
+    "autoload-dev": {
+        "psr-4": {"App\\Tests\\": "tests/phpunit/"}
+    },
     "scripts": {
         "lint": "phpstan analyse --no-progress",
         "fmt": "php-cs-fixer fix",
-        "fmt:check": "php-cs-fixer fix --dry-run"
+        "fmt:check": "php-cs-fixer fix --dry-run",
+        "test": "phpunit"
     },
     "require-dev": {
         "phpstan/phpstan": "^2",
-        "php-cs-fixer/shim": "^3"
+        "php-cs-fixer/shim": "^3",
+        "phpunit/phpunit": "^12.5"
     }
 }

@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { setTimeout: delay } = require("node:timers/promises");
-const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/playwright-core");
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
 
 const url = new URL("/posters", process.env.CONSUMER_URL || "http://127.0.0.1:3199").href;
 

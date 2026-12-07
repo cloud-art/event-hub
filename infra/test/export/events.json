@@ -1,0 +1,64 @@
+[
+    {
+        "organizerId": null,
+        "assignmentVersion": 4000000000000000001,
+        "id": "print-studio",
+        "published": true,
+        "title": "Студия печатной графики",
+        "city": "Казань",
+        "startsAt": "2027-03-20T10:00:00+03:00",
+        "theme": "Печать",
+        "timezone": "Europe\/Moscow",
+        "description": "Открытая встреча о ручной печати: от эскиза до первого оттиска.",
+        "venue": "Мастерская на набережной",
+        "program": [
+            "Знакомство с мастерской",
+            "Показ печатных техник"
+        ],
+        "hallCapacity": 1,
+        "price": "0",
+        "catalogPoster": null,
+        "registrationOpensAt": "2027-03-01T09:00:00+03:00",
+        "streamUrl": null,
+        "format": "hybrid",
+        "speakers": [
+            "Анна Белова"
+        ],
+        "contentRevision": "50647830b8f1757aff4276968511d36babe908ac7efaa5b7f0f1c6078ab6c7df"
+    },
+    {
+        "organizerId": null,
+        "assignmentVersion": 4000000000000000001,
+        "id": "city-archive",
+        "published": true,
+        "title": "Как читать городской архив",
+        "city": "Екатеринбург",
+        "startsAt": "2027-03-27T16:00:00+05:00",
+        "theme": "История",
+        "timezone": "Asia\/Yekaterinburg",
+        "description": "Встреча о том, что планы и фотографии рассказывают об истории улиц.",
+        "venue": "Читальный зал",
+        "program": [
+            "Разбор архивных планов",
+            "Обсуждение находок"
+        ],
+        "hallCapacity": 20,
+        "price": "125.00",
+        "catalogPoster": null,
+        "registrationOpensAt": "2027-03-01T09:00:00+05:00",
+        "streamUrl": null,
+        "format": "onsite",
+        "speakers": [
+            "Олег Лапин"
+        ],
+        "contentRevision": "6e5e9f20cb2fdb736327db2dff567e89c45acbfcc400a166cb2b7a3385787f3d"
+    },
+    {
+        "organizerId": null,
+        "assignmentVersion": 4000000000000000001,
+        "id": "draft-session",
+        "published": false,
+        "publicationOnly": true,
+        "contentRevision": "6bb30cbcf29964b96456731b77967396c5a624a817e720dc1b9decaa7706d543"
+    }
+]

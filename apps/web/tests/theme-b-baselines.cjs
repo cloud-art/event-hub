@@ -4,7 +4,8 @@ const { createServer } = require("node:http");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const vm = require("node:vm");
-const runtime = process.env.PLAYWRIGHT_CORE || "/opt/node_modules/playwright-core";
+const runtime =
+  process.env.PLAYWRIGHT_CORE || path.dirname(require.resolve("playwright-core/package.json"));
 const { chromium } = require(runtime);
 const { PNG } = require(path.join(runtime, "lib/utilsBundle.js"));
 const baseline = path.resolve(

@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { chromium } = require(process.env.PLAYWRIGHT_CORE || "/opt/node_modules/playwright-core");
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
 
 const web = process.env.WEB_URL;
 const api = `${process.env.ACCOUNT_API_ORIGIN || "https://organizer.invalid"}/api/v1/organizer/events`;

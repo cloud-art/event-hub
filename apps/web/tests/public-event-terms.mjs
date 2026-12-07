@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)(
-  process.env.PLAYWRIGHT_CORE || "/opt/node_modules/playwright-core",
+  process.env.PLAYWRIGHT_CORE || "playwright-core",
 );
 
 const source = JSON.parse(

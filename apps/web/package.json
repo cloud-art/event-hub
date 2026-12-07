@@ -41,6 +41,7 @@
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
     "oxlint-tsgolint": "7.0.2008",
+    "playwright-core": "1.55.0",
     "tailwindcss": "4.x",
     "typescript": "5.x"
   }

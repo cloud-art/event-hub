@@ -1,0 +1,324 @@
+# Манифест автотестов API (complete-delivery-readiness, D3).
+# Раннер (tests/phpunit) отказывается запускаться, если файл каталога tests/ не описан здесь
+# или запись ссылается на отсутствующий файл.
+#
+# tests.<файл>:
+#   requirements  — ID требований из docs/product/requirements.md;
+#   env           — нужное окружение:
+#                   db             — PostgreSQL; адаптер создаёт отдельную пустую БД на каждый тест;
+#                   export-fixture — зафиксированный экспорт сида Битрикса (export:8090) и временный источник (source);
+#                   bitrix         — установленная демоверсия Битрикса;
+#                   doubles        — двойники product-test (шлюз, Mailpit) внутри тестового проекта;
+#                   chaos          — включённые сбои двойника (через gateway_chaos или сам тест);
+#                   web            — API и сайт из исходников на данных экспорта, Chromium в раннере;
+#   ci            — входит ли тест в задание CI (только db и export-fixture);
+#   vars          — переменные окружения скрипта (флаги изоляции, источник контента);
+#   args, stdin   — аргументы и файл стандартного ввода (относительно tests/);
+#   prepare       — migrate: перед запуском применить миграции к схеме public отдельной БД;
+#   gateway_chaos — параметры PUT /_admin/chaos на время теста, затем POST /_admin/chaos/reset;
+#   timeout       — предел в секундах (по умолчанию 180);
+#   external      — внешний сценарий: адаптер не запускает тест и отмечает его пропущенным.
+# tests.web/<файл> — браузерный сценарий apps/web/tests/<файл> (Node.js и playwright-core из devDependencies).
+# helpers.<файл> — не самостоятельный тест; used_by — кто его вызывает.
+
+tests:
+  account-events.php:
+    requirements: [REG-004, REG-005]
+    env: [db]
+    ci: true
+  accounts.php:
+    requirements: [REG-005, API-001]
+    env: [db]
+    ci: true
+    note: Режим «doubles» (Toxiproxy и Mailpit стенда) адаптер не запускает.
+  admin-cancellation.php:
+    requirements: [REG-004, ACL-001]
+    env: [db]
+    ci: true
+    note: Административная отмена бесплатной записи через ядро (refactor-api-registration-module 2.1).
+  audit-public-price.php:
+    requirements: [PAY-001, CMS-004]
+    env: [db]
+    ci: true
+    vars: {ISOLATED_AUDIT_TEST: '1'}
+  audit-registration-flags.php:
+    requirements: [OPS-002]
+    env: [db]
+    ci: true
+    vars: {ISOLATED_AUDIT_TEST: '1'}
+  bin-commands.php:
+    requirements: [OPS-004, CMS-004, ACL-001]
+    env: [db, export-fixture]
+    ci: true
+    vars: {ISOLATED_AUDIT_TEST: '1'}
+    note: Покрытие команд bin — openspec/changes/complete-delivery-readiness/test-runner.md.
+  bitrix-draft-import.php:
+    requirements: [CMS-002, CMS-004]
+    env: [db, bitrix]
+    ci: false
+    external: apps/bitrix/tests/draft-export-import.sh (пакеты экспортёра Битрикса на stdin)
+  bitrix-snapshot-order.php:
+    requirements: [CMS-004, CMS-005]
+    env: [db, bitrix]
+    ci: false
+    external: docs/delivery/bitrix-export-version.md (пакеты экспортёра Битрикса на stdin)
+  capacity.php:
+    requirements: [CMS-002, EVT-002]
+    env: [export-fixture]
+    ci: true
+    args: ['http://export:8090/events']
+  catalog-atom.php:
+    requirements: [CAT-001, UI-003]
+    env: []
+    ci: true
+  catalog-selection.php:
+    requirements: [CAT-001, CAT-002]
+    env: [db]
+    ci: true
+    vars: {CATALOG_TEST: isolated}
+  confirmation-delivery.php:
+    requirements: [REG-003]
+    env: [db, export-fixture]
+    ci: true
+    note: Режим «doubles» (Toxiproxy стенда, tests/mailpit-check.php) адаптер не запускает.
+  connection-factory.php:
+    requirements: [TECH-001, OPS-004]
+    env: [db]
+    ci: true
+    note: Фабрика соединения refactor-api-service-foundation 1.2.
+  event-change-mail.php:
+    requirements: [REG-003, CMS-005]
+    env: [db, doubles]
+    ci: false
+    vars: {ISOLATED_AUDIT_TEST: '1'}
+  export-fixture-contract.php:
+    requirements: [CMS-004]
+    env: [export-fixture]
+    ci: true
+    note: В CI заменяет сценарии с меткой bitrix проверкой контракта экспорта на зафиксированных данных.
+  free-registration.php:
+    requirements: [REG-001, REG-002, REG-003]
+    env: [db, export-fixture]
+    ci: true
+  historical-payment-review.php:
+    requirements: [PAY-002, PAY-004]
+    env: [db]
+    ci: true
+    vars: {ISOLATED_AUDIT_TEST: '1'}
+  hold-consent-migration.php:
+    requirements: [PAY-003, PAY-004]
+    env: [db]
+    ci: true
+    vars: {ISOLATED_AUDIT_TEST: '1'}
+  import.php:
+    requirements: [CMS-002, CMS-004, CMS-005]
+    env: [db, export-fixture]
+    ci: true
+    vars: {APP_ENV: local, CONTENT_SOURCE: mock}
+    prepare: migrate
+  late-payment-after-start.php:
+    requirements: [PAY-002, PAY-004]
+    env: [db, doubles, chaos]
+    ci: false
+    external: infra/paid-checkout/tests/late-refund.sh (API, обработчики и шлюз с уведомлениями)
+  loop-command.php:
+    requirements: [OPS-001, OPS-004]
+    env: [db]
+    ci: true
+    note: Базовый фоновый процесс refactor-api-service-foundation 2.2; пробный обработчик — tests/fixtures/loop-worker.php.
+  organizer-invariants.php:
+    requirements: [ACL-001, ORG-001]
+    env: [db]
+    ci: true
+    prepare: migrate
+  organizer.php:
+    requirements: [ACL-001, ORG-001, CMS-005]
+    env: [db, bitrix]
+    ci: false
+    external: tests/organizer-bitrix.sh, tests/organizer-minute.sh, tests/organizer-sync-timeout.sh
+  paid-checkout.php:
+    requirements: [PAY-001, PAY-003, REG-002]
+    env: [db]
+    ci: true
+    vars: {PAID_CHECKOUT_TEST: '1'}
+  paid-hold.php:
+    requirements: [PAY-003]
+    env: [db, export-fixture]
+    ci: true
+  paid-last-seat.php:
+    requirements: [PAY-002, PAY-003, EVT-002]
+    env: [db, export-fixture]
+    ci: true
+  payment-constraints.php:
+    requirements: [PAY-002, PAY-004]
+    env: [db]
+    ci: true
+  payment-create.php:
+    requirements: [PAY-001, PAY-002]
+    env: [db, export-fixture, doubles, chaos]
+    ci: false
+    gateway_chaos: {timeout_rate: 1, timeout_commit_rate: 1, hang_seconds: 6}
+  payment-notifications-http.php:
+    requirements: [PAY-002]
+    env: [db, export-fixture, doubles]
+    ci: false
+    external: стенд с HTTP API, принимающим уведомления шлюза (ISOLATED_NOTIFICATION_TEST=1)
+  payment-notifications.php:
+    requirements: [PAY-002]
+    env: [db, export-fixture]
+    ci: true
+  payment-reconciliation.php:
+    requirements: [PAY-002, PAY-003]
+    env: [db, export-fixture, doubles, chaos]
+    ci: false
+    vars: {ISOLATED_RECONCILIATION_TEST: '1'}
+    # Тест сам переключает timeout_rate; выполнение запроса без ответа должно быть детерминированным.
+    gateway_chaos: {timeout_commit_rate: 1, hang_seconds: 6}
+  payment-refund-boundary.php:
+    requirements: [PAY-004, REG-004]
+    env: [db]
+    ci: true
+    vars: {ISOLATED_AUDIT_TEST: '1'}
+  payment-refund.php:
+    requirements: [PAY-004]
+    env: [db, export-fixture, doubles, chaos]
+    ci: false
+    vars: {ISOLATED_REFUND_TEST: '1'}
+    gateway_chaos: {timeout_rate: 1, timeout_commit_rate: 1, hang_seconds: 6}
+  payment-review-reasons.php:
+    requirements: [PAY-002, OPS-004]
+    env: [db, doubles]
+    ci: false
+    vars: {ISOLATED_AUDIT_TEST: '1'}
+  payment-uuid.php:
+    requirements: [PAY-001, PAY-002]
+    env: [db]
+    ci: true
+    vars: {ISOLATED_AUDIT_TEST: '1'}
+  payment-withdrawal-order.php:
+    requirements: [PAY-004, REG-004]
+    env: [db]
+    ci: true
+    vars: {ISOLATED_AUDIT_TEST: '1'}
+  publication-only.php:
+    requirements: [CMS-002, CMS-005]
+    env: [db]
+    ci: true
+    vars: {ISOLATED_AUDIT_TEST: '1'}
+  refund-mail-worker.php:
+    requirements: [PAY-004, REG-003]
+    env: [db, doubles]
+    ci: false
+    vars: {ISOLATED_AUDIT_TEST: '1'}
+  registration-api.php:
+    requirements: [REG-001, REG-002, NFR-001]
+    env: [db, export-fixture]
+    ci: true
+    vars: {CONTENT_SOURCE: bitrix}
+    note: Режимы mail-ok, mail-down и mail-chaos запускаются через infra/last-seat (docs/delivery/load-baseline.md).
+  registration-flags.php:
+    requirements: [OPS-002, NFR-002]
+    env: [db]
+    ci: false
+    external: tests/registration-flags.py (отдельный стенд с Unleash)
+  registration-owner-lock-order.php:
+    requirements: [REG-002, PAY-002]
+    env: [db]
+    ci: true
+    vars: {ISOLATED_AUDIT_TEST: '1'}
+  registration-owner-migration.php:
+    requirements: [REG-002, REG-005]
+    env: [db]
+    ci: true
+    vars: {ISOLATED_AUDIT_TEST: '1'}
+  registration-rate.php:
+    requirements: [NFR-002]
+    env: [db]
+    ci: true
+  registration-snapshot-replacement.php:
+    requirements: [OPS-002]
+    env: [db]
+    ci: true
+  registration-terms.php:
+    requirements: [REG-006, PAY-001]
+    env: [db, export-fixture]
+    ci: true
+    prepare: migrate
+  rescheduled-payment-boundary.php:
+    requirements: [PAY-002, PAY-003]
+    env: [db]
+    ci: true
+    vars: {ISOLATED_AUDIT_TEST: '1'}
+  seats.php:
+    requirements: [EVT-002, REG-001]
+    env: [db, export-fixture]
+    ci: true
+  seed-review.php:
+    requirements: [OPS-005, CMS-001]
+    env: [db, bitrix]
+    ci: false
+    external: apps/bitrix/tests/seed-review.sh
+  sessions.php:
+    requirements: [API-001]
+    env: [db]
+    ci: true
+  bitrix-import.sh:
+    requirements: [CMS-004, CMS-005]
+    env: [db, bitrix]
+    ci: false
+    external: sh apps/api/tests/bitrix-import.sh (изолированный каталог с Битриксом)
+  organizer-bitrix.sh:
+    requirements: [ACL-001, CMS-005]
+    env: [db, bitrix]
+    ci: false
+    external: sh apps/api/tests/organizer-bitrix.sh
+  organizer-minute.sh:
+    requirements: [ACL-001, CMS-005]
+    env: [db, bitrix]
+    ci: false
+    external: sh apps/api/tests/organizer-minute.sh
+  organizer-sync-timeout.sh:
+    requirements: [ACL-001, ORG-001, CMS-005]
+    env: [db]
+    ci: true
+  registration-flags.py:
+    requirements: [OPS-002, NFR-002]
+    env: [db]
+    ci: false
+    external: python3 apps/api/tests/registration-flags.py (отдельный стенд с Unleash)
+  web/catalog-selection.cjs:
+    requirements: [CAT-001, CAT-002, UI-003]
+    env: [web]
+    ci: false
+    vars: {PRINT_DATE: '2027-03-20'}
+  web/account-cancellation.cjs:
+    requirements: [REG-004, REG-005]
+    env: [web]
+    ci: false
+  web/account-entry.cjs:
+    requirements: [REG-005, UI-001]
+    env: [web]
+    ci: false
+    note: Регистрация и вход с карточки, RU/EN, возврат на карточку; запрос создания аккаунта подменён.
+  web/account-return-path.mjs:
+    requirements: [REG-005]
+    env: [web]
+    ci: false
+    note: Проверка функции адреса возврата apps/web/features/login/model (node --test), не браузерный вход.
+  web/account-events.cjs:
+    requirements: [REG-005, API-001, UI-003]
+    env: [web]
+    ci: false
+    external: sh infra/test/account-browser.sh (отдельный стенд с TLS-прокси, Mailpit, account-mail и флагом бесплатной записи)
+
+helpers:
+  account-refund-fixture.php:
+    used_by: сквозная проверка возврата (docs/delivery/next-session.md, п. 4.2)
+  free-cancellation-barrier.php:
+    used_by: apps/web/tests/free-cancellation-e2e.cjs (режим гонки за последнее место)
+  mailpit-check.php:
+    used_by: tests/confirmation-delivery.php doubles
+  paid-checkout-gateway.php:
+    used_by: tests/paid-checkout.php (дочерний HTTP-сервер)
+  shared-api-fixture.php:
+    used_by: infra/login/tests/shared-api.sh

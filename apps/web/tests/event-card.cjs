@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { chromium } = require("/opt/node_modules/playwright-core");
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
 const events = require("../../../infra/source/events.json").filter((e) => e.published);
 const base = process.env.WEB_URL || "http://web:3000";
 

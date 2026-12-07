@@ -1,0 +1,56 @@
+# Двойники product-test для меток doubles и chaos: собственные экземпляры внутри
+# проекта eventhub-test-<суффикс>, без портов хоста, томов и общей сети eventhub-doubles.
+# Сбои шлюза выключены; тесты с меткой chaos включают их сами через /_admin/chaos.
+services:
+  gateway:
+    image: eventhub-test-doubles:local
+    build: ../../product-test/doubles
+    command: ["node", "src/gateway.js"]
+    environment:
+      STATE_FILE: /tmp/gateway.json
+      GATEWAY_SHOP_ID: eventhub-shop
+      GATEWAY_SECRET: eventhub-test-gateway
+      GATEWAY_PUBLIC_URL: http://gateway:8080
+      GATEWAY_WEBHOOK_URL: http://webhook.invalid/webhooks/gateway
+      GATEWAY_PAYMENT_TTL_MINUTES: "60"
+      GATEWAY_LATENCY_MAX_MS: "0"
+      GATEWAY_ERROR_RATE: "0"
+      GATEWAY_TIMEOUT_RATE: "0"
+      GATEWAY_TIMEOUT_COMMIT_RATE: "0.5"
+      GATEWAY_HANG_SECONDS: "12"
+      GATEWAY_WEBHOOK_DELAY_MAX_SECONDS: "0"
+      GATEWAY_WEBHOOK_LATE_RATE: "0"
+      GATEWAY_WEBHOOK_LATE_MAX_SECONDS: "0"
+      GATEWAY_WEBHOOK_DUPLICATE_RATE: "0"
+      GATEWAY_WEBHOOK_MAX_ATTEMPTS: "1"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+  mailpit:
+    # Имена mailpit и smtp: SMTP на 1025, HTTP API на 8025, как у стендов.
+    image: axllent/mailpit:v1.32.0
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    networks:
+      default:
+        aliases: [smtp]
+  mail-local:
+    # Часть тестов ждёт Mailpit на 127.0.0.1 (SMTP 2525, API 8025):
+    # раннер разделяет с этим контейнером сетевое пространство.
+    image: axllent/mailpit:v1.32.0
+    environment:
+      MP_SMTP_BIND_ADDR: 0.0.0.0:2525
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+  api-tests:
+    network_mode: service:mail-local
+    environment:
+      GATEWAY_SECRET: eventhub-test-gateway
+      GATEWAY_URL: http://gateway:8080
+    depends_on:
+      gateway: {condition: service_healthy}
+      mailpit: {condition: service_started}
+      mail-local: {condition: service_started}
